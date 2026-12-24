@@ -1,0 +1,191 @@
+use glassworks_net::hunt::Hunt;
+use lb_zone_sdk::adapter::{Node, NodeHttpClient};
+use lb_zone_sdk::key_management_system_service::keys::{Ed25519Key, ZkPublicKey};
+use lb_zone_sdk::node_types::{ChannelId, Inscription};
+use lb_zone_sdk::sequencer::{
+    Error, Event, FinalizedOp, FundingConfig, SequencerConfig, ZoneSequencer,
+};
+use lb_zone_sdk::{CommonHttpClient, Slot, ZoneMessage};
+use std::collections::VecDeque;
+use std::time::Duration;
+
+type Failure = Box<dyn std::error::Error>;
+
+const USAGE: &str = "usage:
+  glassworks-chain post <node-url> <channel-hex> <signing-seed-hex> <funding-pk-hex> <file>...
+  glassworks-chain read <node-url> <channel-hex> <organiser-public-hex> <from-slot>";
+
+fn bytes32(text: &str) -> Result<[u8; 32], Failure> {
+    Ok(hex::decode(text)?
+        .try_into()
+        .map_err(|_| "expected 32 bytes of hex")?)
+}
+
+fn node(url: &str) -> Result<NodeHttpClient, Failure> {
+    Ok(NodeHttpClient::new(
+        CommonHttpClient::new(None),
+        url.parse()?,
+    ))
+}
+
+async fn post(
+    url: &str,
+    channel: ChannelId,
+    key: Ed25519Key,
+    funding_pk: ZkPublicKey,
+    files: &[&str],
+) -> Result<(), Failure> {
+    let funding = FundingConfig {
+        funding_pk,
+        change_pk: None,
+        max_tx_fee: 1_000_000_000u64.into(),
+        priority_fee_percent: FundingConfig::DEFAULT_PRIORITY_FEE_PERCENT,
+    };
+    let mut queue = Vec::new();
+    for file in files {
+        let data = std::fs::read_to_string(file)?.trim().as_bytes().to_vec();
+        queue.push(Inscription::new_unchecked(data));
+    }
+    let mut waiting = queue.len();
+    let mut queue = VecDeque::from(queue);
+    let mut sent = Vec::new();
+    let mut config = SequencerConfig::new(funding);
+    config.backfill_batch_slots = 100_000;
+    let mut sequencer = ZoneSequencer::init_with_config(channel, key, node(url)?, config, None);
+    let mut ready = false;
+    while waiting > 0 {
+        match sequencer.next_event().await {
+            Event::Ready => ready = true,
+            Event::BlocksProcessed { finalized, .. } => {
+                for op in finalized.iter().flat_map(|tx| &tx.ops) {
+                    if let FinalizedOp::Inscription(info) = op
+                        && sent.contains(&info.this_msg)
+                    {
+                        println!("finalized {}", hex::encode(info.this_msg.as_ref()));
+                        waiting -= 1;
+                    }
+                }
+            }
+            Event::TurnNotification { .. } => {}
+        }
+        while ready && let Some(data) = queue.front() {
+            match sequencer.handle().publish(data.clone()).await {
+                Ok((result, _)) => {
+                    let id = result.tx.inscription().this_msg;
+                    println!("queued {}", hex::encode(id.as_ref()));
+                    sent.push(id);
+                    queue.pop_front();
+                }
+                Err(error @ (Error::Network(_) | Error::Unavailable { .. })) => {
+                    eprintln!("will retry: {error}");
+                    break;
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn inscriptions(
+    node: &NodeHttpClient,
+    channel: ChannelId,
+    from: u64,
+) -> Result<Vec<(bool, Vec<u8>)>, Failure> {
+    let info = node.consensus_info().await?.cryptarchia_info;
+    let lib_slot = info.lib_slot.into_inner();
+    let mut found = Vec::new();
+    let mut start = from;
+    while start <= lib_slot {
+        let end = lib_slot.min(start.saturating_add(999));
+        let mut stream = node
+            .zone_messages_in_blocks(Slot::new(start), Slot::new(end), channel)
+            .await?;
+        while let Some((message, _)) =
+            std::future::poll_fn(|cx| stream.as_mut().poll_next(cx)).await
+        {
+            if let ZoneMessage::Block(block) = message {
+                found.push((true, block.data.to_vec()));
+            }
+        }
+        start = end + 1;
+    }
+    let mut recent = Vec::new();
+    let mut id = info.tip;
+    while id != info.lib {
+        let Some(block) = node.block(id).await? else {
+            break;
+        };
+        recent.push(id);
+        id = block.header.parent_block;
+    }
+    for id in recent.into_iter().rev() {
+        let mut stream = node.zone_messages_in_block(id, channel).await?;
+        while let Some(message) = std::future::poll_fn(|cx| stream.as_mut().poll_next(cx)).await {
+            if let ZoneMessage::Block(block) = message {
+                found.push((false, block.data.to_vec()));
+            }
+        }
+    }
+    Ok(found)
+}
+
+async fn read(url: &str, channel: ChannelId, organiser: &str, from: u64) -> Result<(), Failure> {
+    let mut hunt: Option<Hunt> = None;
+    let mut first = true;
+    for (finalized, data) in inscriptions(&node(url)?, channel, from).await? {
+        let state = if finalized { "finalized" } else { "pending" };
+        if let Some(announced) = Hunt::open(&data, organiser) {
+            if hunt.is_none() {
+                println!(
+                    "{state} hunt world={} hints={}",
+                    announced.world,
+                    announced.hints.len()
+                );
+                hunt = Some(announced);
+            }
+        } else if let Some(claim) = hunt.as_ref().and_then(|h| h.judge(&data)) {
+            let verdict = match (claim.found, first) {
+                (true, true) => {
+                    first = false;
+                    "FOUND-FIRST"
+                }
+                (true, false) => "FOUND",
+                (false, _) => "not-the-treasure",
+            };
+            println!("{state} claim player={} {verdict}", claim.player);
+        } else {
+            println!("{state} ignored {} bytes", data.len());
+        }
+    }
+    Ok(())
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Failure> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    match args.as_slice() {
+        ["post", url, channel, seed, funding, files @ ..] if !files.is_empty() => {
+            let funding: ZkPublicKey = serde_json::from_value((*funding).into())?;
+            let key = Ed25519Key::from_bytes(&bytes32(seed)?);
+            let channel = ChannelId::from(bytes32(channel)?);
+            tokio::time::timeout(
+                Duration::from_secs(600),
+                post(url, channel, key, funding, files),
+            )
+            .await??;
+        }
+        ["read", url, channel, organiser, from] => {
+            read(
+                url,
+                ChannelId::from(bytes32(channel)?),
+                organiser,
+                from.parse()?,
+            )
+            .await?;
+        }
+        _ => return Err(USAGE.into()),
+    }
+    Ok(())
+}
