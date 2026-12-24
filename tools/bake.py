@@ -28,7 +28,7 @@ sc.render.threads_mode = "AUTO"
 
 lamp = bpy.data.lights.new("sun", "SUN")
 lamp.energy = math.pi
-lamp.angle = math.radians(0.9)
+lamp.angle = math.radians(0.55)
 sun = bpy.data.objects.new("sun", lamp)
 sun.rotation_euler = SUN_DIR.to_track_quat("-Z", "Y").to_euler()
 sc.collection.objects.link(sun)
@@ -116,18 +116,20 @@ def bake(ob, kind, w, h, spp, margin, **kw):
 
 
 def lightmaps():
-    for name in ("shell", "props", "outside"):
+    for name in ("floor", "shell", "props", "outside"):
         ob = bpy.data.objects[name]
         ob.data.uv_layers.active = ob.data.uv_layers["Lightmap"]
         s = SIZE
-        q = s * (2 if name == "shell" else 1)
+        q = s * (2 if name in ("floor", "shell") else 1)
+        t = s // 2 if name == "floor" else s
+        u = q * t // s
         light(True, False)
-        d = bake(ob, "DIFFUSE", q, q, max(16, SPP // 4), 0, pass_filter={"DIRECT"})
-        i = bake(ob, "DIFFUSE", s, s, SPP, 0, pass_filter={"INDIRECT"})
+        d = bake(ob, "DIFFUSE", q, u, max(16, SPP // 4), 0, pass_filter={"DIRECT"})
+        i = bake(ob, "DIFFUSE", s, t, SPP, 0, pass_filter={"INDIRECT"})
         light(False, True)
-        k = bake(ob, "DIFFUSE", s, s, SPP, 0, pass_filter={"DIRECT", "INDIRECT"})
-        n = bake(ob, "NORMAL", s, s, 1, 0, normal_space="OBJECT")
-        p = bake(ob, "POSITION", s, s, 1, 0)
+        k = bake(ob, "DIFFUSE", s, t, SPP, 0, pass_filter={"DIRECT", "INDIRECT"})
+        n = bake(ob, "NORMAL", s, t, 1, 0, normal_space="OBJECT")
+        p = bake(ob, "POSITION", s, t, 1, 0)
         np.savez(WORK / f"lm_{name}.npz", sun=d[..., :3].astype("f2"), bounce=i[..., :3].astype("f2"), sky=k[..., :3].astype("f2"),
                  normal=n[..., :3].astype("f2"), pos=p[..., :3].astype("f4"), mask=p[..., 3] > 0.5)
 
@@ -202,7 +204,7 @@ def volume():
     global PANE
     PANE = np.array([[float((1 - a[j * c:(j + 1) * c, i * c:(i + 1) * c, 3]).mean()) for i in range(4)] for j in range(4)])
     print("pane transmission", PANE.round(2).tolist())
-    solid, _ = tree(("shell", "props", "outside"))
+    solid, _ = tree(("floor", "shell", "props", "outside"))
     thin, trans = tree(("glass", "foliage"))
     back = -SUN_DIR
     nx, ny, nz = (d * FINE for d in DIM)

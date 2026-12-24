@@ -53,7 +53,7 @@ def write_hdr(path, a):
         f.write(px.tobytes())
 
 
-for name in ("shell", "props", "outside"):
+for name in ("floor", "shell", "props", "outside"):
     z = np.load(WORK / f"lm_{name}.npz")
     mask, pos, nrm = z["mask"], z["pos"], z["normal"]
     ind = denoise(z["sky"].astype("f4"), pos, nrm, mask) * SKY + denoise(z["bounce"].astype("f4"), pos, nrm, mask) * SUN

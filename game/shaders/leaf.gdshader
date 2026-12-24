@@ -1,0 +1,38 @@
+shader_type spatial;
+render_mode cull_disabled, ambient_light_disabled, specular_disabled;
+
+#include "light.gdshaderinc"
+
+uniform sampler2D albedo_map : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float translucency = 0.6;
+uniform float sway = 0.0;
+
+varying vec3 world;
+varying float sun;
+
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	w.x += sin(time_of_play * 1.3 + w.z * 0.7 + w.y) * sway * 0.03;
+	w.z += cos(time_of_play * 1.1 + w.x * 0.8 + w.y) * sway * 0.03;
+	world = w;
+	POSITION = snap(PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0), VIEWPORT_SIZE);
+}
+
+void fragment() {
+	vec4 t = texture(albedo_map, UV);
+	float mip = textureQueryLod(albedo_map, UV).x;
+	if (t.a * (1.0 + mip * 0.28) < 0.5) {
+		discard;
+	}
+	vec3 albedo = t.rgb * COLOR.rgb;
+	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
+	sun = sun_at(world);
+	ALBEDO = albedo;
+	EMISSION = albedo * (ambient_at(world + view * 0.4) * (1.0 - translucency * 0.5) + ambient_at(world - view * 0.6) * translucency * 0.7);
+}
+
+void light() {
+	float facing = abs(dot(NORMAL, LIGHT));
+	float through = max(dot(-VIEW, LIGHT), 0.0);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * sun * ATTENUATION * (0.25 + 0.55 * facing + translucency * 1.1 * pow(through, 3.0));
+}

@@ -1,3 +1,4 @@
+import json
 import math
 import sys
 from pathlib import Path
@@ -17,7 +18,7 @@ r = k.r
 X0, X1, Y0, Y1, H = -22.0, 22.0, -10.0, 10.0, 9.0
 BAY = 5.5
 HOLE = (11.0, 16.5, -2.5, 5.0)
-S, P, O, F, G = "shell", "props", "outside", "foliage", "glass"
+S, P, O, F, G, B = "shell", "props", "outside", "foliage", "glass", "floor"
 
 
 def window(cx, y, z0, z1, w, cols, rows, axis="x", broken=0.12, mat="dark", sash=True):
@@ -72,7 +73,7 @@ def shell():
             w, d = (X1 - X0) / 16, (Y1 - Y0) / 8
             x, y = X0 + (i + .5) * w, Y0 + (j + .5) * d
             pts = [(x - w / 2, y - d / 2, 0), (x + w / 2, y - d / 2, 0), (x + w / 2, y + d / 2, 0), (x - w / 2, y + d / 2, 0)]
-            k.face(S, pts, [(p[0] / 4, p[1] / 4) for p in pts], "floor", 1.0)
+            k.face(B, pts, [(p[0] / 4, p[1] / 4) for p in pts], "floor", 1.0)
     bays = 8
     for b in range(bays):
         cx = X0 + (b + .5) * BAY
@@ -375,18 +376,18 @@ def tree(x, y, h, rad, crown, cards, group=O, lean=None):
         q = d.to_track_quat("Z", "Y").to_euler()
         k.lathe(group, pts[i], [(rad * (1.25 if i == 0 else 1 - .8 * i / n), 0), (rad * (1 - .8 * (i + 1) / n), d.length)], "bark", 7, tuple(q), .9, (False, False))
     tips = []
-    for i in range(7):
-        t = r.uniform(.45, .95)
+    for i in range(10):
+        t = .32 + .066 * i + r.uniform(-.03, .03)
         b = pts[0].lerp(pts[-1], t)
-        a = r.random() * math.tau
-        e = b + Vector((math.cos(a), math.sin(a), r.uniform(.3, .8))) * crown * r.uniform(.6, 1.0)
+        a = i * 2.4 + r.uniform(-.4, .4)
+        e = b + Vector((math.cos(a), math.sin(a), r.uniform(.2, .6))) * crown * (1.25 - .75 * t) * r.uniform(.75, 1.1)
         k.tube(group, b, e, rad * .28, "bark", 4, .8, (False, False))
         tips += [e, b.lerp(e, .6)]
     tips.append(pts[-1])
-    for _ in range(cards):
-        c = r.choice(tips) + Vector((r.gauss(0, .3), r.gauss(0, .3), r.gauss(0, .25))) * crown * .6
-        s = crown * r.uniform(.75, 1.15)
-        k.card(F, c, s, s, "leaves", r.random() * math.tau, r.uniform(-1.2, 1.2), r.uniform(-.5, .5), base=False)
+    for q in range(cards * 2):
+        c = tips[q % len(tips)] + Vector((r.gauss(0, .3), r.gauss(0, .3), r.gauss(0, .3))) * crown * .55
+        s = crown * r.uniform(.55, .95)
+        k.card(F, c, s, s, "leaves", r.random() * math.tau, r.uniform(-1.3, 1.3), r.uniform(-.6, .6), base=False, tint=r.uniform(.6, .8) + .4 * (c.z - pts[0].z) / h)
 
 
 def height(x, y):
@@ -425,8 +426,8 @@ def outside():
     pallet(26.2, 5.4, .16, .5)
     for x, y in ((29, -13), (33, -11.5), (37, -15), (31.5, -18.5), (40, -9), (36.5, -21), (27, -24), (42, -2), (39, 5), (36, 10), (30.5, 13), (43, -16), (22, -28), (32, -26)):
         tree(x, y, r.uniform(9, 12.5), r.uniform(.17, .28), r.uniform(2.2, 3.0), 26)
-    for i in range(15):
-        tree(-34 + i * 4.0 + r.uniform(-1, 1), r.uniform(-33, -28.5), r.uniform(8, 11), .2, r.uniform(2.4, 3.2), 20)
+    for i in range(11):
+        tree(-36 + i * 6.4 + r.uniform(-1, 1), r.uniform(-39, -33), r.uniform(8, 11), .2, r.uniform(2.4, 3.2), 20)
     for i in range(24):
         a = -2.4 + i * .2
         x, y = 4 + 50 * math.cos(a), -6 + 44 * math.sin(a)
@@ -509,6 +510,11 @@ greenery()
 decals()
 
 obs = k.build(make_materials(ROOT / "game/textures"))
+fl = obs[B].data
+flat = fl.uv_layers.new(name="Lightmap")
+for loop in fl.loops:
+    c = fl.vertices[loop.vertex_index].co
+    flat.data[loop.index].uv = ((c.x - X0) / (X1 - X0), (c.y - Y0) / (Y1 - Y0))
 for name in (S, P, O):
     ob = obs[name]
     me = ob.data
@@ -540,5 +546,7 @@ for n, ob in obs.items():
     ob.data.calc_loop_triangles()
     print("TRIS", n, len(ob.data.loop_triangles))
 WORK.mkdir(parents=True, exist_ok=True)
+slots = {n: [m.name for m in ob.data.materials] for n, ob in obs.items()}
+(ROOT / "game/world/slots.json").write_text(json.dumps(slots))
 bpy.ops.wm.save_as_mainfile(filepath=str(WORK / "world.blend"))
 bpy.ops.export_scene.gltf(filepath=str(ROOT / "game/world/world.glb"), export_format="GLB", export_materials="PLACEHOLDER", export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_yup=True)

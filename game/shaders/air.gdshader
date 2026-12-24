@@ -1,0 +1,53 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, blend_premul_alpha, fog_disabled;
+
+#include "light.gdshaderinc"
+
+uniform sampler2D depth_map : hint_depth_texture, repeat_disable, filter_nearest;
+uniform sampler2D blue_noise : repeat_enable, filter_nearest;
+uniform float density = 0.020;
+uniform float reach = 42.0;
+uniform int steps = 28;
+global uniform vec3 sun_color;
+global uniform vec3 sun_direction;
+
+void vertex() {
+	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+}
+
+void fragment() {
+	float depth = textureLod(depth_map, SCREEN_UV, 0.0).r;
+	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, depth);
+	vec4 v = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
+	vec3 hit = (INV_VIEW_MATRIX * vec4(v.xyz / v.w, 1.0)).xyz;
+	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 ray = hit - eye;
+	float far = length(ray);
+	ray /= far;
+	float len = min(far, reach);
+	float dt = len / float(steps);
+	float t = dt * texelFetch(blue_noise, ivec2(FRAGCOORD.xy) % ivec2(64), 0).r;
+	float c = dot(ray, -sun_direction);
+	float forward = 0.36 / pow(1.64 - 1.6 * c, 1.5);
+	float phase = 0.30 + 1.05 * forward;
+	vec3 light = vec3(0.0);
+	float through = 1.0;
+	for (int i = 0; i < steps; i++) {
+		vec3 p = eye + ray * t;
+		vec3 drift = p * 0.35 + vec3(time_of_play * 0.03, time_of_play * 0.01, 0.0);
+		float dust = 0.72 + 0.28 * sin(drift.x * 2.1 + sin(drift.y * 3.7)) * sin(drift.z * 2.6 + drift.y * 1.9);
+		float room = step(abs(p.x), 22.0) * step(abs(p.z), 10.0) * step(p.y, 9.0);
+		float d = density * dust * mix(0.35, mix(1.25, 0.7, clamp(p.y / 9.0, 0.0, 1.0)), room);
+		float absorb = exp(-d * dt);
+		vec3 s = sun_color * sun_at(p) * phase * 0.5 + ambient_at(p) * 0.85;
+		light += through * (1.0 - absorb) * s;
+		through *= absorb;
+		t += dt;
+	}
+	float beyond = max(far - reach, 0.0);
+	float haze = 1.0 - exp(-min(beyond, 400.0) * 0.006);
+	light += through * haze * (vec3(0.62, 0.70, 0.74) + sun_color * 0.05 * forward);
+	through *= 1.0 - haze;
+	ALBEDO = light;
+	ALPHA = 1.0 - through;
+}
