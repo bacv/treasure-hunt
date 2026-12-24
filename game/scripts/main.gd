@@ -13,6 +13,9 @@ var hud: Hud
 var grade: ShaderMaterial
 var opened := {}
 var post_all := false
+var crew: Crew
+var since_told := 0.0
+var told := {}
 
 
 func argument(key: String, fallback := "") -> String:
@@ -43,13 +46,17 @@ func _ready() -> void:
 	hud.posting_chosen.connect(func(on: bool) -> void: post_all = on)
 	hud.ps1_chosen.connect(set_ps1)
 	hud.said.connect(on_said)
+	crew = Crew.new()
+	add_child(crew)
+	crew.joined.connect(func(who: String) -> void: hud.add_line("", "%s is in the factory" % who))
+	crew.departed.connect(func(who: String) -> void: hud.add_line("", "%s left" % who))
 	if argument("port"):
 		link = Link.new(argument("port").to_int())
 		link.closed.connect(get_tree().quit)
 		link.received.connect(on_message)
 		add_child(link)
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill"]:
+	if helper in ["studio", "drill", "meet"]:
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
 		node.main = self
 		add_child(node)
@@ -124,6 +131,10 @@ func on_message(message: Dictionary) -> void:
 	match message.get("t"):
 		"chat":
 			hud.add_line(String(message.get("who", "?")).left(24), String(message.get("text", "")).left(240))
+		"peer":
+			crew.hear(message)
+		"left":
+			crew.leave(String(message.get("id", "")))
 		"notice":
 			hud.announce(String(message.get("text", "")).left(120))
 
@@ -162,7 +173,22 @@ func notes() -> String:
 	return "\n\n".join(lines) if lines else "Nothing yet. Look for notes, graffiti and scrawls on the walls."
 
 
+func tell(delta: float) -> void:
+	since_told += delta
+	if not link or since_told < 0.2:
+		return
+	var p := player.global_position
+	var shown := {"t": "pos", "p": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)], "yaw": snappedf(player.body.rotation.y, 0.01),
+		"s": Crew.STATES.find(player.shown), "v": snappedf(Vector2(player.velocity.x, player.velocity.z).length(), 0.1)}
+	if shown == told and since_told < 3.0:
+		return
+	since_told = 0.0
+	told = shown
+	link.send(shown)
+
+
 func _process(delta: float) -> void:
+	tell(delta)
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		look.adapt(camera.global_position, delta)

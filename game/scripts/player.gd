@@ -16,6 +16,7 @@ var pivot: Node3D
 var arm: SpringArm3D
 var camera: Camera3D
 var state := "ground"
+var shown := "ground"
 var yaw := 0.0
 var pitch := -0.12
 var from := Vector3.ZERO
@@ -100,7 +101,7 @@ func _physics_process(delta: float) -> void:
 		_:
 			walk(delta)
 	var speed := Vector2(velocity.x, velocity.z).length()
-	var shown := "climb" if state in ["mantle", "ladder"] else ("air" if not is_on_floor() and coyote > 0.12 else "ground")
+	shown = "climb" if state in ["mantle", "ladder"] else ("air" if not is_on_floor() and coyote > 0.12 else "ground")
 	if inspecting:
 		shown = "inspect"
 	if state == "ladder":

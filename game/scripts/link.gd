@@ -19,6 +19,8 @@ func _ready() -> void:
 
 
 func send(message: Dictionary) -> void:
+	if not greeted:
+		return
 	peer.put_data((JSON.stringify(message) + "\n").to_utf8_buffer())
 
 
