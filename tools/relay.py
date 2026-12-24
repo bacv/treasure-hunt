@@ -8,7 +8,6 @@ import time
 
 LOCK = threading.Lock()
 LINKS = {}
-SEEN = {}
 LOG = []
 
 
@@ -17,6 +16,7 @@ def send(link, message):
 
 
 def serve(link, me):
+    path = []
     try:
         for line in link.makefile():
             message = json.loads(line)
@@ -29,12 +29,13 @@ def serve(link, me):
                     continue
                 others = [q for n, q in LINKS.items() if n != me]
             if kind == "pos":
-                out = {**message, "t": "peer", "id": me, "name": me}
+                path.append(message["at"])
+                if len(path) < 7:
+                    continue
+                out = {"t": "peer", "id": me, "name": me, "path": path}
+                path = []
             elif kind == "chat":
                 out = {"t": "chat", "who": me, "text": message["text"]}
-            elif kind == "saw":
-                SEEN.setdefault(me, []).append(message)
-                continue
             else:
                 continue
             for q in others:

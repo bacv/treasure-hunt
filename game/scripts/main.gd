@@ -15,7 +15,6 @@ var opened := {}
 var post_all := false
 var crew: Crew
 var since_told := 0.0
-var told := {}
 
 
 func argument(key: String, fallback := "") -> String:
@@ -175,16 +174,12 @@ func notes() -> String:
 
 func tell(delta: float) -> void:
 	since_told += delta
-	if not link or since_told < 0.2:
+	if not link or since_told < Crew.STEP:
 		return
+	since_told = fmod(since_told, Crew.STEP)
 	var p := player.global_position
-	var shown := {"t": "pos", "p": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)], "yaw": snappedf(player.body.rotation.y, 0.01),
-		"s": Crew.STATES.find(player.shown), "v": snappedf(Vector2(player.velocity.x, player.velocity.z).length(), 0.1)}
-	if shown == told and since_told < 3.0:
-		return
-	since_told = 0.0
-	told = shown
-	link.send(shown)
+	link.send({"t": "pos", "at": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(player.body.rotation.y, 0.01),
+		Crew.STATES.find(player.shown), snappedf(Vector2(player.velocity.x, player.velocity.z).length(), 0.1)]})
 
 
 func _process(delta: float) -> void:
