@@ -6,6 +6,7 @@ const RUN := 4.8
 const JUMP := 5.4
 const GRAVITY := 14.0
 const REACH := 2.1
+const STEP := 0.34
 const LADDER := AABB(Vector3(-17.75, -0.2, 5.75), Vector3(0.95, 4.2, 0.75))
 
 signal focused(item: Dictionary)
@@ -136,9 +137,24 @@ func walk(delta: float) -> void:
 		state = "ladder"
 		velocity = Vector3.ZERO
 		return
+	if is_on_floor():
+		step_up(delta)
 	move_and_slide()
 	if global_position.y < -8.0:
 		place(Vector3(0, 0.2, 0), yaw)
+
+
+func step_up(delta: float) -> void:
+	var motion := Vector3(velocity.x, 0, velocity.z) * delta
+	if motion.length() < 0.005 or not test_move(global_transform, motion):
+		return
+	var ahead := motion.normalized() * maxf(motion.length(), 0.12)
+	var raised := global_transform.translated(Vector3(0, STEP, 0))
+	if test_move(global_transform, Vector3(0, STEP, 0)) or test_move(raised, ahead):
+		return
+	var landing := KinematicCollision3D.new()
+	if test_move(raised.translated(ahead), Vector3(0, -STEP - 0.05, 0), landing) and landing.get_normal().y > 0.7:
+		global_position.y += STEP + landing.get_travel().y + 0.01
 
 
 func cast(a: Vector3, b: Vector3) -> Dictionary:

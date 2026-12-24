@@ -42,7 +42,8 @@ impl Game {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let port = listener.local_addr()?.port();
         let token = token()?;
-        let child = Command::new(executable(&dir))
+        let mut command = Command::new(executable(&dir));
+        command
             .arg("--main-pack")
             .arg(dir.join("game.pck"))
             .arg("--")
@@ -50,8 +51,11 @@ impl Game {
             .env("TREASURE_TOKEN", &token)
             .env_remove("LD_LIBRARY_PATH")
             .env_remove("LD_PRELOAD")
-            .stdin(Stdio::null())
-            .spawn()?;
+            .stdin(Stdio::null());
+        if let Some(path) = std::env::var_os("GLASSWORKS_LIBRARY_PATH") {
+            command.env("LD_LIBRARY_PATH", path);
+        }
+        let child = command.spawn()?;
         let status = Arc::new(Mutex::new("starting".to_owned()));
         let shared = Arc::clone(&status);
         std::thread::spawn(move || {

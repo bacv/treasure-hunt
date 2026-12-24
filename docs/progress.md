@@ -6,10 +6,11 @@ Updated 2026-12-24 17:50 EST. Deadline 2026-12-25 05:58 EST.
 - Godot 4.8 Forward+ runs here on llvmpipe (software), so screenshots are real but slow (about 0.35 s per frame at 960x540).
 - Light pipeline: Blender Cycles (CPU) bakes sun, bounce and sky separately; `tools/compose.py` denoises and mixes them.
 - Look-test hall and yard with a walking, jumping, climbing character: `game/`.
-- Rust core module `treasure_hunt` (logos-rust-sdk) with the official Godot build and a `.pck` inside: builds.
+- Proven in Basecamp: the `glassworks` app opens in the real sandbox, Play starts Godot from the Rust module `treasure_hunt`,
+  and the game reports back. Rerun with `BASECAMP=<standalone build> LOGOS_QT_MCP=<logos-qt-mcp build> tools/basecamp.sh test`.
 
 ## Doing
-- Basecamp host build, then start the game from the `glassworks` app inside it.
+- Put the real game in place of `hello/` in the package.
 - Look test: high quality bake, comparison with real-time light and PS1 shading.
 
 ## Next

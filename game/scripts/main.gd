@@ -38,10 +38,11 @@ func _ready() -> void:
 	add_child(player)
 	add_overlay()
 	player.focused.connect(show_prompt)
-	if argument("shots"):
-		var studio: Node = load("res://scripts/studio.gd").new()
-		studio.main = self
-		add_child(studio)
+	var helper := "studio" if argument("shots") else argument("run")
+	if helper in ["studio", "drill"]:
+		var node: Node = load("res://scripts/%s.gd" % helper).new()
+		node.main = self
+		add_child(node)
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
