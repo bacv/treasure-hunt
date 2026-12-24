@@ -364,3 +364,79 @@ for _ in range(12):
     bn = bn - nd.gaussian_filter(bn, 1.6, mode="wrap")
     bn = bn.ravel().argsort().argsort().reshape(64, 64) / 4095 * 2 - 1
 Image.fromarray(((bn * 0.5 + 0.5) * 255).astype(np.uint8)).save(OUT / "bluenoise.png")
+
+
+def tiled(rows, cols, colours, grout=(70, 64, 54), wear=1.6, gap=2.4):
+    yy, xx = np.mgrid[0:N, 0:N].astype(float)
+    bh, bw = N / rows, N / cols
+    r, c = np.floor(yy / bh).astype(int) % rows, np.floor(xx / bw).astype(int) % cols
+    edge = np.minimum(np.minimum(yy % bh, bh - yy % bh), np.minimum(xx % bw, bw - xx % bw))
+    lines = 1 - ramp(edge, 0.8, gap)
+    pick = np.array(colours, float)[(r + c) % len(colours)] / 255
+    tone = rng.random((rows, cols))[r, c]
+    img = pick * (0.86 + 0.2 * tone)[..., None] * (1 + 0.03 * noise(1.2, 8))[..., None]
+    gone = (rng.random((rows, cols)) < 0.05)[r, c] * (1 - lines)
+    img = mix(img, flat([116, 104, 86]) * (1 + 0.12 * noise(0.8, 12))[..., None], gone)
+    img = mix(img, flat(grout), lines)
+    grime = ramp(noise(2.3, 1) + 0.3 * noise(1.0, 14), 0.2, wear)
+    img = mix(img, flat([64, 54, 38]), grime * 0.6)
+    split = cracks(9, 1.4) * ramp(noise(2.0), 0.4, 1.0)
+    return shade(mix(img, flat([24, 20, 16]), split * 0.7), -lines - gone * 0.8 - split, 0.10)
+
+
+def interiors():
+    save("tiles", tiled(12, 12, [(206, 208, 196)]))
+    save("checker", tiled(4, 4, [(196, 188, 168), (52, 50, 48)], gap=1.8, wear=2.0))
+    base = flat([214, 212, 204]) * (1 + 0.06 * noise(2.2) + 0.04 * noise(0.8, 20))[..., None]
+    under = mix(flat([120, 84, 60]), flat([74, 48, 34]), ramp(noise(1.2, 8), -1, 1.4))
+    img, m = peel(base, under, 1.25, 0.10)
+    img = mix(img, under, ramp(noise(0.9, 16, 120), 1.7, 2.1))
+    img = mix(img, flat([96, 72, 52]), ramp(noise(1.9, 2, stretch=(0.12, 1)), 1.0, 2.6) * 0.5)
+    save("paint", shade(img, noise(1.0, 16) * 0.3 - m * 0.5))
+    worn = planks(5, (196, 186, 166), (128, 112, 90))
+    save("timber", worn)
+    herring = planks(12, (142, 96, 58), (82, 52, 30), gap=1.6)
+    cut = (np.mgrid[0:N, 0:N][1] // (N // 4) + np.mgrid[0:N, 0:N][0] // (N // 12)) % 4
+    seam = 1 - ramp(np.minimum(np.mgrid[0:N, 0:N][1] % (N // 4), 4).astype(float), 0, 3)
+    save("parquet", mix(herring * (0.86 + 0.09 * cut)[..., None], flat([18, 12, 8]), seam * 0.8))
+    save("sand", concrete((190, 166, 120), (150, 124, 82), 1, 0.1))
+    save("burlap", shade(flat([158, 132, 92]) * (1 + 0.10 * np.sin(np.arange(N) / N * 2 * np.pi * 90)[None, :] + 0.10 * np.sin(np.arange(N) / N * 2 * np.pi * 90)[:, None])[..., None] * (1 + 0.12 * noise(2.2))[..., None], noise(1.4, 6)))
+
+
+def marks():
+    sheet = Image.new("RGBA", (1024, 512), (0, 0, 0, 0))
+    ink = (236, 232, 220, 255)
+    for i, name in enumerate(("circle", "cross", "arrow", "eye", "star", "wave")):
+        im = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        c, w = 256, 34
+        if name == "circle":
+            d.ellipse((96, 96, 416, 416), outline=ink, width=w)
+        elif name == "cross":
+            d.line((110, 110, 402, 402), fill=ink, width=w)
+            d.line((402, 110, 110, 402), fill=ink, width=w)
+        elif name == "arrow":
+            d.line((c, 430, c, 100), fill=ink, width=w)
+            d.line((c, 90, 140, 220), fill=ink, width=w)
+            d.line((c, 90, 372, 220), fill=ink, width=w)
+        elif name == "eye":
+            d.arc((60, 130, 452, 480), 205, 335, fill=ink, width=w)
+            d.arc((60, 32, 452, 382), 25, 155, fill=ink, width=w)
+            d.ellipse((206, 206, 306, 306), fill=ink)
+        elif name == "star":
+            pts = [(c + 190 * np.sin(k * 4 * np.pi / 5), 270 - 190 * np.cos(k * 4 * np.pi / 5)) for k in range(6)]
+            d.line(pts, fill=ink, width=w - 6)
+        else:
+            for off in (-80, 60):
+                d.line([(70 + k * 6, c + off + 54 * np.sin(k / 62 * 4 * np.pi)) for k in range(63)], fill=ink, width=w)
+        a = np.asarray(im).astype(float)
+        yy, xx = np.mgrid[0:512, 0:512].astype(float)
+        ny, nx = 7 * noise(2.4, 1), 7 * noise(2.4, 1)
+        alpha = nd.map_coordinates(a[..., 3], [yy + ny, xx + nx], order=1) * ramp(noise(0.9, 10), -1.9, -0.7)
+        tile = Image.fromarray(np.dstack([np.full((512, 512, 3), 232.0), alpha]).astype(np.uint8)).resize((256, 256), Image.LANCZOS)
+        sheet.paste(tile, ((i % 4) * 256, (i // 4) * 256))
+    sheet.save(OUT / "marks.png")
+
+
+interiors()
+marks()
