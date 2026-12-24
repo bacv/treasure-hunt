@@ -3,11 +3,11 @@ extends Node3D
 
 const SUN_DIRECTION := Vector3(0.36, -0.52, -0.74)
 const SUN_COLOR := Vector3(5.0, 4.0, 2.75)
-const ORIGIN := Vector3(-26, -34, 0)
-const SIZE := Vector3(68, 48, 10)
-const LEAVES := ["leaves", "ivy", "grass", "fern", "drips", "litter", "decals"]
+const LEAVES := ["leaves", "ivy", "grass", "fern", "drips", "litter", "decals", "marks"]
 const SWAY := {"leaves": 1.0, "grass": 1.2, "fern": 0.8, "ivy": 0.5}
-const GLOSS := {"floor": 0.35, "steel": 0.5, "teal": 0.4, "yellow": 0.4, "blue": 0.35, "dark": 0.4, "cement": 0.12}
+const GLOSS := {"floor": 0.35, "steel": 0.5, "teal": 0.4, "yellow": 0.4, "blue": 0.35, "dark": 0.4, "cement": 0.15, "tiles": 0.55, "checker": 0.6, "parquet": 0.35, "paint": 0.25}
+const WET := {"floor": 1.0, "cement": 0.8, "checker": 0.7, "tiles": 0.5, "concrete": 0.4}
+const DAMP_GROUPS := ["floor", "outside"]
 
 const INSIDE := 2.6
 const OUTSIDE := 1.0
@@ -16,6 +16,8 @@ static var mode := "baked"
 static var known := {}
 
 var slots: Dictionary
+var rooms: Array = []
+var materials := {}
 var solids: Array[MeshInstance3D] = []
 var sun: DirectionalLight3D
 var environment: Environment
@@ -48,10 +50,12 @@ static func bind_globals() -> void:
 	set_global("sun_volume", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER3D, volume("res://light/sun.bin", info.sun, Image.FORMAT_R8, 1))
 	set_global("amb_volume", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER3D, volume("res://light/amb.bin", info.amb, Image.FORMAT_RGBAH, 8))
 	set_global("dir_volume", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER3D, volume("res://light/dir.bin", info.amb, Image.FORMAT_RGBAH, 8))
-	set_global("volume_origin", RenderingServer.GLOBAL_VAR_TYPE_VEC3, ORIGIN)
-	set_global("volume_size", RenderingServer.GLOBAL_VAR_TYPE_VEC3, SIZE)
+	set_global("volume_origin", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(info.origin[0], info.origin[1], info.origin[2]))
+	set_global("volume_size", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(info.amb[0], info.amb[1], info.amb[2]))
 	set_global("sun_color", RenderingServer.GLOBAL_VAR_TYPE_VEC3, SUN_COLOR)
 	set_global("sun_direction", RenderingServer.GLOBAL_VAR_TYPE_VEC3, SUN_DIRECTION.normalized())
+	set_global("focus_low", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
+	set_global("focus_high", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
 	set_global("ps1", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0 if mode == "ps1" else 0.0)
 	set_global("time_of_play", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 
@@ -63,7 +67,12 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	var world: Node3D = load("res://world/world.glb").instantiate()
 	add_child(world)
-	slots = JSON.parse_string(FileAccess.get_file_as_string("res://world/slots.json"))
+	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/slots.json"))
+	slots = map.parts
+	for part: String in slots:
+		var r: Variant = slots[part].room
+		if r != null and not rooms.has(r):
+			rooms.append(r)
 	for node: MeshInstance3D in world.find_children("*", "MeshInstance3D", true, false):
 		dress(node)
 	add_sun()
@@ -76,12 +85,12 @@ func _ready() -> void:
 
 func dress(node: MeshInstance3D) -> void:
 	var part := String(node.name)
-	var solid := part in ["floor", "shell", "props", "outside"]
+	var solid: bool = slots[part].lit
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if mode == "realtime" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if part == "glass":
+	if part.ends_with("_glass"):
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in node.mesh.get_surface_count():
-		var kind: String = slots[part][i]
+		var kind: String = slots[part].materials[i]
 		node.set_surface_override_material(i, realtime_material(kind) if mode == "realtime" else baked_material(part, kind))
 	if solid:
 		solids.append(node)
@@ -89,6 +98,14 @@ func dress(node: MeshInstance3D) -> void:
 
 
 func baked_material(part: String, kind: String) -> ShaderMaterial:
+	if not slots[part].lit:
+		if not materials.has(kind):
+			materials[kind] = make_material(part, kind)
+		return materials[kind]
+	return make_material(part, kind)
+
+
+func make_material(part: String, kind: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	var texture: Texture2D = load("res://textures/%s.png" % kind)
 	if kind == "panes":
@@ -102,8 +119,12 @@ func baked_material(part: String, kind: String) -> ShaderMaterial:
 		material.set_shader_parameter("sun_map", load("res://light/%s_sun.png" % part))
 		material.set_shader_parameter("indirect_map", load("res://light/%s_ind.hdr" % part))
 		material.set_shader_parameter("gloss", GLOSS.get(kind, 0.0))
-		material.set_shader_parameter("wet", 1.0 if kind == "floor" else 0.0)
-		material.set_shader_parameter("indoors", 0.0 if part == "outside" else 1.0)
+		material.set_shader_parameter("wet", WET.get(kind, 0.0))
+		var room: Variant = slots[part].room
+		material.set_shader_parameter("indoors", 0.0 if room == null else 1.0)
+		if room != null:
+			material.set_shader_parameter("room_low", Vector3(room[0], 0.0, -room[3]))
+			material.set_shader_parameter("room_high", Vector3(room[2], room[4], -room[1]))
 	material.set_shader_parameter("albedo_map", texture)
 	return material
 
@@ -195,7 +216,10 @@ func add_air() -> void:
 
 
 func indoors(p: Vector3) -> bool:
-	return absf(p.x) < 22.0 and absf(p.z) < 10.0 and p.y < 9.0
+	for r: Array in rooms:
+		if p.x > r[0] and p.x < r[2] and -p.z > r[1] and -p.z < r[3] and p.y < r[4]:
+			return true
+	return false
 
 
 func adapt(eye: Vector3, delta: float) -> void:

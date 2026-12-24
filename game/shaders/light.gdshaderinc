@@ -5,6 +5,8 @@ global uniform vec3 volume_origin;
 global uniform vec3 volume_size;
 global uniform float ps1;
 global uniform float time_of_play;
+global uniform vec3 focus_low;
+global uniform vec3 focus_high;
 
 vec3 volume_uv(vec3 p) {
 	vec3 q = vec3(p.x, -p.z, p.y);
@@ -19,6 +21,10 @@ float sun_at(vec3 p) {
 
 vec3 ambient_at(vec3 p) {
 	return textureLod(amb_volume, volume_uv(p), 0.0).rgb;
+}
+
+vec4 ambient_and_room(vec3 p) {
+	return textureLod(amb_volume, volume_uv(p), 0.0);
 }
 
 vec3 ambient_towards(vec3 p, vec3 n) {

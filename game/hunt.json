@@ -1,0 +1,39 @@
+{
+ "commitment": "26e58cb84aba828ffe8bfd25c19a4ed12b21e17bb18b4c5e2ee80247eccc087e",
+ "hints": {
+  "texts": {
+   "r00.s0": "Cold glass lies. Warm glass forgets.",
+   "r00.s1": "No smoking near the soda.",
+   "r00.s2": "Do not trust the night foreman.",
+   "r01.s0": "Do not trust the night foreman.",
+   "r01.s1": "Do not trust the night foreman.",
+   "r02.s0": "Do not trust the night foreman.",
+   "r02.s1": "Cold glass lies. Warm glass forgets.",
+   "r03.s0": "THE FIRE KNOWS",
+   "r03.s1": "Do not trust the night foreman.",
+   "r04.s0": "Shift ends when the pot is empty.",
+   "r04.s1": "Do not trust the night foreman.",
+   "r05.s0": "Keep to the half of the room nearer the north star.",
+   "r05.s1": "Sweep your own shards.",
+   "r06.s0": "A chalk wave runs across it.",
+   "r06.s1": "THE FIRE KNOWS",
+   "r07.s0": "I counted the windows twice. One more each time.",
+   "r07.s1": "No smoking near the soda.",
+   "r08.s0": "THE FIRE KNOWS",
+   "r08.s1": "Shift ends when the pot is empty.",
+   "r09.s0": "No smoking near the soda.",
+   "r09.s1": "What you want is a tall tin mouth that swallowed coats.",
+   "r10.s0": "We were never paid for November.",
+   "r10.s1": "No smoking near the soda.",
+   "r11.s0": "Keep to the half of the room where the sun sets.",
+   "r11.s1": "We were never paid for November.",
+   "r12.s0": "Seek where men took off the street and put on the fire.",
+   "r12.s1": "It wears cobalt, dearest of the powders.",
+   "r13.s0": "Listen: the pipes still tick.",
+   "r13.s1": "Do not trust the night foreman.",
+   "r13.s2": "THE FIRE KNOWS"
+  },
+  "version": 1
+ },
+ "world": "a4dba1b246141f97ece2b515cb948ac6e4dc12887193bb1c6c99447fcbd5cdd3"
+}

@@ -57,6 +57,10 @@ void fragment() {
 	vec3 indirect = texture(indirect_map, UV2).rgb;
 	ALBEDO = albedo;
 	EMISSION = albedo * indirect + mirrored * fresnel * g * 3.0;
+	if (all(greaterThan(world, focus_low)) && all(lessThan(world, focus_high))) {
+		float edge = pow(1.0 - max(dot(n, view), 0.0), 2.0);
+		EMISSION += (albedo + 0.05) * vec3(1.0, 0.72, 0.36) * (0.10 + 0.05 * sin(time_of_play * 3.0) + 0.25 * edge);
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 }
 

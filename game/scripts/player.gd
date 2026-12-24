@@ -5,7 +5,7 @@ const WALK := 2.6
 const RUN := 4.8
 const JUMP := 5.4
 const GRAVITY := 14.0
-const REACH := 2.1
+const REACH := 1.7
 const STEP := 0.34
 const LADDER := AABB(Vector3(-17.75, -0.2, 5.75), Vector3(0.95, 4.2, 0.75))
 
@@ -25,6 +25,7 @@ var coyote := 0.0
 var items: Array[Dictionary] = []
 var target := {}
 var inspecting := false
+var held := false
 var driven := false
 var wish := Vector2.ZERO
 var want_jump := false
@@ -82,7 +83,7 @@ func read_input() -> void:
 	wish = Vector2.ZERO
 	want_jump = false
 	want_run = false
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or inspecting:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or inspecting or held:
 		return
 	wish = Input.get_vector("left", "right", "forward", "back")
 	want_jump = Input.is_action_just_pressed("jump")
@@ -219,18 +220,31 @@ func ladder() -> void:
 
 
 func look_for_items() -> void:
+	if inspecting:
+		return
 	var best := {}
-	var score := 0.55
-	var eye := global_position + Vector3(0, 1.3, 0)
+	var score := 0.45
+	var eye := global_position + Vector3(0, 1.2, 0)
 	var ahead := -Basis(Vector3.UP, yaw).z
 	for item in items:
-		var d: Vector3 = item.position - eye
+		var near: Vector3 = eye.clamp(item.low, item.high)
+		var d := near - eye
 		if d.length() > REACH:
 			continue
-		var s := ahead.dot(Vector3(d.x, 0, d.z).normalized()) + 0.4 * (1.0 - d.length() / REACH)
-		if s > score:
+		var flat := Vector3(d.x, 0, d.z)
+		var facing := 0.7 if flat.length() < 0.15 else ahead.dot(flat.normalized())
+		var s := facing + 0.6 * (1.0 - d.length() / REACH)
+		if s > score and seen(eye, item):
 			score = s
 			best = item
 	if best != target:
 		target = best
 		focused.emit(target)
+
+
+func seen(eye: Vector3, item: Dictionary) -> bool:
+	var middle: Vector3 = (item.low + item.high) / 2.0
+	var hit := cast(eye, middle)
+	if hit.is_empty():
+		return true
+	return AABB(item.low, item.high - item.low).grow(0.25).has_point(hit.position)

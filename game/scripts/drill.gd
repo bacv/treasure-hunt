@@ -57,32 +57,81 @@ func run() -> void:
 		top = maxf(top, player.global_position.y)
 	check("jumps", top > 0.8 and top < 1.4 and player.is_on_floor(), "%.2f m high" % top)
 
-	await at(Vector3(17.6, 0.3, 6.4), PI)
-	player.wish = Vector2(0, -1)
-	await ticks(20)
+	var crate := {}
+	for item: Dictionary in main.hunt.world.items:
+		if item.kind == "crate" and item.room == 1 and item.on == "":
+			crate = main.hunt.by_id[item.id]
+			for side: Vector3 in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+				var middle: Vector3 = (crate.low + crate.high) / 2.0
+				var from: Vector3 = middle + side * (((crate.high - crate.low) * side.abs()).length() / 2.0 + 0.55)
+				from.y = 0.3
+				await at(from, atan2(side.x, side.z))
+				if player.global_position.y < 0.2 and player.target.get("id", "") == crate.id:
+					break
+			if player.target.get("id", "") == crate.id:
+				break
+	check("focuses a crate", player.target.get("id", "") == crate.id, crate.name)
+	player.body.rotation.y = player.yaw + PI
 	player.want_jump = true
 	await ticks(1)
 	player.want_jump = false
-	player.wish = Vector2.ZERO
 	await ticks(90)
-	check("climbs onto the generator", player.global_position.y > 1.1, player.global_position)
+	check("climbs onto the crate", absf(player.global_position.y - crate.high.y) < 0.12, player.global_position)
 
 	await at(Vector3(-16.6, 0.3, 6.1), PI / 2.0)
 	player.wish = Vector2(0, -1)
 	await ticks(260)
 	check("climbs the ladder to the mezzanine", player.global_position.y > 3.3 and player.is_on_floor(), player.global_position)
 
-	await at(Vector3(-15.6, 0.3, 7.6), PI)
-	check("finds the note", player.target.get("name", "") == "A folded note", player.target.get("name", "nothing"))
-	main.inspect(not player.target.is_empty())
-	await ticks(10)
-	check("opens the note", main.paper.visible and main.writing.text.contains("Nine lamps"), main.writing.text.length())
+	var hint := {}
+	for spot: Dictionary in main.hunt.world.spots:
+		if spot.room > 0 and not main.hunt.world.rooms[spot.room].outdoor:
+			hint = main.hunt.by_id[spot.id]
+			var out := Vector3(sin(spot.yaw * PI / 2.0), 0, cos(spot.yaw * PI / 2.0))
+			var middle: Vector3 = (hint.low + hint.high) / 2.0
+			await at(Vector3(middle.x, 0.3, middle.z) + out * 1.0, atan2(out.x, out.z))
+			if player.target.get("id", "") == hint.id:
+				break
+	check("finds a hint on a wall", player.target.get("id", "") == hint.id, player.target.get("name", "nothing"))
+	main.inspect(true)
+	check("reads the hint into the notebook", main.notes().contains(hint.text), hint.text)
+	main.inspect(false)
+
+	main.hunt.results.erase(crate.id)
+	player.target = crate
+	main.inspect(true)
+	var begun := Time.get_ticks_msec()
+	while not main.hunt.results.has(crate.id) and Time.get_ticks_msec() - begun < 90000:
+		await ticks(5)
+	check("works an item on one core", main.hunt.results.has(crate.id), "%.1f s" % ((Time.get_ticks_msec() - begun) / 1000.0))
 	main.inspect(false)
 
 	await at(Vector3(19, 0.3, -0.5), -PI / 2.0)
 	player.wish = Vector2(0, -1)
 	await ticks(200)
-	check("walks out through the loading door", player.global_position.x > 24.0 and player.is_on_floor(), player.global_position)
+	check("walks from the hall into the next room", player.global_position.x > 23.0 and player.is_on_floor(), player.global_position)
+
+	var lost := []
+	for room: Dictionary in main.hunt.world.rooms:
+		var centre := Vector3(room.rect[0] + room.rect[2], 6.0, room.rect[1] + room.rect[3]) / 20.0
+		centre.y = 3.6 if room.outdoor else minf(3.6, room.height / 10.0 - 2.6)
+		await at(centre, 0.0)
+		await ticks(50)
+		if player.global_position.y < -0.3 or not player.is_on_floor():
+			lost.append(room.name)
+	check("every room has a floor", lost.is_empty(), lost)
+	var blocked := []
+	for door: Dictionary in main.hunt.world.doors:
+		if door.kind != "door":
+			continue
+		var through := Vector3(1, 0, 0) if door.axis == "z" else Vector3(0, 0, 1)
+		var middle := Vector3(door.pos[0], 3, door.pos[2]) / 10.0
+		await at(middle - through * 1.6, atan2(-through.x, -through.z))
+		player.wish = Vector2(0, -1)
+		await ticks(100)
+		if (player.global_position - middle).dot(through) < 0.8:
+			blocked.append("%d-%d" % [door.a, door.b])
+	check("every door can be walked through", blocked.is_empty(), blocked)
 
 	await at(Vector3(0, 0.3, -6.5), 0.0)
 	player.wish = Vector2(0, -1)

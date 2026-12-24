@@ -36,10 +36,10 @@ void fragment() {
 		vec3 p = eye + ray * t;
 		vec3 drift = p * 0.35 + vec3(time_of_play * 0.03, time_of_play * 0.01, 0.0);
 		float dust = 0.72 + 0.28 * sin(drift.x * 2.1 + sin(drift.y * 3.7)) * sin(drift.z * 2.6 + drift.y * 1.9);
-		float room = step(abs(p.x), 22.0) * step(abs(p.z), 10.0) * step(p.y, 9.0);
-		float d = density * dust * mix(0.35, mix(1.25, 0.7, clamp(p.y / 9.0, 0.0, 1.0)), room);
+		vec4 ambient = ambient_and_room(p);
+		float d = density * dust * mix(0.35, mix(1.25, 0.7, clamp(p.y / 9.0, 0.0, 1.0)), ambient.a);
 		float absorb = exp(-d * dt);
-		vec3 s = sun_color * sun_at(p) * phase * 0.5 + ambient_at(p) * 0.85;
+		vec3 s = sun_color * sun_at(p) * phase * 0.5 + ambient.rgb * 0.85;
 		light += through * (1.0 - absorb) * s;
 		through *= absorb;
 		t += dt;
