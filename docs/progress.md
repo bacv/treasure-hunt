@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-24 17:50 EST. Deadline 2026-12-25 05:58 EST.
+Updated 2026-12-24 18:40 EST. Deadline 2026-12-25 05:58 EST.
 
 ## Done
 - Godot 4.8 Forward+ runs here on llvmpipe (software), so screenshots are real but slow (about 0.35 s per frame at 960x540).
