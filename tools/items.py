@@ -3,8 +3,8 @@ import math
 from mathutils import Euler, Matrix, Vector
 
 PAINT = {
-    "red": (.66, .10, .07), "blue": (.07, .19, .52), "green": (.09, .36, .13), "yellow": (.86, .58, .06),
-    "black": (.075, .075, .08), "white": (1.0, .98, .90), "rust": (.52, .22, .09),
+    "red": (.46, .11, .08), "blue": (.11, .20, .37), "green": (.13, .27, .14), "yellow": (.66, .45, .12),
+    "black": (.07, .07, .075), "white": (.92, .89, .80), "rust": (.42, .20, .10),
 }
 MARKS = ("circle", "cross", "arrow", "eye", "star", "wave")
 GLASS = [(.16, .42, .24), (.42, .26, .10), (.5, .62, .56), (.14, .30, .36)]

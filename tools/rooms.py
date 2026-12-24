@@ -8,7 +8,7 @@ from items import Items
 HALL = 0
 DOOR_H = 2.7
 OUT = .35
-THIN = .08
+THIN = .06
 
 GREEN, CREAM, RED, NAVY, OCHRE = (.20, .42, .30), (1.0, .92, .72), (.60, .16, .10), (.14, .26, .42), (.86, .62, .26)
 
@@ -177,6 +177,9 @@ class Room:
 
     def piece(self, at, along_y, o, a, b, z0, z1, t):
         st = self.style
+        if t == THIN:
+            place = at
+            at = lambda u, d, z: place(u, d - THIN, z)
         layers = [(z0, z1, *st["wall"])]
         if st["dado"] and z0 < st["dado"][2] - .01:
             m, c, top = st["dado"]

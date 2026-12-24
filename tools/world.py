@@ -7,6 +7,8 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
+import rooms
+from items import Items
 from kit import Kit, make_materials
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -18,7 +20,28 @@ r = k.r
 X0, X1, Y0, Y1, H = -22.0, 22.0, -10.0, 10.0, 9.0
 BAY = 5.5
 HOLE = (11.0, 16.5, -2.5, 5.0)
-S, P, O, F, G, B = "shell", "props", "outside", "foliage", "glass", "floor"
+S, P, O, F, G, B = "shell", "props", "outside", "shell_leaf", "shell_glass", "floor"
+GROUND, WILD = "ground", "outside_leaf"
+plan = rooms.load(ROOT / "game/world/plan.json")
+HALL = plan["rooms"][0]
+YARD = next(q for q in plan["rooms"] if q["outdoor"])
+INDOOR = [q for q in plan["rooms"] if not q["outdoor"]]
+FIRST = INDOOR[1]
+SITE = (min(q["x0"] for q in INDOOR) - 16, min(YARD["y0"], min(q["y0"] for q in INDOOR)) - 12, max(q["x1"] for q in INDOOR) + 12, max(q["y1"] for q in INDOOR) + 12)
+CLIMB = next(d for d in plan["doors"] if d["kind"] == "climb")
+hall_items = [i for i in plan["items"] if i["room"] == HALL["id"]]
+
+
+def clear(x, y, pad):
+    for i in plan["items"]:
+        a = rooms.footprint(i, pad)
+        if a[0] < x < a[2] and a[1] < y < a[3]:
+            return False
+    return all(math.hypot(x - s["x"], y - s["y"]) > pad + .4 for s in plan["spots"])
+
+
+def built(x, y, pad=0.0):
+    return any(q["x0"] - pad < x < q["x1"] + pad and q["y0"] - pad < y < q["y1"] + pad for q in INDOOR)
 
 
 def window(cx, y, z0, z1, w, cols, rows, axis="x", broken=0.12, mat="dark", sash=True):
@@ -82,7 +105,10 @@ def shell():
         k.box(S, (cx, Y0 - .2, 8.55), (BAY, .4, 1.9), "concrete", faces={"y-": "brick", "y+": "plaster"}, tint=.95)
         k.box(S, (cx, Y0 - .15, 1.13), (BAY - .9, .6, .08), "concrete")
         k.box(S, (cx, Y0 - .1, 3.02), (BAY - .9, .22, .24), "concrete")
-        window(cx, Y0 - .12, 1.17, 2.9, 4.6, 11, 4, broken=.10, mat="steel", sash=False)
+        if abs(cx - CLIMB["x"]) < BAY / 2:
+            k.box(S, (cx - 1.9, Y0 - .5, 1.95), (.9, .06, 1.6), "steel", rot=(0, 0, .9), tint=.9)
+        else:
+            window(cx, Y0 - .12, 1.17, 2.9, 4.6, 11, 4, broken=.10, mat="steel", sash=False)
         window(cx, Y0 - .12, 3.14, 7.6, 4.6, 6, 5, broken=.16 if b not in (2, 5) else .42)
         if b in (1, 4, 6):
             tilted_sash(cx + r.choice((-.8, .8)), Y0 + .05, 7.5, 1.5, 1.7, r.uniform(.45, .8))
@@ -123,7 +149,7 @@ def shell():
         k.box(S, (cx, Y1 + .2, 2.9), (BAY, .4, 5.8), "plaster", faces={"y+": "brick"}, tint=r.uniform(.9, 1), skip="z-")
         k.box(S, (cx, Y1 + .2, 8.65), (BAY, .4, 1.7), "plaster", faces={"y+": "brick"}, tint=.95)
         window(cx, Y1 + .12, 5.8, 7.8, 4.6, 6, 2, broken=.08)
-    for x, side in ((X0 - .2, "x+"), (X1 + .2, "x-")):
+    for x, side in ((X0 - .2, "x+"), (X1 - .2, "x-")):
         east = x > 0
         f = {"x+": "brick", "x-": "brick", side: "plaster" if east else "brick"}
         for y, w, z0, z1 in (((-8.6, 3.2, 0, 9.3), (-3.55, 1.1, 0, 9.3), (3.55, 1.1, 0, 9.3), (8.6, 3.2, 0, 9.3), (0, 6, 5, 9.3), (-5.55, 2.9, 0, 2.4), (5.55, 2.9, 0, 2.4), (-5.55, 2.9, 7, 9.3), (5.55, 2.9, 7, 9.3)) if east else
@@ -131,9 +157,9 @@ def shell():
             k.box(S, (x, y, (z0 + z1) / 2), (.4, w, z1 - z0), "brick", faces=f, tint=.95, skip="z-")
         for y, w, z0, z1 in ((-5.55, 2.9, 2.4, 7), (5.55, 2.9, 2.4, 7)) if east else ((0, 4.4, 4.4, 7.6), (-5.5, 3, 4.4, 7.6), (5.5, 3, 4.4, 7.6)):
             window(y, x, z0, z1, w, 4 if w < 4 else 6, 5 if east else 4, axis="y", broken=.15)
-    k.box(S, (X1 + .2, 0, 5.05), (.6, 6.4, .3), "rust")
-    k.box(P, (X1 - .35, 4.6, 2.45), (.12, 3.1, 4.8), "corrugated", tint=1.0)
-    k.box(P, (X1 - .9, -4.3, 2.4), (.12, 3.0, 4.7), "corrugated", rot=(0, .06, .35), tint=.9)
+    k.box(S, (X1 - .2, 0, 5.05), (.6, 6.4, .3), "rust")
+    k.box(P, (X1 - .5, 4.6, 2.45), (.12, 3.1, 4.8), "corrugated", tint=1.0)
+    k.box(P, (X1 - 1.1, -4.3, 2.4), (.12, 3.0, 4.7), "corrugated", rot=(0, .06, .35), tint=.9)
 
 
 def tank(x, y, s=1.0):
@@ -289,6 +315,8 @@ def mezzanine():
 def clutter():
     base = [(-13.6, -7.5), (-3.0, -7.4), (5.6, -7.6)]
     for cx, cy in base:
+        if not clear(cx, cy, 1.6):
+            continue
         for _ in range(3):
             pallet(cx + r.uniform(-1.3, 1.3), cy + r.uniform(-.7, .5), 0, r.uniform(-.4, .4))
         for i in range(11):
@@ -298,25 +326,14 @@ def clutter():
         crate(cx + 2.4, cy + .9, .3, r.random() * 3, tilt=(r.uniform(.8, 1.2), 0))
     for _ in range(46):
         x, y = r.uniform(-14, 9), r.uniform(-9, -4.2)
+        if not clear(x, y, .1):
+            continue
         k.box(P, (x, y, .03), (r.uniform(.2, .7), r.uniform(.15, .5), .02), r.choice(("concrete", "steel", "board")), rot=(r.uniform(-.1, .1), r.uniform(-.1, .1), r.random() * 3), tint=r.uniform(.6, 1.1))
     for _ in range(26):
         x, y = r.uniform(-15, 20), r.uniform(-9, 4)
         k.box(P, (x, y, .03), (r.uniform(.9, 2.4), .09, .03), "board", rot=(0, r.uniform(-.03, .03), r.random() * 3), tint=r.uniform(.6, 1.1))
-    barrel(9.4, -8.2, "yellow")
-    barrel(10.1, -8.6, "yellow", yaw=2)
-    barrel(9.9, -7.7, "rust", yaw=1)
-    barrel(1.5, -5.4, "blue", True, .6)
-    barrel(-6.2, 8.4, "yellow")
-    barrel(-5.5, 8.7, "rust")
-    shelf(-15.0, 9.0, 0)
-    shelf(-11.8, 9.0, 0)
-    shelf(-8.6, 9.0, 0, 2.6)
-    bench(-15.2, -9.0 + .4, 0)
-    bench(18.8, 7.6, .1)
-    shelf(19.6, 9.05, 0, 2.6)
-    k.box(P, (13.9, -8.9, .9), (1.6, .8, 1.8), "teal", tint=.7)
-    k.box(P, (13.9, -8.49, 1.2), (1.2, .04, .7), "steel", tint=.7)
-    k.box(P, (17.6, -8.4, .65), (2.6, 1.3, 1.3), "yellow", tint=.95)
+    if clear(17.6, -8.4, 1.4):
+        k.box(P, (17.6, -8.4, .65), (2.6, 1.3, 1.3), "yellow", tint=.95)
     for s in (-1, 1):
         k.bar(P, (3.2 + s * .05, 8.9, .1), (3.2 + s * .55, 8.9, 1.9), .08, .08, "wood")
         k.bar(P, (6.2 + s * .05, 8.9, .1), (6.2 + s * .55, 8.9, 1.9), .08, .08, "wood")
@@ -350,22 +367,22 @@ def rubble():
     for _ in range(9):
         a = r.random() * math.tau
         k.tube(P, (cx + 2 * math.cos(a), cy + 2 * math.sin(a), .1), (cx + 2.6 * math.cos(a + .3), cy + 2.6 * math.sin(a + .3), r.uniform(.5, 1.6)), .014, "rust", 4)
-    tree(cx + .3, cy + .2, 6.4, .10, 1.9, 13, P)
+    tree(cx + .3, cy + .2, 6.4, .10, 1.9, 13, P, None, F)
     for _ in range(80):
         a, d = r.random() * math.tau, 3.6 * math.sqrt(r.random())
         x, y, z = cx + d * math.cos(a), cy + d * math.sin(a), max(0, .5 * (1 - d / 3.4))
         plant(x, y, z, r.choice(("grass", "grass", "fern")), r.uniform(.5, 1.0))
 
 
-def plant(x, y, z, mat, s):
+def plant(x, y, z, mat, s, leaf=F):
     n = 2 if mat == "grass" else 3
     a = r.random() * 3
     t = r.uniform(.75, 1.15)
     for i in range(n):
-        k.card(F, (x, y, z - .03), s * 1.25, s, mat, a + math.pi * i / n, r.uniform(-.15, .15), tint=t)
+        k.card(leaf, (x, y, z - .03), s * 1.25, s, mat, a + math.pi * i / n, r.uniform(-.15, .15), tint=t)
 
 
-def tree(x, y, h, rad, crown, cards, group=O, lean=None):
+def tree(x, y, h, rad, crown, cards, group=O, lean=None, leaf=WILD):
     lean = lean or (r.uniform(-.06, .06), r.uniform(-.06, .06))
     pts, n = [], 6
     for i in range(n + 1):
@@ -387,67 +404,127 @@ def tree(x, y, h, rad, crown, cards, group=O, lean=None):
     for q in range(cards * 2):
         c = tips[q % len(tips)] + Vector((r.gauss(0, .3), r.gauss(0, .3), r.gauss(0, .3))) * crown * .55
         s = crown * r.uniform(.55, .95)
-        k.card(F, c, s, s, "leaves", r.random() * math.tau, r.uniform(-1.3, 1.3), r.uniform(-.6, .6), base=False, tint=r.uniform(.6, .8) + .4 * (c.z - pts[0].z) / h)
+        k.card(leaf, c, s, s, "leaves", r.random() * math.tau, r.uniform(-1.3, 1.3), r.uniform(-.6, .6), base=False, tint=r.uniform(.6, .8) + .4 * (c.z - pts[0].z) / h)
+
+
+def gate():
+    x0, x1, y = FIRST["x0"], FIRST["x1"], FIRST["y0"]
+    best = None
+    for i in range(int((x1 - x0 - 6) / .25)):
+        c = x0 + 3 + i * .25
+        near = [abs(q["x"] - c) - (q["w"] + q["d"]) / 2 for q in plan["items"] if q["room"] == FIRST["id"] and q["y"] < y + 3.4]
+        near += [abs(d["x"] - c) - 2 for d in plan["doors"] if FIRST["id"] in (d["a"], d["b"]) and d["along"] == "x" and abs(d["y"] - y) < .1]
+        room = min(near + [3.0]) - abs(c - (x0 + 9)) * .02
+        if best is None or room > best[0]:
+            best = (room, c)
+    d = dict(a=FIRST["id"], b=YARD["id"], kind="door", x=best[1], y=y, along="x", w=3.6)
+    plan["doors"].append(d)
+    return d
+
+
+GATE = gate()
 
 
 def height(x, y):
-    d = max(0, -21 - y, x - 34, y - 14)
-    return .10 * math.sin(x * .6) * math.cos(y * .45) + .02 * d * d * .35 - .06
+    d = max(0, SITE[0] + 6 - x, x - SITE[2] + 6, SITE[1] + 6 - y, y - SITE[3] + 6)
+    near = min((max(q["x0"] - x, x - q["x1"], q["y0"] - y, y - q["y1"], 0) for q in INDOOR), default=9)
+    bump = .10 * math.sin(x * .6) * math.cos(y * .45) + .02 * math.sin(x * 1.7 + y)
+    on = YARD["x0"] < x < YARD["x1"] and YARD["y0"] < y < YARD["y1"]
+    return bump * min(1, near / 4) * (.25 if on else 1) + .012 * d * d - .05
 
 
 def outside():
     c = 2.0
-    for i in range(-20, 26):
-        for j in range(-23, 13):
+    pad = 26
+    xs = range(int((SITE[0] - pad) // c), int((SITE[2] + pad) // c) + 1)
+    ys = range(int((SITE[1] - pad) // c), int((SITE[3] + pad) // c) + 1)
+    ty = YARD["y0"] + 3.2
+    end = X1 + 5
+    for i in xs:
+        for j in ys:
             x, y = i * c, j * c
-            if X0 - .3 < x < X1 and Y0 - .3 < y < Y1:
+            if any(q["x0"] < x and x + c < q["x1"] and q["y0"] < y and y + c < q["y1"] for q in INDOOR):
                 continue
             pts = [(x + a, y + b, height(x + a, y + b)) for a, b in ((0, 0), (c, 0), (c, c), (0, c))]
-            m = "gravel" if -20 <= y < -14 and x < 27 else "ground"
-            k.face(O, pts, [(p[0] / 3, p[1] / 3) for p in pts], m, r.uniform(.94, 1.06))
+            m = "gravel" if abs(y + 1 - ty) < 3 and x < end else "ground"
+            k.face(GROUND, pts, [(p[0] / 3, p[1] / 3) for p in pts], m, r.uniform(.94, 1.06))
     for x in range(-4, 6):
-        k.box(O, (x * 4.4, -12.0, -.02), (4.36, 3.4, .3), "cement", rot=(r.uniform(-.012, .012), r.uniform(-.012, .012), 0), tint=r.uniform(.85, 1.05))
-    for i in range(4):
+        k.box(O, (x * 4.4, -12.0, -.13), (4.36, 3.0, .3), "cement", rot=(r.uniform(-.008, .008), r.uniform(-.008, .008), 0), tint=r.uniform(.85, 1.05))
+    gx, gy = GATE["x"], FIRST["y0"]
+    for i in range(-2, 4):
         for j in range(3):
-            if (i, j) in ((3, 0), (3, 2)):
+            if (i, j) in ((3, 0), (-2, 2), (2, 2)) or gx + i * 4.1 < X1 + 2.4:
                 continue
-            k.box(O, (24.6 + i * 4.1, -4.1 + j * 4.1, .0), (4.05, 4.05, .32), "cement", rot=(r.uniform(-.015, .015), r.uniform(-.015, .015), 0), tint=r.uniform(.85, 1.05))
-    for y in (-17.6, -16.1):
-        k.box(O, (-7, y, .16), (66, .07, .14), "rust", tint=1.1)
-        k.box(O, (-7, y, .24), (66, .1, .035), "steel", tint=1.2)
-    for i in range(94):
-        k.box(O, (-40 + i * .7, -16.85, .04), (.24, 2.5, .14), "board", tint=r.uniform(.5, .8))
-    for x, y in ((29.5, 5.6), (31.4, 6.0), (30.3, 7.2)):
-        barrel(x, y, r.choice(("rust", "blue")))
-    k.box(O, (33, -5, .9), (2.4, 5.8, 2.0), "blue", tint=.85)
-    k.box(O, (33, -5, 1.95), (2.5, 5.9, .1), "rust")
-    crate(28.8, -5.6, .16, .4, (1.3, .9, .6))
-    crate(28.6, -5.5, .78, .2, (1.2, .8, .5))
-    pallet(26.2, 5.4, .16, .5)
-    for x, y in ((29, -13), (33, -11.5), (37, -15), (31.5, -18.5), (40, -9), (36.5, -21), (27, -24), (42, -2), (39, 5), (36, 10), (30.5, 13), (43, -16), (22, -28), (32, -26)):
-        tree(x, y, r.uniform(9, 12.5), r.uniform(.17, .28), r.uniform(2.2, 3.0), 26)
-    for i in range(11):
-        tree(-36 + i * 6.4 + r.uniform(-1, 1), r.uniform(-39, -33), r.uniform(8, 11), .2, r.uniform(2.4, 3.2), 20)
-    for i in range(24):
-        a = -2.4 + i * .2
-        x, y = 4 + 50 * math.cos(a), -6 + 44 * math.sin(a)
-        if y < 28:
-            tree(x, y, r.uniform(10, 14), .25, 3.6, 13)
-    for i in range(30):
-        x, y = r.uniform(-24, 24), r.uniform(-14.4, -13.6)
-        for _ in range(5):
-            k.card(F, (x + r.uniform(-.5, .5), y + r.uniform(-.3, .3), r.uniform(.2, .9)), 1.3, 1.3, "leaves", r.random() * 6, r.uniform(-.6, .6), base=False)
-    for _ in range(6200):
-        x, y = r.uniform(-34, 46), r.uniform(-34, 14)
-        on_hall = X0 - .6 < x < X1 + .6 and Y0 - .5 < y < Y1 + .5
-        on_slab = (-20 < x < 24.2 and -13.8 < y < -10.2) or (22 < x < 34.6 and -6.3 < y < 6.3) or (34 < x < 39 and -2.1 < y < 2.1)
-        rail = -19.8 < y < -14.2 and x < 27
-        if on_hall or (on_slab and r.random() < .97) or (rail and r.random() < .9):
+            k.box(O, (gx + i * 4.1, gy - 2.5 - j * 4.1, -.13), (4.05, 4.05, .3), "cement", rot=(r.uniform(-.008, .008), r.uniform(-.008, .008), 0), tint=r.uniform(.85, 1.05))
+    x0 = SITE[0] - 18
+    for y in (ty - .75, ty + .75):
+        k.box(O, ((x0 + end) / 2, y, .10), (end - x0, .07, .14), "rust", tint=1.1)
+        k.box(O, ((x0 + end) / 2, y, .18), (end - x0, .1, .035), "steel", tint=1.2)
+    for i in range(int((end - x0) / .7)):
+        if clear(x0 + i * .7, ty, .1):
+            k.box(O, (x0 + i * .7, ty, -.02), (.24, 2.5, .14), "board", tint=r.uniform(.5, .8))
+    bx, by = gx + 13, gy - 9
+    k.box(O, (bx, by, 1.2), (6.1, 2.44, 2.5), "blue", tint=.95)
+    k.box(O, (bx, by, 2.47), (6.2, 2.5, .1), "rust")
+    k.box(O, (bx - 7.4, by - 4.5, 1.2), (6.1, 2.44, 2.5), "rust", rot=(0, 0, .4), tint=1.1)
+    fence()
+    forest()
+    meadow(gx, gy)
+
+
+def fence():
+    x0, y0, x1, y1 = SITE
+    ring = [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))]
+    for a, b in ring:
+        a, b = Vector(a), Vector(b)
+        n = round((b - a).length / 2.5)
+        for i in range(n):
+            p, q = a.lerp(b, i / n), a.lerp(b, (i + 1) / n)
+            m = (p + q) / 2
+            yaw = math.atan2(q.y - p.y, q.x - p.x)
+            k.box(O, (m.x, m.y, height(m.x, m.y) + 1.1), (2.5, .05, 2.3), "corrugated", rot=(r.uniform(-.05, .05), r.uniform(-.015, .015), yaw), tint=r.uniform(.8, 1.15))
+            k.box(O, (p.x, p.y, height(p.x, p.y) + 1.2), (.12, .12, 2.6), "concrete", rot=(0, 0, yaw))
+
+
+def forest():
+    x0, y0, x1, y1 = SITE
+    n = 0
+    while n < 74:
+        x, y = r.uniform(x0 - 20, x1 + 20), r.uniform(y0 - 20, y1 + 20)
+        out = max(x0 - x, x - x1, y0 - y, y - y1)
+        if 1.5 < out < 18:
+            tree(x, y, r.uniform(9, 14), r.uniform(.18, .28), r.uniform(2.4, 3.6), 13)
+            n += 1
+    n = 0
+    for _ in range(4000):
+        x, y = r.uniform(x0 + 2, x1 - 2), r.uniform(y0 + 2, y1 - 2)
+        if n == 40 or built(x, y, 2.6) or (y0 + 8 < y < -9.5 and x < GATE["x"] + 20 and r.random() < .93) or math.hypot(x - GATE["x"], y - GATE["y"]) < 11 or not clear(x, y, 1.0):
             continue
-        plant(x, y, height(x, y) + (.14 if on_slab else 0), "grass" if r.random() < .86 else "fern", r.uniform(.5, 1.25))
-    for i in range(11):
-        for s in (-1, 1):
-            plant(24.6 + r.uniform(-2, 11), -4.1 + 4.1 * r.randrange(3) + s * 2.05, .12, "grass", r.uniform(.25, .5))
+        tree(x, y, r.uniform(7, 12), r.uniform(.15, .25), r.uniform(1.9, 2.9), 15)
+        n += 1
+
+
+def meadow(gx, gy):
+    x0, y0, x1, y1 = SITE
+    ty = YARD["y0"] + 3.2
+    for _ in range(26000):
+        x, y = r.uniform(x0 - 3, x1 + 3), r.uniform(y0 - 3, y1 + 3)
+        walked = y < 6 and x < gx + 24
+        if not walked and r.random() < .45:
+            continue
+        on_slab = (-20 < x < 24.2 and -13.5 < y < -10.4) or (gx - 6 < x < gx + 10 and gy - 13 < y < gy)
+        rail = abs(y - ty) < 2.4 and x < X1 + 5
+        if built(x, y, .45) or (on_slab and r.random() < .97) or (rail and r.random() < .9) or not clear(x, y, .05):
+            continue
+        s = r.uniform(.45, 1.2) * (.7 if y > y1 - 14 or walked else 1)
+        k.card(WILD, (x, y, height(x, y) - .04), s * 1.3, s, "grass" if r.random() < .88 else "fern", r.random() * 3, r.uniform(-.15, .15), tint=r.uniform(.75, 1.15))
+        if walked:
+            k.card(WILD, (x, y, height(x, y) - .04), s * 1.3, s, "grass" if r.random() < .88 else "fern", r.random() * 3 + 1.5, r.uniform(-.15, .15), tint=r.uniform(.75, 1.15))
+    for _ in range(90):
+        x, y = r.uniform(-22, 30), r.uniform(-14.4, -13.4)
+        if clear(x, y, .8):
+            for _ in range(4):
+                k.card(WILD, (x + r.uniform(-.5, .5), y + r.uniform(-.3, .3), r.uniform(.2, .7)), 1.1, 1.1, "leaves", r.random() * 6, r.uniform(-.6, .6), base=False)
 
 
 def exterior():
@@ -455,13 +532,9 @@ def exterior():
         k.box(O, (0, y, 9.75), (X1 - X0 + 1, .36, 1.1), "brick", tint=.95)
         k.box(O, (0, y, 10.34), (X1 - X0 + 1.2, .56, .14), "concrete", tint=1.0)
         k.box(O, (0, y * 1.012, 8.05), (X1 - X0 + .9, .3, .22), "concrete", tint=.95)
-    for x in (X0 - .28, X1 + .28):
+    for x in (X0 - .28, X1 - .1):
         k.box(O, (x, 0, 9.75), (.36, 20.9, 1.1), "brick", tint=.95)
         k.box(O, (x, 0, 10.34), (.56, 21.2, .14), "concrete", tint=1.0)
-    k.box(O, (X1 + .46, 0, 7.4), (.12, 11.0, .1), "concrete", tint=1.0)
-    for y in (-9.6, -7.1, 7.1, 9.6):
-        k.box(O, (X1 + .5, y, 4.3), (.5, .9, 8.6), "brick", tint=.9, skip="z-")
-        k.box(O, (X1 + .5, y, 8.65), (.62, 1.05, .14), "concrete")
     for x in (-19.2, -8.2, 2.8, 13.8):
         k.tube(O, (x, Y0 - .62, .1), (x, Y0 - .62, 9.2), .08, "rust", 7, tint=1.2)
         k.box(O, (x, Y0 - .62, 9.3), (.3, .3, .3), "rust", tint=1.2)
@@ -473,12 +546,6 @@ def exterior():
         k.box(O, (x0, 0, 9.8), (6.4, 3.2, 1.0), "steel", tint=.9)
         k.box(O, (x0, -.9, 10.75), (6.6, 2.1, .1), "dark", rot=(.62, 0, 0), tint=1.0)
         k.box(O, (x0, .9, 10.75), (6.6, 2.1, .1), "corrugated", rot=(-.62, 0, 0), tint=1.0)
-    k.tube(O, (X1 + 1.2, 8.6, 5.6), (X1 + 14, 8.6, 5.6), .32, "teal", 12, tint=1.1)
-    k.tube(O, (X1 - .2, 8.6, 5.6), (X1 + 1.2, 8.6, 5.6), .36, "rust", 12)
-    for x in (X1 + 5, X1 + 10, X1 + 14):
-        k.box(O, (x, 8.6, 2.6), (.22, .22, 5.2), "steel", skip="z-")
-        k.box(O, (x, 8.6, 5.2), (.3, 1.1, .16), "steel")
-    k.box(O, (X1 + 14.4, 8.6, 2.0), (2.2, 2.6, 4.0), "corrugated", tint=1.0, skip="z-")
 
 
 def greenery():
@@ -493,7 +560,7 @@ def greenery():
                 k.card(F, (cx + r.uniform(-2, 2), Y0 + .35, 8.7), 1.6, 2.4, "ivy", r.uniform(-.3, .3), math.pi + r.uniform(-.1, .1))
     for _ in range(26):
         x = r.uniform(X0, X1)
-        k.card(F, (x, Y0 - .46, r.uniform(8.6, 9.2)), 1.7, r.uniform(1.6, 3.6), "ivy", r.uniform(-.1, .1), math.pi)
+        k.card(WILD, (x, Y0 - .46, r.uniform(8.6, 9.2)), 1.7, r.uniform(1.6, 3.6), "ivy", r.uniform(-.1, .1), math.pi)
     for _ in range(10):
         a = r.random() * math.tau
         k.card(F, (13.7 + 2.8 * math.cos(a), 1.2 + 3.8 * math.sin(a), H + .1), 1.6, r.uniform(1.5, 3.4), "ivy", a + math.pi / 2, math.pi)
@@ -507,7 +574,7 @@ def greenery():
         s = r.uniform(.9, 2.0)
         k.flat_card(F, (x, y, .012 + r.random() * .012), s, s, "litter", r.random() * 6.28, tint=r.uniform(.6, 1.0))
     for _ in range(60):
-        k.flat_card(F, (r.uniform(-20, 24), r.uniform(-13.6, -10.6), .145 + .01 * r.random()), 1.3, 1.3, "litter", r.random() * 6.28, tint=.9)
+        k.flat_card(WILD, (r.uniform(-20, 24), r.uniform(-13.4, -10.6), .045 + .01 * r.random()), 1.3, 1.3, "litter", r.random() * 6.28, tint=.9)
     for _ in range(60):
         x = r.choice((r.uniform(X0 + .6, X1 - .6), r.uniform(9, 21)))
         plant(x, Y0 + r.uniform(.45, .9), 0, r.choice(("fern", "grass")), r.uniform(.3, .7))
@@ -518,14 +585,12 @@ def greenery():
 def decals():
     def tag(i):
         return (i % 2 * .5, 1 - .25 * (i // 2 + 1), i % 2 * .5 + .5, 1 - .25 * (i // 2))
-    k.card(F, (-4, Y0 - .425, .1), 3.6, 1.35, "decals", uv=tag(0), tint=1.0, base=True)
-    k.card(F, (7.2, Y0 - .425, .05), 2.8, 1.1, "decals", uv=tag(3), tint=1.0)
-    k.card(F, (15.5, Y0 - .425, .1), 2.8, 1.05, "decals", uv=tag(1), tint=.9)
+    k.card(WILD, (-4, Y0 - .425, .1), 3.6, 1.35, "decals", uv=tag(0), tint=1.0, base=True)
+    k.card(WILD, (7.2, Y0 - .425, .05), 2.8, 1.1, "decals", uv=tag(3), tint=1.0)
+    k.card(WILD, (15.5, Y0 - .425, .1), 2.8, 1.05, "decals", uv=tag(1), tint=.9)
     k.card(F, (8.3, Y1 - .012, 1.1), 3.6, 1.7, "decals", uv=tag(1), tint=1.0)
     k.card(F, (-2.2, Y1 - .012, 1.6), 3.2, 1.3, "decals", uv=tag(2), tint=1.0)
-    k.card(F, (X1 - .012, 8.4, 1.5), 2.4, 1.2, "decals", yaw=-math.pi / 2, uv=tag(3), tint=1.0)
-    note = (0, 0, .5, .5)
-    k.flat_card(F, (-15.6, -8.6, .905), .32, .32, "decals", .3, uv=note)
+    k.card(F, (X1 - .412, 8.4, 1.5), 2.4, 1.2, "decals", yaw=-math.pi / 2, uv=tag(3), tint=1.0)
 
 
 shell()
@@ -541,13 +606,35 @@ exterior()
 greenery()
 decals()
 
+placed = Items(k, P, F)
+for item in hall_items:
+    placed.add(item)
+placed = Items(k, O, WILD)
+for item in plan["items"]:
+    if item["room"] == YARD["id"]:
+        placed.add(item)
+hall_portals = [((0, -10.6, 4.4), 44, 6.8, "S"), ((0, 10.6, 6.8), 44, 2.4, "N"), ((13.75, 1.25, 9.7), 6, 8, "T"), ((-22.8, 0, 6), 15, 3.6, "W")]
+hall_box = [X0, Y0, X1, Y1, H]
+layout = [dict(group=n, room=hall_box, portals=hall_portals) for n in (B, S, P)]
+for q in INDOOR[1:]:
+    layout.append(rooms.Room(k, plan, q, plant, tree).build())
+layout += [dict(group=GROUND, room=None, portals=[]), dict(group=O, room=None, portals=[])]
+
 obs = k.build(make_materials(ROOT / "game/textures"))
-fl = obs[B].data
-flat = fl.uv_layers.new(name="Lightmap")
-for loop in fl.loops:
-    c = fl.vertices[loop.vertex_index].co
-    flat.data[loop.index].uv = ((c.x - X0) / (X1 - X0), (c.y - Y0) / (Y1 - Y0))
-for name in (S, P, O):
+
+
+def planar(name, x0, y0, x1, y1):
+    me = obs[name].data
+    uv = me.uv_layers.new(name="Lightmap")
+    for loop in me.loops:
+        c = me.vertices[loop.vertex_index].co
+        uv.data[loop.index].uv = ((c.x - x0) / (x1 - x0), (c.y - y0) / (y1 - y0))
+
+
+planar(B, X0, Y0, X1, Y1)
+gv = [v.co for v in obs[GROUND].data.vertices]
+planar(GROUND, min(v.x for v in gv), min(v.y for v in gv), max(v.x for v in gv), max(v.y for v in gv))
+for name in [q["group"] for q in layout if q["group"] not in (B, GROUND)]:
     ob = obs[name]
     me = ob.data
     uv2 = me.uv_layers.new(name="Lightmap")
@@ -578,7 +665,9 @@ for n, ob in obs.items():
     ob.data.calc_loop_triangles()
     print("TRIS", n, len(ob.data.loop_triangles))
 WORK.mkdir(parents=True, exist_ok=True)
-slots = {n: [m.name for m in ob.data.materials] for n, ob in obs.items()}
-(ROOT / "game/world/slots.json").write_text(json.dumps(slots))
+info = {q["group"]: q for q in layout}
+slots = {n: dict(materials=[m.name for m in ob.data.materials], lit=n in info, room=info.get(n, info.get(n.split("_")[0], {})).get("room")) for n, ob in obs.items()}
+(ROOT / "game/world/slots.json").write_text(json.dumps(dict(parts=slots, gate=[GATE["x"], GATE["y"]], site=SITE), indent=1))
+(WORK / "layout.json").write_text(json.dumps(layout))
 bpy.ops.wm.save_as_mainfile(filepath=str(WORK / "world.blend"))
 bpy.ops.export_scene.gltf(filepath=str(ROOT / "game/world/world.glb"), export_format="GLB", export_materials="PLACEHOLDER", export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_yup=True)

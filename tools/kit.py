@@ -10,7 +10,7 @@ TILE = {
     "floor": 4.0, "concrete": 3.0, "cement": 4.0, "brick": 2.0, "plaster": 3.2, "ceiling": 3.6,
     "rust": 1.6, "teal": 2.2, "yellow": 1.6, "blue": 1.8, "steel": 1.8, "dark": 1.6,
     "corrugated": 2.0, "wood": 1.4, "crate": 0.9, "board": 1.8, "bark": 1.6,
-    "ground": 3.0, "gravel": 2.2, "dirt": 3.0, "moss": 1.2,
+    "ground": 3.0, "gravel": 2.2, "dirt": 3.0, "moss": 1.2, "tiles": 1.8, "checker": 2.4, "paint": 2.0, "timber": 1.0, "parquet": 1.6, "sand": 1.5, "burlap": .5,
 }
 
 
@@ -148,7 +148,7 @@ class Kit:
         return out
 
 
-CUT = {"leaves", "ivy", "grass", "fern", "drips", "litter", "decals"}
+CUT = {"leaves", "ivy", "grass", "fern", "drips", "litter", "decals", "marks"}
 
 
 def make_materials(texdir):
