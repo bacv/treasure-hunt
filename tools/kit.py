@@ -14,6 +14,9 @@ TILE = {
 }
 
 
+TINT_SCALE = 2.0
+
+
 class Part:
     def __init__(self):
         self.v, self.f, self.uv, self.m, self.c = [], [], [], [], []
@@ -135,7 +138,7 @@ class Kit:
             uv.data.foreach_set("uv", np.array(p.uv, "f").ravel())
             col = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
             c = np.ones((len(p.c), 4), "f")
-            c[:, :3] = p.c
+            c[:, :3] = np.clip(np.array(p.c, "f") / TINT_SCALE, 0, 1)
             col.data.foreach_set("color", c.ravel())
             me.validate()
             me.update()
@@ -169,7 +172,11 @@ def make_materials(texdir):
         mul = t.nodes.new("ShaderNodeVectorMath")
         mul.operation = "MULTIPLY"
         t.links.new(img.outputs[0], mul.inputs[0])
-        t.links.new(col.outputs[0], mul.inputs[1])
+        full = t.nodes.new("ShaderNodeVectorMath")
+        full.operation = "SCALE"
+        full.inputs["Scale"].default_value = TINT_SCALE
+        t.links.new(col.outputs[0], full.inputs[0])
+        t.links.new(full.outputs[0], mul.inputs[1])
         dif = t.nodes.new("ShaderNodeBsdfDiffuse")
         t.links.new(mul.outputs[0], dif.inputs[0])
         last = dif

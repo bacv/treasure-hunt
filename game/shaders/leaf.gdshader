@@ -24,7 +24,7 @@ void fragment() {
 	if (t.a * (1.0 + mip * 0.28) < 0.5) {
 		discard;
 	}
-	vec3 albedo = t.rgb * COLOR.rgb;
+	vec3 albedo = t.rgb * COLOR.rgb * 2.0;
 	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
 	sun = sun_at(world);
 	ALBEDO = albedo;

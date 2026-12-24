@@ -112,6 +112,7 @@ func realtime_material(kind: String) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_texture = load("res://textures/%s.png" % kind)
 	material.vertex_color_use_as_albedo = true
+	material.albedo_color = Color(2, 2, 2)
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.roughness = 0.55 if kind in GLOSS else 0.95
 	if kind in LEAVES:

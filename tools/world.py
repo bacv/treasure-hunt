@@ -437,17 +437,48 @@ def outside():
         x, y = r.uniform(-24, 24), r.uniform(-14.4, -13.6)
         for _ in range(5):
             k.card(F, (x + r.uniform(-.5, .5), y + r.uniform(-.3, .3), r.uniform(.2, .9)), 1.3, 1.3, "leaves", r.random() * 6, r.uniform(-.6, .6), base=False)
-    for _ in range(2300):
+    for _ in range(6200):
         x, y = r.uniform(-34, 46), r.uniform(-34, 14)
         on_hall = X0 - .6 < x < X1 + .6 and Y0 - .5 < y < Y1 + .5
         on_slab = (-20 < x < 24.2 and -13.8 < y < -10.2) or (22 < x < 34.6 and -6.3 < y < 6.3) or (34 < x < 39 and -2.1 < y < 2.1)
         rail = -19.8 < y < -14.2 and x < 27
         if on_hall or (on_slab and r.random() < .97) or (rail and r.random() < .9):
             continue
-        plant(x, y, height(x, y) + (.14 if on_slab else 0), "grass" if r.random() < .86 else "fern", r.uniform(.4, .95))
+        plant(x, y, height(x, y) + (.14 if on_slab else 0), "grass" if r.random() < .86 else "fern", r.uniform(.5, 1.25))
     for i in range(11):
         for s in (-1, 1):
             plant(24.6 + r.uniform(-2, 11), -4.1 + 4.1 * r.randrange(3) + s * 2.05, .12, "grass", r.uniform(.25, .5))
+
+
+def exterior():
+    for y in (Y0 - .28, Y1 + .28):
+        k.box(O, (0, y, 9.75), (X1 - X0 + 1, .36, 1.1), "brick", tint=.95)
+        k.box(O, (0, y, 10.34), (X1 - X0 + 1.2, .56, .14), "concrete", tint=1.0)
+        k.box(O, (0, y * 1.012, 8.05), (X1 - X0 + .9, .3, .22), "concrete", tint=.95)
+    for x in (X0 - .28, X1 + .28):
+        k.box(O, (x, 0, 9.75), (.36, 20.9, 1.1), "brick", tint=.95)
+        k.box(O, (x, 0, 10.34), (.56, 21.2, .14), "concrete", tint=1.0)
+    k.box(O, (X1 + .46, 0, 7.4), (.12, 11.0, .1), "concrete", tint=1.0)
+    for y in (-9.6, -7.1, 7.1, 9.6):
+        k.box(O, (X1 + .5, y, 4.3), (.5, .9, 8.6), "brick", tint=.9, skip="z-")
+        k.box(O, (X1 + .5, y, 8.65), (.62, 1.05, .14), "concrete")
+    for x in (-19.2, -8.2, 2.8, 13.8):
+        k.tube(O, (x, Y0 - .62, .1), (x, Y0 - .62, 9.2), .08, "rust", 7, tint=1.2)
+        k.box(O, (x, Y0 - .62, 9.3), (.3, .3, .3), "rust", tint=1.2)
+    k.lathe(O, (-26.5, 4, 0), [(1.9, 0), (1.85, 2.2), (1.7, 2.3), (1.15, 23), (1.3, 23.2), (1.3, 24.2), (1.1, 24.3)], "brick", 16, tint=1.0)
+    for z in range(4, 23, 4):
+        rr = 1.76 - .55 * z / 21
+        k.lathe(O, (-26.5, 4, z), [(rr, 0), (rr + .05, .04), (rr + .05, .2), (rr, .24)], "rust", 16, cap=(False, False))
+    for x0 in (-6.0, 4.6):
+        k.box(O, (x0, 0, 9.8), (6.4, 3.2, 1.0), "steel", tint=.9)
+        k.box(O, (x0, -.9, 10.75), (6.6, 2.1, .1), "dark", rot=(.62, 0, 0), tint=1.0)
+        k.box(O, (x0, .9, 10.75), (6.6, 2.1, .1), "corrugated", rot=(-.62, 0, 0), tint=1.0)
+    k.tube(O, (X1 + 1.2, 8.6, 5.6), (X1 + 14, 8.6, 5.6), .32, "teal", 12, tint=1.1)
+    k.tube(O, (X1 - .2, 8.6, 5.6), (X1 + 1.2, 8.6, 5.6), .36, "rust", 12)
+    for x in (X1 + 5, X1 + 10, X1 + 14):
+        k.box(O, (x, 8.6, 2.6), (.22, .22, 5.2), "steel", skip="z-")
+        k.box(O, (x, 8.6, 5.2), (.3, 1.1, .16), "steel")
+    k.box(O, (X1 + 14.4, 8.6, 2.0), (2.2, 2.6, 4.0), "corrugated", tint=1.0, skip="z-")
 
 
 def greenery():
@@ -506,6 +537,7 @@ mezzanine()
 clutter()
 rubble()
 outside()
+exterior()
 greenery()
 decals()
 

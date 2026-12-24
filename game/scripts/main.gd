@@ -12,6 +12,7 @@ const ITEMS := [
 ]
 
 var look: Look
+var link: Link
 var player: Player
 var prompt: Label
 var paper: PanelContainer
@@ -30,6 +31,10 @@ func _ready() -> void:
 	Look.mode = argument("look", "baked")
 	look = Look.new()
 	add_child(look)
+	if argument("port"):
+		link = Link.new(argument("port").to_int())
+		link.closed.connect(get_tree().quit)
+		add_child(link)
 	player = Player.new()
 	player.position = Vector3(7.5, 0.1, 0.4)
 	player.yaw = 1.35

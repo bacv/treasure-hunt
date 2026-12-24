@@ -46,7 +46,7 @@ def part(name, origin, geo, parent=None):
         for i in p.loop_indices:
             z = me.vertices[me.loops[i].vertex_index].co.z
             t = 1 + .16 * math.sin(z * 41 + p.index)
-            a.data[i].color = (*[q * t for q in c[p.index]], 1)
+            a.data[i].color = (*[min(q * t, 1) for q in c[p.index]], 1)
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
     ob.location = origin

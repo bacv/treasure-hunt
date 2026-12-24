@@ -25,13 +25,17 @@ fn token() -> std::io::Result<String> {
 
 fn serve(stream: TcpStream, token: &str, status: &Mutex<String>) -> std::io::Result<()> {
     let mut out = stream.try_clone()?;
+    let mut greeted = false;
     for line in BufReader::new(stream).lines() {
         let message: serde_json::Value = serde_json::from_str(&line?)?;
-        if message["token"] != token {
+        if !greeted && message["token"] != token {
             break;
         }
-        *status.lock().unwrap() = format!("running on {}", message["adapter"]);
-        out.write_all(b"hello from the Rust module\n")?;
+        greeted = true;
+        if message["t"] == "hello" {
+            *status.lock().unwrap() = format!("running on {}", message["adapter"]);
+            out.write_all(b"{\"t\":\"welcome\"}\n")?;
+        }
     }
     Ok(())
 }

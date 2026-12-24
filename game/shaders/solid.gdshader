@@ -31,13 +31,12 @@ float value_noise(vec2 p) {
 	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
 }
 
-float room_distance(vec3 p, vec3 r) {
-	vec3 t = max((room_low - p) / r, (room_high - p) / r);
-	return max(min(min(t.x, t.y), t.z), 0.0);
+vec3 kept_inside(vec3 p) {
+	return mix(p, clamp(p, room_low + 1.0, room_high - 1.0), indoors);
 }
 
 void fragment() {
-	vec3 albedo = texture(albedo_map, UV).rgb * COLOR.rgb;
+	vec3 albedo = texture(albedo_map, UV).rgb * COLOR.rgb * 2.0;
 	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 n = normalize(world_normal);
 	if (dot(n, view) < 0.0) {
@@ -52,8 +51,7 @@ void fragment() {
 	float g = mix(gloss, 0.85, puddle * wet);
 	vec3 r = reflect(-view, n);
 	float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(n, view), 0.0), 5.0);
-	float far = mix(9.0, min(room_distance(world, r) - 0.7, 9.0), indoors);
-	vec3 mirrored = ambient_at(world + r * max(far, 0.0)) * 0.7 + ambient_at(world + r * max(far * 0.4, 0.0)) * 0.3;
+	vec3 mirrored = ambient_at(kept_inside(world + r * 8.0)) * 0.6 + ambient_at(kept_inside(world + r * 3.0)) * 0.4;
 	baked_sun = texture(sun_map, UV2).r;
 	shine = g * fresnel * 6.0;
 	vec3 indirect = texture(indirect_map, UV2).rgb;

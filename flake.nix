@@ -58,7 +58,7 @@
         postFixup = { pkgs, system }: ''
           mkdir -p $out/lib/game
           cp -R ${godot pkgs system}/. $out/lib/game/
-          cp ${pack pkgs system ./hello}/game.pck $out/lib/game/
+          cp ${pack pkgs system ./game}/game.pck $out/lib/game/
           chmod -R u+w $out/lib/game
         '';
       };

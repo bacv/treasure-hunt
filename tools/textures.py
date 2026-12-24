@@ -47,7 +47,7 @@ def shade(img, height, k=0.12):
 
 
 def save(name, img, alpha=None, rough=None):
-    a = np.clip(img, 0, 1)
+    a = np.clip(img, 0, 1) ** 0.80
     extra = alpha if alpha is not None else rough
     if extra is not None:
         a = np.dstack([a, np.clip(extra, 0, 1)])
@@ -179,7 +179,7 @@ def solid():
     ridge = noise(1.3, 4, stretch=(0.18, 1))
     save("bark", shade(mix(bark.transpose(1, 0, 2), flat([22, 18, 13]), ramp(ridge, 0.3, 1.4)), ridge, 0.3))
 
-    g = mix(flat([54, 66, 26]), flat([84, 74, 40]), ramp(noise(2.0), 0, 1.6))
+    g = mix(flat([84, 100, 42]), flat([112, 98, 58]), ramp(noise(2.0), 0, 1.6))
     g = mix(g, flat([92, 108, 40]), ramp(noise(0.9, 16), 0.6, 2) * 0.6)
     save("ground", shade(g * (1 + 0.16 * noise(0.4, 40))[..., None], noise(0.8, 20), 0.2))
     d, gravel = nd.distance_transform_edt(cracks(2600, 1.5) < 0.6), None
@@ -230,7 +230,7 @@ def foliage():
             d.line([(w / 2, h / 2), (w / 2 + r * np.cos(a), h / 2 + r * np.sin(a))], fill=(58, 46, 32, 255), width=5)
         for _ in range(420):
             a, r = rng.random() * 6.28, w * 0.40 * np.sqrt(rng.random())
-            leaf(d, w / 2 + r * np.cos(a), h / 2 + r * np.sin(a), rng.random() * 6.28, 70 + 34 * rng.random(), 17 + 8 * rng.random(), green_tone((40, 66, 18), (112, 140, 44)))
+            leaf(d, w / 2 + r * np.cos(a), h / 2 + r * np.sin(a), rng.random() * 6.28, 70 + 34 * rng.random(), 17 + 8 * rng.random(), green_tone((62, 92, 28), (142, 170, 62)))
 
     def ivy(d, w, h):
         for _ in range(9):
@@ -243,13 +243,13 @@ def foliage():
             d.line(pts, fill=(64, 48, 32, 255), width=6)
             for px, py in pts:
                 for _ in range(3):
-                    leaf(d, px, py, rng.random() * 6.28, 52 + 34 * rng.random(), 24 + 9 * rng.random(), green_tone((44, 78, 20), (126, 158, 48)))
+                    leaf(d, px, py, rng.random() * 6.28, 52 + 34 * rng.random(), 24 + 9 * rng.random(), green_tone((62, 98, 28), (146, 178, 60)))
 
     def grass(d, w, h):
         for _ in range(120):
             x = w * (0.12 + 0.76 * rng.random())
             ln, lean = h * (0.35 + 0.6 * rng.random()), rng.normal() * w * 0.13
-            c = green_tone((62, 84, 26), (142, 154, 62), 0.3)
+            c = green_tone((84, 112, 36), (164, 178, 78), 0.25)
             d.polygon([(x - 6, h), (x + 6, h), (x + lean * 0.4 + 4, h - ln * 0.6), (x + lean, h - ln), (x + lean * 0.4 - 4, h - ln * 0.6)], fill=c)
 
     def fern(d, w, h):
