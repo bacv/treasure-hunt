@@ -1,0 +1,5 @@
+class Glassworks
+{
+    SLOT(QString play())
+    SLOT(QString refresh())
+}

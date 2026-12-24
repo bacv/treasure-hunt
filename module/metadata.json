@@ -1,0 +1,17 @@
+{
+  "name": "treasure_hunt",
+  "display_name": "Treasure Hunt",
+  "version": "0.1.0",
+  "type": "core",
+  "interface": "cdylib",
+  "category": "games",
+  "description": "Proof of work, channel, chat and presence for the Glassworks treasure hunt, and the 3D game itself",
+  "main": "treasure_hunt_plugin",
+  "dependencies": [],
+  "codegen": { "rust": { "crate": "rust-lib", "trait": "TreasureHuntModule" } },
+  "nix": {
+    "packages": { "build": [], "runtime": [] },
+    "external_libraries": [],
+    "cmake": { "find_packages": [], "extra_sources": [], "extra_include_dirs": [], "extra_link_libraries": [] }
+  }
+}
