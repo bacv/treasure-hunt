@@ -20,7 +20,8 @@ Work is on `master`. `world` is the same commit.
 
 ## Doing
 - Milestone 4: `reports/milestone-4.md`. Packages exist for linux-arm64 only. Frame times with the new trees are missing.
-- A larger factory (two more halls, roofs, doorways) is being built on a branch.
+- A larger factory (two more halls, roofs, doorways) is on a branch with baked light. It takes the sun out of the Workshop,
+  so one hall has to get smaller first.
 
 ## Next
 - The game and the judge in one run with the newest claim format, on a local chain. The claim fixes were merged before
