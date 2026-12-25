@@ -37,6 +37,9 @@ func run() -> void:
 	var source := NavigationMeshSourceGeometryData3D.new()
 	var begun := Time.get_ticks_msec()
 	NavigationServer3D.parse_source_geometry_data(mesh, source, main.look)
+	for pane: Dictionary in main.glass.panes:
+		if absf(pane.normal.y) < 0.7:
+			source.add_faces(pane.faces, Transform3D())
 	NavigationServer3D.bake_from_source_geometry_data(mesh, source)
 	print("NAV %d polygons in %.1f s" % [mesh.get_polygon_count(), (Time.get_ticks_msec() - begun) / 1000.0])
 	keep_reachable(mesh)
