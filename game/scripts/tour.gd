@@ -170,7 +170,8 @@ func pictures(dir: String) -> void:
 		var v: Array = views[view]
 		camera.look_at_from_position(v[0], v[1])
 		main.look.adapt(v[0], 100.0)
-		main.player.place(v[0] + Vector3(0, 60, 0), 0.0)
+		main.player.set_physics_process(false)
+		main.player.place(v[0], 0.0)
 		main.player.visible = false
 		await frames(8)
 		for i in 8:
