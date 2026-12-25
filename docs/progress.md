@@ -25,8 +25,8 @@ Work is on `master`. `world` is the same commit.
   in the game and the Rust core.
 - Decision of the user: every player posts and pays through `blockchain_module`. A claim was
   posted and paid that way from the game on a local chain with `tools/pay.sh`. Design in `docs/design.md`.
-- The organiser's program (`chain/`) reads claims from the chain and signs verdicts. It is not tested yet with claims that
-  the game has paid for.
+- The judge (`chain/`) read claims made by `tools/claim.py`, which uses the same code as the game, and sent the right
+  verdicts. A run with the game paying, the judge answering and the game showing it, all in one, is still missing.
 - Frame times with the forest on an Intel HD 4600.
 
 ## Next

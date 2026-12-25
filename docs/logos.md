@@ -117,7 +117,10 @@ What a cheater can still do:
 3. A signed `verdict` goes to the board topic only after the claim is final. Only a winning verdict carries the salt.
 4. A claim message heard on the claims topic repeats the verdict if the claim is already on the chain, and does nothing else.
 
-**Interim:** the game on `master` still sends claims over messaging. With an `interim` block in the config the judge also posts those claims to a channel of the organiser, at the organiser's cost, and then judges them from the chain like any other. Remove the block once the game posts claims itself.
+**The game pays and posts its claims itself**, so leave the `interim` block out. When a claim is final and no verdict has
+come, the game sends the claim on the claims topic, first after a minute and then at doubling intervals. The judge answers
+with the verdict again. With an `interim` block the judge also posts claims from messaging to a channel of the organiser,
+at the organiser's cost. That was for games that could not post.
 
 ```
 {

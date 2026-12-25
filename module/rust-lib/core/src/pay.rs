@@ -58,6 +58,14 @@ impl Payer {
         self.paid.contains_key(item)
     }
 
+    pub fn settled(&self) -> Vec<String> {
+        self.paid
+            .iter()
+            .filter(|(_, one)| one["final"] == true)
+            .map(|(item, _)| item.clone())
+            .collect()
+    }
+
     pub fn order(&mut self, item: String, claim: Vec<u8>) {
         if !self.knows(&item) && !self.queue.iter().any(|(queued, _)| *queued == item) {
             self.queue.push_back((item, claim));

@@ -17,6 +17,7 @@ const RESEND_MS: u64 = 20 * 60_000;
 const RESEND_MAX_MS: u64 = 16 * RESEND_MS;
 const RESEND_CHECK_MS: u64 = 60_000;
 const REFUSED_MS: u64 = 5_000;
+const ANSWER_MS: u64 = 60_000;
 const PAY_EVERY: std::time::Duration = std::time::Duration::from_secs(3);
 
 enum Order {
@@ -57,6 +58,7 @@ struct Inner {
     verdicts: BTreeMap<String, Value>,
     link: String,
     payer: Option<Sender<Order>>,
+    settled: BTreeSet<String>,
 }
 
 pub struct Session {
@@ -199,6 +201,7 @@ impl Session {
                 verdicts: BTreeMap::new(),
                 link: "offline".to_owned(),
                 payer: None,
+                settled: BTreeSet::new(),
             }),
             work: Mutex::new(Work {
                 done,
@@ -433,6 +436,7 @@ impl Session {
             let Inner { posted, judged, .. } = &mut *inner;
             posted.retain(|item, _| judged.contains_key(item) || payer.knows(item));
             inner.payer = Some(orders);
+            inner.settled = payer.settled().into_iter().collect();
         }
         self.save();
         let session = Arc::downgrade(self);
@@ -472,7 +476,16 @@ impl Session {
             Event::Paid { item, fee } => {
                 inner.tell(json!({"t": "paid", "item": item, "fee": fee}));
             }
-            Event::Final { item } => inner.tell(json!({"t": "final", "item": item})),
+            Event::Final { item } => {
+                inner.tell(json!({"t": "final", "item": item}));
+                let next = now_ms() + ANSWER_MS;
+                if let Some(posted) = inner.posted.get_mut(&item) {
+                    posted.next = next;
+                    posted.pause = ANSWER_MS;
+                }
+                inner.resend_at = inner.resend_at.min(next);
+                inner.settled.insert(item);
+            }
             Event::Unsent { item, why } => {
                 inner.posted.remove(&item);
                 inner.tell(json!({"t": "unsent", "item": item, "why": why}));
@@ -518,9 +531,6 @@ impl Session {
     }
 
     fn resend(&self, now: u64) {
-        if lock(&self.inner).payer.is_some() {
-            return;
-        }
         let due = lock(&self.inner).unanswered(now);
         for item in due {
             let Some(result) = lock(&self.work).done.get(&item).copied() else {
@@ -619,7 +629,9 @@ impl Inner {
         self.resend_at = now + RESEND_CHECK_MS;
         let mut due = Vec::new();
         for (item, posted) in &mut self.posted {
-            if self.judged.contains_key(item) {
+            if self.judged.contains_key(item)
+                || self.payer.is_some() && !self.settled.contains(item)
+            {
                 continue;
             }
             if now >= posted.next {
@@ -1095,5 +1107,29 @@ mod tests {
         assert_eq!(lock(&again.session.inner).state(&item(7)), "worked");
         again.session.resend(now_ms() + 100 * RESEND_MS);
         assert!(again.network.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_paid_claim_asks_for_its_answer_only_after_it_is_final() {
+        let a = join("Ada", &folder("asks"));
+        a.session
+            .from_game(&json!({"t": "inspect", "item": item(7)}));
+        wait(&a.game, "done");
+        a.session
+            .pay_with(Box::new(|_, _| Err("The node is not running.".into())))
+            .unwrap();
+        let result = lock(&a.session.work).done[&item(7)];
+        lock(&a.session.inner)
+            .posted
+            .insert(item(7), Posted::new(&result, 0));
+        let start = now_ms();
+        a.session.resend(start + 100 * RESEND_MS);
+        assert!(a.network.try_recv().is_err());
+        lock(&a.session.inner).resend_at = 0;
+        a.session.paid(Event::Final { item: item(7) });
+        a.session.resend(now_ms() + 2 * ANSWER_MS);
+        let packet = a.network.try_recv().unwrap();
+        assert!(answer().wins(&hunt().judge(&packet.bytes).unwrap()));
+        assert!(a.network.try_recv().is_err());
     }
 }
