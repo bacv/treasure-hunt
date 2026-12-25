@@ -3,7 +3,7 @@ class_name Moods
 const NONE := {"low": Color(0.92, 0.98, 1.08), "high": Color(1.04, 1.0, 0.94), "colour": 1.16, "punch": 0.28, "haze": 1.0, "light": 1.0}
 const BY_ROOM := {
 	"furnace_hall": {"low": Color(0.81, 1.03, 1.05), "high": Color(1.07, 1.00, 0.89), "colour": 1.23, "punch": 0.40, "haze": 0.80, "light": 1.12},
-	"warehouse": {"low": Color(0.88, 0.96, 1.12), "high": Color(1.08, 1.00, 0.88), "colour": 1.20, "punch": 0.38, "haze": 0.85, "light": 1.0},
+	"warehouse": {"low": Color(0.88, 0.96, 1.12), "high": Color(1.08, 1.00, 0.88), "colour": 1.20, "punch": 0.38, "haze": 0.62, "light": 0.88},
 	"canteen": {"low": Color(0.88, 1.07, 0.98), "high": Color(1.05, 1.01, 0.90), "colour": 1.22, "punch": 0.34, "haze": 0.55, "light": 1.15},
 	"boiler_room": {"low": Color(1.08, 0.92, 0.88), "high": Color(1.12, 0.98, 0.81), "colour": 1.26, "punch": 0.42, "haze": 0.95, "light": 1.10},
 	"locker_room": {"low": Color(0.83, 1.00, 1.14), "high": Color(1.02, 1.01, 0.96), "colour": 1.14, "punch": 0.37, "haze": 0.50, "light": 1.12},

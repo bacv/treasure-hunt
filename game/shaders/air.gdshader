@@ -27,18 +27,22 @@ void fragment() {
 	float far = length(ray);
 	ray /= far;
 	float len = min(far, reach);
-	float dt = len / float(steps);
+	int count = min(steps, 5 + int(len * float(steps) * 0.05));
+	float dt = len / float(count);
 	float t = dt * texelFetch(blue_noise, ivec2(FRAGCOORD.xy) % ivec2(64), 0).r;
 	float c = dot(ray, -sun_direction);
 	float forward = 0.32 / pow(1.36 - 1.2 * c, 1.5);
 	float phase = 0.30 + 1.05 * forward;
 	vec3 light = vec3(0.0);
 	float through = 1.0;
-	for (int i = 0; i < steps; i++) {
+	vec4 ambient = vec4(0.0);
+	for (int i = 0; i < count; i++) {
 		vec3 p = eye + ray * t;
 		vec3 drift = p * 0.35 + vec3(time_of_play * 0.03, time_of_play * 0.01, 0.0);
 		float dust = 0.72 + 0.28 * sin(drift.x * 2.1 + sin(drift.y * 3.7)) * sin(drift.z * 2.6 + drift.y * 1.9);
-		vec4 ambient = ambient_and_room(p);
+		if ((i & 1) == 0) {
+			ambient = ambient_and_room(p + ray * dt * 0.5);
+		}
 		float d = density * thickness * dust * mix(0.12, mix(1.25, 0.7, clamp(p.y / 9.0, 0.0, 1.0)), ambient.a);
 		float absorb = exp(-d * dt);
 		vec3 s = sun_color * sun_at(p) * phase * 0.5 + ambient.rgb * veil;
