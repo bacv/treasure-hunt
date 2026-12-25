@@ -102,7 +102,41 @@ def shard():
     return out
 
 
+def ring(partials, decay, length):
+    t = seconds(length)
+    x = np.zeros(len(t))
+    for k, f in enumerate(partials):
+        x += rng.uniform(0.5, 1) / (1 + 0.5 * k) * np.sin(2 * np.pi * f * t + rng.uniform(0, 6)) * np.exp(-t * decay * (1 + 0.35 * k))
+    x[:30] *= np.linspace(0, 1, 30)
+    return x
+
+
+def rock(kind):
+    out = np.zeros(int(1.4 * SR))
+    f = rng.uniform(0.9, 1.12)
+    if kind == "stone":
+        add(out, 0, band(noise(0.04), 900, 9000) * np.exp(-seconds(0.04) * 190) * 1.6)
+        add(out, 0, ring([f * m for m in (1150, 1890, 2740, 4100)], 75, 0.2))
+        add(out, 0, ring([190 * f], 45, 0.2) * 1.1)
+        for _ in range(7):
+            add(out, rng.uniform(0.03, 0.22), snap(500) * rng.uniform(0.04, 0.16))
+    elif kind == "metal":
+        add(out, 0, snap(260) * 1.1)
+        add(out, 0, ring([f * m for m in (310, 727, 1190, 1860, 2710, 3950)], 5.5, 1.3) * 0.9)
+        add(out, 0, ring([120 * f], 25, 0.3) * 0.8)
+    elif kind == "wood":
+        add(out, 0, band(noise(0.03), 500, 4500) * np.exp(-seconds(0.03) * 200) * 1.2)
+        add(out, 0, ring([f * m for m in (235, 480, 830, 1270)], 32, 0.35) * 1.3)
+    else:
+        add(out, 0, band(noise(0.16), 70, 420) * np.exp(-seconds(0.16) * 38) * 2.4)
+        add(out, 0.004, band(noise(0.18), 1800, 7000) * np.exp(-seconds(0.18) * 30) * 0.25)
+    return out
+
+
 for i in range(4):
     save(f"pane_small{i}", room(pane(rng.uniform(0.15, 0.35)), 1.1, 0.22), 2.6, 0.76)
     save(f"pane_big{i}", room(pane(rng.uniform(0.85, 1.15)), 2.0, 0.34), 3.2, 0.78)
     save(f"shard{i}", room(shard(), 0.8, 0.2), 1.2, 0.6)
+for kind in ("stone", "metal", "wood", "grass"):
+    for i in range(4):
+        save(f"rock_{kind}{i}", rock(kind), 1.5, 0.75)

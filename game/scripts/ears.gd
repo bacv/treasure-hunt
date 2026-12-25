@@ -17,6 +17,9 @@ var drip_in := 3.0
 var sounds := {}
 var crashes: Array[AudioStreamPlayer3D] = []
 var after := 0
+var knocks: Array[AudioStreamPlayer3D] = []
+var last_knock := 0
+var knocked := 0
 var walkers := {}
 var steps_of_others := 0
 
@@ -35,6 +38,8 @@ func _ready() -> void:
 		steps.append(mouth(5.0, 40.0, 3.0))
 	for i in 8:
 		crashes.append(mouth(18.0, 140.0, 9.0))
+	for i in 10:
+		knocks.append(mouth(10.0, 80.0, 6.0))
 	if AudioServer.get_bus_effect_count(0) == 0:
 		var limit := AudioEffectHardLimiter.new()
 		limit.ceiling_db = -0.5
@@ -83,9 +88,18 @@ static func space(node: Node3D, place: Vector3) -> Dictionary:
 	return {"size": sum / maxi(far.size(), 1), "closed": float(walls.size()) / rays}
 
 
+func knock(kind: String, place: Vector3, speed: float) -> void:
+	last_knock = (last_knock + 1) % knocks.size()
+	knocked += 1
+	burst(knocks[last_knock], "rock_%s%d" % [kind, randi_range(0, 3)], place, clampf(linear_to_db(speed / 9.0), -20.0, 4.0))
+
+
 func crash(called: String, place: Vector3, db: float) -> void:
-	var player := crashes[after]
+	burst(crashes[after], called, place, db)
 	after = (after + 1) % crashes.size()
+
+
+func burst(player: AudioStreamPlayer3D, called: String, place: Vector3, db: float) -> void:
 	var behind := behind_wall(self, place)
 	player.global_position = place
 	player.stream = sound(called)

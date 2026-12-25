@@ -115,6 +115,12 @@ func run() -> void:
 	await until(func() -> bool: return not is_instance_valid(Mouth.one) or Mouth.one.files.is_empty(), 30.0)
 	await get_tree().create_timer(4.0).timeout
 	check("nothing is left behind", Voice.working == 0 and Array(DirAccess.get_files_at(OS.get_user_data_dir())).all(func(f: String) -> bool: return not f.begins_with("voice-")), Voice.working)
+	var heard: int = main.ears.knocked
+	main.stones.hear({"k": "stone", "at": [3.0, 1.6, 3.0], "speed": [1.0, 1.0, 0.5]})
+	await until(func() -> bool: return main.stones.flying.is_empty(), 10.0)
+	check("a stone thrown by another player is heard landing and bouncing", main.ears.knocked - heard >= 2, main.ears.knocked - heard)
+	for kind: String in ["stone", "metal", "wood", "grass"]:
+		check("a stone sounds on %s" % kind, main.ears.sound("rock_%s0" % kind) != null, kind)
 	stand("id9", "Late", Vector3(3.0, 0.1, 1.0), [{"k": "mate", "name": "Robin", "path": [[3.0, 0.1, 0.5, 0, 0, 0]]}])
 	for id: String in people:
 		people[id].quiet = Crew.SILENCE + 1.0
