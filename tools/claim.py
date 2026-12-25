@@ -35,7 +35,7 @@ run = G / ".work/chain"
 hunt = json.loads(json.loads(json.loads((G / "game/hunt.json").read_text())["announcement"])["b"])
 claim = run / "claim.json"
 item = sys.argv[1] if len(sys.argv) > 1 else "ab" * 32
-claim.write_text(cli("claim", os.urandom(32).hex(), hunt["world"], hunt["seed"], item, "64", "4"))
+claim.write_text(cli("claim", os.urandom(32).hex(), hunt["world"], hunt["seed"], hunt["treasure"], item, "64", "4"))
 print("claim", claim.stat().st_size, "bytes")
 seed = os.urandom(32).hex()
 before = int(chain("wallet_get_balance", WALLET))

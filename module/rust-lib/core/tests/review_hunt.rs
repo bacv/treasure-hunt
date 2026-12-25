@@ -78,7 +78,6 @@ fn states(player: &Player) -> Value {
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn a_new_hunt_in_the_same_world_can_claim_an_item_that_was_claimed_in_the_last_hunt() {
     let dir = folder("rehunt");
     let chain = chain();
@@ -112,7 +111,6 @@ fn a_new_hunt_in_the_same_world_can_claim_an_item_that_was_claimed_in_the_last_h
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn a_verdict_of_an_earlier_hunt_in_the_same_world_does_not_mark_the_item_empty() {
     let dir = folder("old-verdict");
     let player = join(hunt_with(7, "6b"), &dir);
@@ -120,6 +118,7 @@ fn a_verdict_of_an_earlier_hunt_in_the_same_world_does_not_mark_the_item_empty()
     wait(&player.game, "done", 20).unwrap();
     let from_the_last_hunt = Body::Verdict {
         world: "w".into(),
+        hunt: hunt_with(5, "5a").treasure,
         player: player.me.clone(),
         key: key(7),
         found: false,
@@ -135,10 +134,9 @@ fn a_verdict_of_an_earlier_hunt_in_the_same_world_does_not_mark_the_item_empty()
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn a_claim_of_an_earlier_hunt_is_not_a_claim_of_this_hunt() {
     let player = SigningKey::from_bytes(&[1; 32]);
-    let old = hunt::claim("w", &player, &result(7));
+    let old = hunt_with(5, "5a").claim(&player, &result(7));
     assert!(hunt_with(5, "5a").judge(&old).is_some());
     assert_eq!(
         hunt_with(7, "6b").judge(&old),
@@ -153,7 +151,7 @@ fn a_rival_who_reads_the_mempool_cannot_get_in_front_with_the_same_item() {
     let wallet = "03".to_owned() + &"00".repeat(31);
     let (victim, rival) = (SigningKey::from_bytes(&[1; 32]), SigningKey::from_bytes(&[2; 32]));
     let hunt = hunt_with(7, "6b");
-    let claim = hunt::claim("w", &victim, &result(7));
+    let claim = hunt.claim(&victim, &result(7));
     let request = Post::new(&claim, [3; 32], &wallet).fund_request(10_000);
 
     let gossiped = request["tx_builder"]["mantle_tx"]["ops"][0]["payload"]["inscription"]
@@ -166,7 +164,7 @@ fn a_rival_who_reads_the_mempool_cannot_get_in_front_with_the_same_item() {
     let copied = table
         .iter()
         .find(|(key, _)| body["key"] == key.as_str())
-        .map(|(_, result)| hunt::claim("w", &rival, result));
+        .map(|(_, result)| hunt.claim(&rival, result));
 
     let mut board = Board::default();
     let answer = answer(7, "6b");
@@ -188,7 +186,8 @@ fn a_rival_who_reads_the_mempool_cannot_get_in_front_with_the_same_item() {
 fn a_payments_file_cut_short_by_a_crash_does_not_stop_the_hunt_for_good() {
     let dir = folder("cut");
     let player = join(hunt_with(7, "6b"), &dir);
-    std::fs::write(dir.join("w.paid.json"), b"").unwrap();
+    let name = format!("w.{}.paid.json", &hunt_with(7, "6b").treasure[..16]);
+    std::fs::write(dir.join(name), b"").unwrap();
     let opened = player.session.pay_with(call(&chain()));
     assert!(
         opened.is_ok(),

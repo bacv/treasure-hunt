@@ -7,20 +7,31 @@ from their source and not observed.
 
 No way was found to win without the item's key, to forge a winning verdict, or to get a verdict before finality.
 
+## State
+
+Findings 1 and 3 are fixed. The others are open.
+
+- `module/`, `tools/claim.py` and `tools/publish.sh` changed. `game/hunt.json` needs no new signature, but claims and
+  verdicts have a new form: the old and new game and judge do not understand each other. Ship them together **with a new
+  publish**, not during a running hunt, because claims already paid do not count under the new form.
+- The payments file is now one per hunt. A payment still under way for an earlier hunt is no longer followed.
+
 ## Running the tests
 
-Each test asserts the safe behaviour and fails today. They are marked ignored, so the normal run stays green.
+Each test asserts the safe behaviour. Those of open findings are marked ignored and fail.
 
     cd module/rust-lib/core
+    cargo test --offline --no-fail-fast
     cargo test --offline --no-fail-fast -- --ignored
 
-On 2026-12-25 all 18 failed and the 52 existing tests passed. A fix should remove the `ignore` line of its test.
+On 2026-12-25 the normal run passed, with the seven tests of findings 1 and 3, and the eleven others failed. A fix
+should remove the `ignore` line of its test.
 
 ## Findings, worst first
 
 "Test" names a test in `module/rust-lib/core/tests/review_*.rs`. "Read" means found by reading only.
 
-### 1. Critical: a claim's channel can be taken from the mempool, and the player is then told the claim is final
+### 1. Fixed, was critical: a claim's channel could be taken from the mempool, and the player was then told it was final
 
 `pay.rs` `on_chain` asks only whether the channel exists. The channel id is visible in the unmined transaction. Anyone
 who inscribes to it first owns the channel, and the victim's transaction becomes invalid. The victim's game then says
@@ -28,8 +39,13 @@ who inscribes to it first owns the channel, and the victim's transaction becomes
 
 - Test: `a_claim_is_not_final_when_someone_else_took_its_channel_first`
 - Read, in node source 445493b: a missing channel with a zero parent accepts any signer. The test assumes it.
-- Fix: count a claim as on chain only if the channel's `accredited_keys` is our signer, or our transaction hash is in a
-  final block. Otherwise pay again in a new channel.
+- Fixed: a claim counts as on chain only while the channel's last message is its own inscription, and as final when
+  that slot is final. A channel taken by another is paid for again, once that is final and our money is still unspent.
+  If the new payment cannot be made, the claim goes back to "worked".
+- Left over: a channel's owner who sets our key as its signer and clears its last message, after we have paid again,
+  could still get the first transaction mined and cost us a second fee. It costs them fees too.
+- Not run on a chain: that `get_channel_state` through `blockchain_module` gives `tip_message` and `tip_slot` as the
+  node source does, and that our computed message id matches the node's. If either differs, claims stay "sent".
 
 ### 2. High: a player who worked every item can copy a claim and get in first
 
@@ -41,9 +57,9 @@ instead of the 109 claims the design counts on.
 - Tests: `a_rival_who_reads_the_mempool_cannot_get_in_front_with_the_same_item`,
   `f1_a_bot_that_worked_every_item_cannot_overtake_a_claim_it_saw_in_the_mempool`
 - Not verified: how often a copy lands first on the real chain. With finding 1 the original can simply be dropped.
-- Fix: commit, then reveal. Inscribe a hash of the claim, reveal it when that is final, and order by the commitment.
+- Proposed, not built, for the user to decide: commit, then reveal (below).
 
-### 3. High: claims, verdicts and payment records are not tied to one hunt
+### 3. Fixed, was high: claims, verdicts and payment records were not tied to one hunt
 
 They name the world only. A reissue on the same building keeps the world name, the seed and therefore the item keys,
 and `publish.sh` keeps the organiser key.
@@ -57,7 +73,8 @@ and `publish.sh` keeps the organiser key.
   `a_new_hunt_in_the_same_world_can_claim_an_item_that_was_claimed_in_the_last_hunt`
 - Read: `publish.sh` also reuses `.work/secret`, and the treasure is chosen from the secret and the world, so a second
   hunt on the same building has the same treasure item, which the first winner's verdict already showed.
-- Fix: put `hunt.treasure` into the claim, the verdict and the name of the payments file, and make a new secret per hunt.
+- Fixed: `hunt.treasure` is in the claim's signature, the verdict and the name of the payments file, and `publish.sh`
+  makes a new secret each time, keeping the old one and its answer if the publish fails.
 
 ### 4. High: claims that took no work delay the winner's verdict
 
@@ -65,7 +82,9 @@ Any Ed25519 key passes as an item key, and verdicts are sent one at a time in bo
 the winner waits for N verdicts. The cost to the attacker is only the fee of each.
 
 - Test: `f2_claims_that_took_no_work_cannot_hold_back_the_verdict_of_the_winner`
-- Fix: send winning verdicts first, and have the organiser work all items once and ignore other keys.
+- Proposed, not built: in `relay.rs` send a winning verdict before any other, which needs a set of told entries in
+  place of the count; this is the main fix. Also have the organiser work all 217 items once (about 40 minutes) and
+  drop claims with other keys, which removes the free junk but not junk from someone who worked the items.
 
 ### 5. Medium: a short fork or a slow wallet makes the game forget a claim that can still be mined, then pay again
 
@@ -135,6 +154,26 @@ A file cut short by a crash stops the game at every start, and removing it by ha
   `f3_a_restart_of_the_judge_whose_saved_count_is_ahead_of_the_chain_still_announces_the_winner`
 - A signature in upper case still passes, so a claim has two spellings: `f7_a_claim_has_exactly_one_spelling`
 - A failed chain read starts again from `from_slot` (read).
+
+## Commit, then reveal (finding 2)
+
+1. The player inscribes `commit = hash(hunt, player, claim, nonce)`, signed by the player. The nonce is random, or a bot
+   could try all 217 keys against the hash.
+2. When that is final, the game inscribes the claim and the nonce.
+3. The judge orders winners by the place of the commitment, and accepts a reveal only within a fixed number of slots
+   after it.
+
+A copier who sees a reveal is too late, because their commitment comes after. A bot could still commit to all 217 items
+in advance and reveal only the one it sees revealed. The time limit makes it pay 217 commitments in every window.
+
+| | Today | Commit, then reveal |
+|---|---|---|
+| Fees per claim | 1 | 2 (one claim cost 1,708 units on the local chain) |
+| Time to a verdict | one finality | two finalities, plus the reveal window |
+
+Finality is about 10 minutes at 30 blocks of 20 s (`logos.md`), so a verdict takes about 20 minutes plus the window,
+for example 30 to 60 minutes in total. The game must run, or be started again, to reveal in time; a missed window loses
+the first fee. The judge cannot name a winner until every earlier window has closed.
 
 ## Checked and found safe
 

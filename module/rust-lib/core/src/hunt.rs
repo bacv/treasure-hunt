@@ -80,25 +80,29 @@ pub fn item_key(result: &[u8; 32]) -> SigningKey {
     SigningKey::from_bytes(&wire::tagged(b"glassworks/key/v1", &[result]))
 }
 
-fn claim_message(world: &str, player: &str) -> [u8; 32] {
-    wire::tagged(
-        b"glassworks/claim/v1",
-        &[world.as_bytes(), player.as_bytes()],
-    )
-}
-
-pub fn claim(world: &str, player: &SigningKey, result: &[u8; 32]) -> Vec<u8> {
-    let key = item_key(result);
-    let message = claim_message(world, &wire::public_hex(player));
-    let body = Body::Claim {
-        world: world.to_owned(),
-        key: wire::public_hex(&key),
-        proof: hex::encode(key.sign(&message).to_bytes()),
-    };
-    wire::seal(player, &body)
-}
-
 impl Hunt {
+    fn claim_message(&self, player: &str) -> [u8; 32] {
+        wire::tagged(
+            b"glassworks/claim/v2",
+            &[
+                self.world.as_bytes(),
+                self.treasure.as_bytes(),
+                player.as_bytes(),
+            ],
+        )
+    }
+
+    pub fn claim(&self, player: &SigningKey, result: &[u8; 32]) -> Vec<u8> {
+        let key = item_key(result);
+        let message = self.claim_message(&wire::public_hex(player));
+        let body = Body::Claim {
+            world: self.world.clone(),
+            key: wire::public_hex(&key),
+            proof: hex::encode(key.sign(&message).to_bytes()),
+        };
+        wire::seal(player, &body)
+    }
+
     pub fn open(bytes: &[u8], organiser: &str) -> Option<Self> {
         let (signer, body) = wire::open(bytes)?;
         if signer != organiser {
@@ -140,7 +144,7 @@ impl Hunt {
         let Body::Claim { world, key, proof } = body else {
             return None;
         };
-        if world != self.world || !wire::verify_hex(&key, &claim_message(&world, &player), &proof) {
+        if world != self.world || !wire::verify_hex(&key, &self.claim_message(&player), &proof) {
             return None;
         }
         Some(Claim { player, key })
@@ -205,8 +209,8 @@ mod tests {
     #[test]
     fn only_the_treasure_wins() {
         let hunt = hunt();
-        let right = claim("w", &player(1), &solve("vase"));
-        let wrong = claim("w", &player(1), &solve("crate"));
+        let right = hunt.claim(&player(1), &solve("vase"));
+        let wrong = hunt.claim(&player(1), &solve("crate"));
         assert!(answer().fits(&hunt));
         assert!(answer().wins(&hunt.judge(&right).unwrap()));
         assert!(!answer().wins(&hunt.judge(&wrong).unwrap()));
@@ -229,16 +233,27 @@ mod tests {
     #[test]
     fn a_copied_proof_cannot_be_claimed_by_someone_else() {
         let hunt = hunt();
-        let (_, body) = wire::open(&claim("w", &player(1), &solve("vase"))).unwrap();
+        let (_, body) = wire::open(&hunt.claim(&player(1), &solve("vase"))).unwrap();
         assert_eq!(hunt.judge(&wire::seal(&player(2), &body)), None);
     }
 
     #[test]
     fn a_claim_never_contains_the_work_result() {
         let result = solve("vase");
-        let sealed = String::from_utf8(claim("w", &player(1), &result)).unwrap();
+        let sealed = String::from_utf8(hunt().claim(&player(1), &result)).unwrap();
         assert!(!sealed.contains(&hex::encode(result)));
         assert!(!sealed.contains(&hex::encode(item_key(&result).to_bytes())));
+    }
+
+    #[test]
+    fn a_claim_counts_only_in_the_hunt_it_was_made_for() {
+        let other = Hunt {
+            treasure: "00".repeat(32),
+            ..hunt()
+        };
+        let claim = hunt().claim(&player(1), &solve("vase"));
+        assert!(hunt().judge(&claim).is_some());
+        assert_eq!(other.judge(&claim), None);
     }
 
     #[test]

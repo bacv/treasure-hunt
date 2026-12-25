@@ -379,6 +379,7 @@ impl Relay {
         } = &self.board.entries[n];
         let body = Body::Verdict {
             world: self.hunt.world.clone(),
+            hunt: self.hunt.treasure.clone(),
             player: claim.player.clone(),
             key: claim.key.clone(),
             found: *found,
@@ -480,11 +481,11 @@ mod tests {
     }
 
     fn wrong(player: u32, item: u32) -> Vec<u8> {
-        hunt::claim("w", &key(player), &result(item))
+        hunt().claim(&key(player), &result(item))
     }
 
     fn right(player: u32) -> Vec<u8> {
-        hunt::claim("w", &key(player), &TREASURE)
+        hunt().claim(&key(player), &TREASURE)
     }
 
     fn relay(limits: Limits) -> Relay {
@@ -548,7 +549,7 @@ mod tests {
         for bytes in [
             b"noise".to_vec(),
             hunt().seal(&key(5)),
-            hunt::claim("v", &key(1), &TREASURE),
+            Hunt { world: "v".into(), ..hunt() }.claim(&key(1), &TREASURE),
         ] {
             assert!(relay.finalized(&bytes).is_none());
         }
@@ -623,7 +624,7 @@ mod tests {
         padded.push(b' ');
         for bytes in [
             wire::seal(&key(2), &body),
-            hunt::claim("v", &key(1), &TREASURE),
+            Hunt { world: "v".into(), ..hunt() }.claim(&key(1), &TREASURE),
             padded,
             b"{}".to_vec(),
         ] {

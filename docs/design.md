@@ -53,7 +53,9 @@ Every player has the same package, so everyone sees the same building. A new hun
 
 - Inspecting an item starts Argon2 on one core: 32 MiB, 400 steps, about 10 s. The result is a signing key. Without it
   nobody can claim the item. The work does not show whether the item is the treasure.
-- A claim is signed with that key over the player's own key, so a claim cannot be copied by another player.
+- A claim is signed with that key over the player's own key and the sealed answer of this hunt, so another player cannot
+  send the same bytes as theirs, and it counts in no other hunt. A player who did the same work can still copy the choice
+  (`claim-review.md`, finding 2). Verdicts and the file of payments are tied to the hunt in the same way.
 - **The player chooses what to claim: some, all or none.** Every claim costs gas. Someone who claims everything can lose
   more than the prize, so a good guess from the notes is worth money.
 - The answer comes only after the claim: the organiser signs a verdict. A winning verdict opens the sealed answer from
@@ -86,6 +88,8 @@ The game does it too since 2026-12-25 (`tools/pay.sh`, `module/rust-lib/core/src
 - The payment is saved before it is sent. After a restart the same transaction is sent again, never a second one.
 - Claims are paid one after another, because each needs the change of the one before.
 - A claim that was never paid goes back to "worked", so nothing is paid without the player choosing it.
+- A claim is final only when its own inscription is in a final block. If someone else takes its channel first, the claim
+  is paid again in a new channel once that is final, since the first transaction can then not be mined.
 - The wallet with the highest balance in the player's node pays.
 
 - The zone SDK is not needed. `module/rust-lib/core/src/post.rs` builds the transaction, checks that the wallet added only

@@ -11,7 +11,7 @@ const USAGE: &str = "usage:
   glassworks-cli pubkey <seed-hex>
   glassworks-cli work <world> <seed> <item> [mem-kib steps]
   glassworks-cli announce <organiser-seed-hex> <world> <seed> <treasure-item> <mem-kib> <steps> [hint]...   (prints the announcement, then the secret answer)
-  glassworks-cli claim <player-seed-hex> <world> <seed> <item> <mem-kib> <steps>
+  glassworks-cli claim <player-seed-hex> <world> <seed> <treasure> <item> <mem-kib> <steps>
   glassworks-cli judge <organiser-public-hex> <hunt-file> <answer-file>   (claim on stdin)
   glassworks-cli fund <channel-seed-hex> <wallet-public-hex> <claim-file> <max-fee>   (prints the request for wallet_fund_tx)
   glassworks-cli sign <channel-seed-hex> <wallet-public-hex> <claim-file>   (reply of wallet_fund_tx on stdin, prints the transaction)";
@@ -76,12 +76,17 @@ fn main() -> Result<(), Failure> {
             println!("{}", String::from_utf8(hunt.seal(&key(organiser)?))?);
             println!("{}", serde_json::to_string(&answer)?);
         }
-        ["claim", player, world, seed, item, mem, steps] => {
-            let result = solve(world, seed, item, &pow(mem, steps)?)?;
-            println!(
-                "{}",
-                String::from_utf8(hunt::claim(world, &key(player)?, &result))?
-            );
+        ["claim", player, world, seed, treasure, item, mem, steps] => {
+            let pow = pow(mem, steps)?;
+            let result = solve(world, seed, item, &pow)?;
+            let hunt = Hunt {
+                world: (*world).to_owned(),
+                seed: (*seed).to_owned(),
+                pow,
+                treasure: (*treasure).to_owned(),
+                hints: Vec::new(),
+            };
+            println!("{}", String::from_utf8(hunt.claim(&key(player)?, &result))?);
         }
         ["judge", organiser, file, secret] => {
             let answer: Answer = serde_json::from_str(&std::fs::read_to_string(secret)?)?;

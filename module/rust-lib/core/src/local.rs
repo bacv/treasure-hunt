@@ -65,6 +65,7 @@ fn main() -> Result<(), Failure> {
                 {
                     let body = Body::Verdict {
                         world: hunt.world.clone(),
+                        hunt: hunt.treasure.clone(),
                         player: claim.player,
                         key: claim.key,
                         found,

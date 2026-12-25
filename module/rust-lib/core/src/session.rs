@@ -418,7 +418,7 @@ impl Session {
             };
             if let Entry::Vacant(entry) = inner.posted.entry(item.to_owned()) {
                 entry.insert(Posted::new(result, now_ms() + RESEND_MS));
-                let claim = hunt::claim(&inner.hunt.world, &inner.room.key, result);
+                let claim = inner.hunt.claim(&inner.room.key, result);
                 match &inner.payer {
                     Some(payer) => drop(payer.send(Order::Claim(item.to_owned(), claim))),
                     None => self.send(&inner, "claims", claim),
@@ -429,7 +429,8 @@ impl Session {
     }
 
     pub fn pay_with(self: &Arc<Self>, call: Call) -> std::io::Result<()> {
-        let mut payer = Payer::open(self.store.with_extension("paid.json"), call)?;
+        let hunt: String = lock(&self.inner).hunt.treasure.chars().take(16).collect();
+        let mut payer = Payer::open(self.store.with_extension(format!("{hunt}.paid.json")), call)?;
         let (orders, queue) = std::sync::mpsc::channel();
         {
             let mut inner = lock(&self.inner);
@@ -537,7 +538,7 @@ impl Session {
                 continue;
             };
             let inner = lock(&self.inner);
-            let claim = hunt::claim(&inner.hunt.world, &inner.room.key, &result);
+            let claim = inner.hunt.claim(&inner.room.key, &result);
             self.send(&inner, "claims", claim);
         }
     }
@@ -673,6 +674,7 @@ impl Inner {
         };
         let Body::Verdict {
             world,
+            hunt,
             player,
             key,
             found,
@@ -689,6 +691,7 @@ impl Inner {
         };
         if signer != self.organiser
             || world != self.hunt.world
+            || hunt != self.hunt.treasure
             || found && !answer.fits(&self.hunt)
             || !(mine || found && self.room_for_finder(&format!("{player}{key}"), place))
         {
@@ -821,6 +824,7 @@ mod tests {
     fn verdict(player: &Player, claim: &hunt::Claim, salt: String) -> Value {
         let body = Body::Verdict {
             world: "w".into(),
+            hunt: hunt().treasure,
             player: claim.player.clone(),
             key: claim.key.clone(),
             found: answer().wins(claim),
@@ -901,6 +905,7 @@ mod tests {
         let verdict = |player: &str, key: String, found, place| {
             let body = Body::Verdict {
                 world: "w".into(),
+                hunt: hunt().treasure,
                 player: player.to_owned(),
                 key,
                 found,
@@ -945,6 +950,7 @@ mod tests {
         assert_eq!(claims(), []);
         let body = Body::Verdict {
             world: "w".into(),
+            hunt: hunt().treasure,
             player: claim.player,
             key: claim.key,
             found: false,
@@ -1008,6 +1014,7 @@ mod tests {
         let verdict = |n: u32| {
             let body = Body::Verdict {
                 world: "w".into(),
+                hunt: hunt().treasure,
                 player: format!("player{n}"),
                 key: answer().key,
                 found: true,
@@ -1032,6 +1039,7 @@ mod tests {
         let a = join("Ada", &folder("verdict"));
         let body = |salt: String| Body::Verdict {
             world: "w".into(),
+            hunt: hunt().treasure,
             player: "ab".into(),
             key: answer().key,
             found: true,

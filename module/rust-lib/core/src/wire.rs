@@ -49,6 +49,7 @@ pub enum Body {
     },
     Verdict {
         world: String,
+        hunt: String,
         player: String,
         key: String,
         found: bool,

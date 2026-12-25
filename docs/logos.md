@@ -94,7 +94,7 @@ result    = steps x Argon2id(mem_kib, t=1, p=1) chained from item_hash
 item_key  = Ed25519 key with seed SHA256(tag, result)
 answer    = { salt, public half of item_key for the treasure item }   (secret of the organiser)
 treasure  = SHA256(tag, salt, key)   (published)
-claim     = player signature over { world, public item_key, item_key signature over (world, player) }
+claim     = player signature over { world, public item_key, item_key signature over (world, treasure, player) }
 ```
 - The organiser's announcement is signed and carries world, seed, work parameters, `treasure` and hints. It is the first inscription of the channel.
 - Neither `result` nor the item key is ever sent. A claim copied by another player fails, because the inner signature names the first player.
@@ -158,7 +158,7 @@ Signed messages on a delivery content topic, not `chat_module`: the game needs a
 - The signature covers the exact body string, not `k`, so `k` must be lowercase hex; otherwise the same message could be replayed under another spelling of the sender.
 - Anyone can replay a signed message. Chat duplicates and older moves are dropped, but a recorded move can show a departed player again for up to two minutes.
 - The sender id is the key; names are labels and can be copied, so the UI should show a short key beside a name.
-- Bodies: `chat {world,name,seq,text}`, `move {world,name,seq,p,yaw,anim}`, `leave {world,seq}`, `claim {world,key,proof}`, `verdict {world,player,key,found,place}`, `hunt {..}`.
+- Bodies: `chat {world,name,seq,text}`, `move {world,name,seq,p,yaw,anim}`, `leave {world,seq}`, `claim {world,key,proof}`, `verdict {world,hunt,player,key,found,place}`, `hunt {..}`.
 - Messages over 4096 bytes are dropped. Names are cut to 24 characters and chat to 280, with control and bidi override characters removed.
 - Each player's key is 32 random bytes in `instance_persistence_path/player.key`, mode 0600.
 
@@ -198,7 +198,7 @@ Not run: `logos.dev`, `logos.test` or RLN; two machines; Basecamp; a chain with 
 
 ## Integration
 - One module, `treasure_hunt`. `core/src/session.rs` connects the game to the network, saves finished work and sends the claims the player chooses. `core/src/game.rs` starts the game.
-- Differences from the design above: a `move` carries a path of up to 16 samples `[x, y, z, yaw, state, speed]`, 0.2 s apart, sent every 1.4 s. The organiser signs `verdict {world,player,key,found,place}` on the topic `board-<world>`. For a treasure claim `place` is the rank among finders, so the first finder has place 1; for any other claim it is its number among all claims in the channel.
+- Differences from the design above: a `move` carries a path of up to 16 samples `[x, y, z, yaw, state, speed]`, 0.2 s apart, sent every 1.4 s. The organiser signs `verdict {world,hunt,player,key,found,place}`, where `hunt` is the `treasure` value, on the topic `board-<world>`. For a treasure claim `place` is the rank among finders, so the first finder has place 1; for any other claim it is its number among all claims in the channel.
 - The module lists `delivery_module` 0.4.2 in `dependencies`. Basecamp needs it and its RLN modules installed. They are in the public catalog.
 - The delivery config is `logos.dev`, or the file named in `GLASSWORKS_DELIVERY_CONFIG`.
 - `tools/net.sh` tests two hosts on a private two-node cluster. `tools/meet.sh test` tests the same without Logos.

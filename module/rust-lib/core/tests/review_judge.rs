@@ -85,7 +85,7 @@ fn wait(from: &Receiver<Value>, kind: &str) -> Value {
 fn f1_a_bot_that_worked_every_item_cannot_overtake_a_claim_it_saw_in_the_mempool() {
     let answer = answer(7, "5a");
     let mut relay = judge(&answer);
-    let victim = hunt::claim("w", &player(1), &solve(7));
+    let victim = hunt_of(&answer).claim(&player(1), &solve(7));
 
     let table: BTreeMap<String, [u8; 32]> = (0..20u8)
         .map(|n| (wire::public_hex(&hunt::item_key(&solve(n))), solve(n)))
@@ -93,7 +93,7 @@ fn f1_a_bot_that_worked_every_item_cannot_overtake_a_claim_it_saw_in_the_mempool
     let seen: Value = serde_json::from_slice(&victim).unwrap();
     let body: Value = serde_json::from_str(seen["b"].as_str().unwrap()).unwrap();
     let result = table[body["key"].as_str().unwrap()];
-    let copy = hunt::claim("w", &player(666), &result);
+    let copy = hunt_of(&answer).claim(&player(666), &result);
 
     relay.finalized(&copy);
     relay.finalized(&victim);
@@ -117,13 +117,13 @@ fn f2_claims_that_took_no_work_cannot_hold_back_the_verdict_of_the_winner() {
     for n in 0..JUNK {
         let mut never_worked = [0u8; 32];
         never_worked[..4].copy_from_slice(&n.to_le_bytes());
-        let junk = hunt::claim("w", &player(666), &never_worked);
+        let junk = hunt_of(&answer).claim(&player(666), &never_worked);
         assert!(
             relay.finalized(&junk).is_some(),
             "a key of no item is judged like a worked item"
         );
     }
-    relay.finalized(&hunt::claim("w", &player(1), &solve(7)));
+    relay.finalized(&hunt_of(&answer).claim(&player(1), &solve(7)));
     let mut sent_before_the_winner = 0;
     loop {
         let (n, bytes) = relay.verdict(0).unwrap();
@@ -149,7 +149,7 @@ fn f3_a_restart_of_the_judge_whose_saved_count_is_ahead_of_the_chain_still_annou
         .restore(&json!({"treasure": hunt.treasure, "told": 5000, "waiting": []}))
         .unwrap();
     relay.finalized(&hunt.seal(&organiser()));
-    relay.finalized(&hunt::claim("w", &player(1), &solve(7)));
+    relay.finalized(&hunt.claim(&player(1), &solve(7)));
     assert_eq!(relay.board().entries().len(), 1);
     assert!(
         relay.verdict(0).is_some(),
@@ -158,11 +158,10 @@ fn f3_a_restart_of_the_judge_whose_saved_count_is_ahead_of_the_chain_still_annou
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn f4_a_claim_made_for_an_earlier_hunt_in_the_same_building_is_not_a_claim_of_this_hunt() {
     let (first, second) = (answer(3, "5a"), answer(7, "6b"));
     assert_ne!(hunt_of(&first).treasure, hunt_of(&second).treasure);
-    let old_claim = hunt::claim("w", &player(1), &solve(7));
+    let old_claim = hunt_of(&first).claim(&player(1), &solve(7));
     assert!(judge(&first).finalized(&old_claim).is_some());
     let mut now = judge(&second);
     let replayed = now.finalized(&old_claim).cloned();
@@ -174,7 +173,6 @@ fn f4_a_claim_made_for_an_earlier_hunt_in_the_same_building_is_not_a_claim_of_th
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn f5_a_verdict_of_an_earlier_hunt_cannot_be_replayed_to_hide_the_treasure_of_this_hunt() {
     let (first, second) = (answer(3, "5a"), answer(7, "6b"));
     let dir = std::env::temp_dir().join(format!("review-judge-{}-f5", std::process::id()));
@@ -195,7 +193,7 @@ fn f5_a_verdict_of_an_earlier_hunt_cannot_be_replayed_to_hide_the_treasure_of_th
     assert_eq!(wire::public_hex(&key), me);
 
     let mut earlier = judge(&first);
-    earlier.finalized(&hunt::claim("w", &key, &solve(7)));
+    earlier.finalized(&hunt_of(&first).claim(&key, &solve(7)));
     let old = verdicts(&mut earlier).remove(0);
     assert!(!old.1);
 
@@ -205,7 +203,7 @@ fn f5_a_verdict_of_an_earlier_hunt_cannot_be_replayed_to_hide_the_treasure_of_th
     let shown = heard.recv_timeout(Duration::from_millis(500)).ok();
 
     let mut current = judge(&second);
-    current.finalized(&hunt::claim("w", &key, &solve(7)));
+    current.finalized(&hunt_of(&second).claim(&key, &solve(7)));
     let real = verdicts(&mut current).remove(0);
     assert!(real.1);
     session.from_network(&wire::topic("w", "board"), &real.3, true);
@@ -224,9 +222,9 @@ fn f5_a_verdict_of_an_earlier_hunt_cannot_be_replayed_to_hide_the_treasure_of_th
 fn f6_the_judge_and_the_public_read_command_name_the_same_winner() {
     let answer = answer(7, "5a");
     let hunt = hunt_of(&answer);
-    let mut padded = hunt::claim("w", &player(1), &solve(7));
+    let mut padded = hunt.claim(&player(1), &solve(7));
     padded.push(b' ');
-    let chain = [padded, hunt::claim("w", &player(2), &solve(7))];
+    let chain = [padded, hunt.claim(&player(2), &solve(7))];
 
     let mut relay = judge(&answer);
     let mut board = Board::default();
@@ -255,7 +253,7 @@ fn f6_the_judge_and_the_public_read_command_name_the_same_winner() {
 fn f7_a_claim_has_exactly_one_spelling() {
     let answer = answer(7, "5a");
     let mut relay = judge(&answer);
-    let claim = hunt::claim("w", &player(1), &solve(7));
+    let claim = hunt_of(&answer).claim(&player(1), &solve(7));
     let mut envelope: Value = serde_json::from_slice(&claim).unwrap();
     envelope["s"] = json!(envelope["s"].as_str().unwrap().to_uppercase());
     let respelled = serde_json::to_vec(&envelope).unwrap();
