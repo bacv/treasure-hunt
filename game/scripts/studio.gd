@@ -21,6 +21,7 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	main.hud.corner.visible = not main.argument("clean")
+	main.hud.compass.visible = not main.argument("clean")
 	if main.argument("lamp"):
 		main.player.lamp.reparent(camera, false)
 		main.player.lamp.visible = true
