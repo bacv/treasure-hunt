@@ -4,4 +4,4 @@ __pycache__/
 result
 result-*
 *.blend1
-MyLogFile.log
+*.log
