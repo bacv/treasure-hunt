@@ -7,7 +7,10 @@ use std::sync::Arc;
 use crate::delivery_module::DeliveryModuleClient;
 
 fn outcome(result: Result<Value, LogosError>) -> Result<Value, String> {
-    let mut envelope = result.map_err(|e| e.to_string())?;
+    opened(result.map_err(|e| e.to_string())?)
+}
+
+pub fn opened(mut envelope: Value) -> Result<Value, String> {
     match envelope.get("success").and_then(Value::as_bool) {
         Some(true) => Ok(envelope
             .get_mut("value")

@@ -1,4 +1,5 @@
 use crate::hunt::{self, Answer, Hunt};
+use crate::pay::{Call, Event, Payer};
 use crate::room::{Budget, Heard, Room, Sample, EXTRA_MAX};
 use crate::wire::{self, Body};
 use ed25519_dalek::SigningKey;
@@ -16,6 +17,12 @@ const RESEND_MS: u64 = 20 * 60_000;
 const RESEND_MAX_MS: u64 = 16 * RESEND_MS;
 const RESEND_CHECK_MS: u64 = 60_000;
 const REFUSED_MS: u64 = 5_000;
+const PAY_EVERY: std::time::Duration = std::time::Duration::from_secs(3);
+
+enum Order {
+    Quote,
+    Claim(String, Vec<u8>),
+}
 
 pub struct Packet {
     pub topic: String,
@@ -49,6 +56,7 @@ struct Inner {
     judged: BTreeMap<String, bool>,
     verdicts: BTreeMap<String, Value>,
     link: String,
+    payer: Option<Sender<Order>>,
 }
 
 pub struct Session {
@@ -76,7 +84,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
     let fresh = path.with_extension("new");
@@ -190,6 +198,7 @@ impl Session {
                 judged,
                 verdicts: BTreeMap::new(),
                 link: "offline".to_owned(),
+                payer: None,
             }),
             work: Mutex::new(Work {
                 done,
@@ -340,6 +349,13 @@ impl Session {
                     }
                 }
             }
+            Some("wallet") => {
+                let inner = lock(&self.inner);
+                match &inner.payer {
+                    Some(payer) => drop(payer.send(Order::Quote)),
+                    None => inner.tell(json!({"t": "wallet", "error": "no blockchain module"})),
+                }
+            }
             Some("claim") => {
                 let items = message["items"].as_array().into_iter().flatten();
                 self.post(items.filter_map(Value::as_str));
@@ -400,8 +416,68 @@ impl Session {
             if let Entry::Vacant(entry) = inner.posted.entry(item.to_owned()) {
                 entry.insert(Posted::new(result, now_ms() + RESEND_MS));
                 let claim = hunt::claim(&inner.hunt.world, &inner.room.key, result);
-                self.send(&inner, "claims", claim);
+                match &inner.payer {
+                    Some(payer) => drop(payer.send(Order::Claim(item.to_owned(), claim))),
+                    None => self.send(&inner, "claims", claim),
+                }
                 inner.tell(json!({"t": "sent", "item": item}));
+            }
+        }
+    }
+
+    pub fn pay_with(self: &Arc<Self>, call: Call) -> std::io::Result<()> {
+        let mut payer = Payer::open(self.store.with_extension("paid.json"), call)?;
+        let (orders, queue) = std::sync::mpsc::channel();
+        {
+            let mut inner = lock(&self.inner);
+            let Inner { posted, judged, .. } = &mut *inner;
+            posted.retain(|item, _| judged.contains_key(item) || payer.knows(item));
+            inner.payer = Some(orders);
+        }
+        self.save();
+        let session = Arc::downgrade(self);
+        std::thread::Builder::new()
+            .name("claim-pay".into())
+            .spawn(move || loop {
+                let order = queue.recv_timeout(PAY_EVERY);
+                let Some(session) = session.upgrade() else {
+                    return;
+                };
+                if lock(&session.work).closed {
+                    return;
+                }
+                match order {
+                    Ok(Order::Quote) => {
+                        let mut answer = payer
+                            .quote()
+                            .unwrap_or_else(|error| json!({ "error": error }));
+                        answer["t"] = json!("wallet");
+                        lock(&session.inner).tell(answer);
+                        continue;
+                    }
+                    Ok(Order::Claim(item, claim)) => payer.order(item, claim),
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+                }
+                for event in payer.step() {
+                    session.paid(event);
+                }
+            })?;
+        Ok(())
+    }
+
+    fn paid(&self, event: Event) {
+        let mut inner = lock(&self.inner);
+        match event {
+            Event::Paid { item, fee } => {
+                inner.tell(json!({"t": "paid", "item": item, "fee": fee}));
+            }
+            Event::Final { item } => inner.tell(json!({"t": "final", "item": item})),
+            Event::Unsent { item, why } => {
+                inner.posted.remove(&item);
+                inner.tell(json!({"t": "unsent", "item": item, "why": why}));
+                drop(inner);
+                self.save();
             }
         }
     }
@@ -442,6 +518,9 @@ impl Session {
     }
 
     fn resend(&self, now: u64) {
+        if lock(&self.inner).payer.is_some() {
+            return;
+        }
         let due = lock(&self.inner).unanswered(now);
         for item in due {
             let Some(result) = lock(&self.work).done.get(&item).copied() else {
@@ -982,6 +1061,39 @@ mod tests {
         let again = join("Ada", &dir);
         let packet = again.network.recv_timeout(Duration::from_secs(5)).unwrap();
         assert_eq!(hunt().judge(&packet.bytes).unwrap(), claims[1]);
+        assert!(again.network.try_recv().is_err());
+    }
+
+    #[test]
+    fn with_a_wallet_claims_are_never_sent_as_messages_and_a_failed_one_can_be_sent_again() {
+        let dir = folder("wallet");
+        let first = join("Ada", &dir);
+        first
+            .session
+            .from_game(&json!({"t": "inspect", "item": item(7)}));
+        wait(&first.game, "done");
+        let claim = json!({"t": "claim", "items": [item(7)]});
+        first.session.from_game(&claim);
+        first.session.close();
+        drop(first);
+        let again = join("Ada", &dir);
+        again
+            .session
+            .pay_with(Box::new(|_, _| Err("The node is not running.".into())))
+            .unwrap();
+        assert_eq!(lock(&again.session.inner).state(&item(7)), "worked");
+        again.session.from_game(&json!({"t": "wallet"}));
+        assert_eq!(
+            wait(&again.game, "wallet")["error"],
+            "The node is not running."
+        );
+        again.session.from_game(&claim);
+        assert_eq!(
+            wait(&again.game, "unsent")["why"],
+            "The node is not running."
+        );
+        assert_eq!(lock(&again.session.inner).state(&item(7)), "worked");
+        again.session.resend(now_ms() + 100 * RESEND_MS);
         assert!(again.network.try_recv().is_err());
     }
 }
