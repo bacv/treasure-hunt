@@ -6,7 +6,8 @@ Somewhere in the building is one item that holds the treasure. A few of the note
 walls describe it, the others are only scribbles. When you inspect
 an item, your computer works on it with one core for about ten seconds. After that you can claim it. You choose what to
 claim: some, all or none. Every claim costs gas, and only a claim shows whether you were right, so claiming everything can
-cost more than you win. In this early version claims do not cost anything yet.
+cost more than you win. To claim, start the blockchain module in Basecamp first, with some money in its wallet. The game tells
+you if it is missing, and then sends and pays nothing.
 
 ## Play
 

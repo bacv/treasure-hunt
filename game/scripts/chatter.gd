@@ -17,6 +17,44 @@ func check(what: String, ok: bool, detail: Variant) -> void:
 		failures += 1
 
 
+class Wire extends Link:
+	var sent: Array = []
+
+	func _ready() -> void:
+		set_process(false)
+
+	func send(message: Dictionary) -> void:
+		sent.append(message)
+
+
+func claims() -> void:
+	var wire := Wire.new(0)
+	main.add_child(wire)
+	main.link = wire
+	var id: String = main.hunt.by_id.keys().filter(func(one: String) -> bool: return ".i" in one)[0]
+	main.hunt.results[id] = "worked"
+	var asks := {
+		"start the blockchain module": {"error": "the blockchain module does not answer: get_cryptarchia_info timeout"},
+		"catching up": {"error": "the blockchain node is still syncing"},
+		"no wallet": {"error": "the node has no wallet"},
+		"wallet is empty": {"balance": 0, "limit": 10000, "last": null},
+	}
+	for words: String in asks:
+		wire.sent = []
+		main.claim([id])
+		main.on_message(asks[words].merged({"t": "wallet"}))
+		main.on_message({"t": "wallet", "balance": 50000, "limit": 10000, "last": null})
+		check("no claim, but the hint \"%s\"" % words, words in main.hud.toast.text and wire.sent.map(func(one: Dictionary) -> String: return one.t) == ["wallet"], main.hud.toast.text)
+	wire.sent = []
+	main.claim([id])
+	for turn in 2:
+		main.on_message({"t": "wallet", "balance": 50000, "limit": 10000, "last": null})
+	check("a claim is sent once when the node is ready", wire.sent.filter(func(one: Dictionary) -> bool: return one.t == "claim").size() == 1, wire.sent)
+	main.hunt.results.erase(id)
+	main.link = null
+	wire.queue_free()
+
+
 func until(condition: Callable, seconds: float) -> bool:
 	var end := Time.get_ticks_msec() + seconds * 1000.0
 	while not condition.call() and Time.get_ticks_msec() < end:
@@ -45,6 +83,7 @@ func keep() -> void:
 
 
 func run() -> void:
+	claims()
 	main.ears.set_process(true)
 	var player: Player = main.player
 	player.place(Vector3(3.0, 0.1, 3.0), 0.0)

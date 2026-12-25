@@ -9,6 +9,7 @@ const STATES := {"worked": "worked, not claimed", "sent": "claim sent", "empty":
 
 var places: Array = []
 var purse := "Every claim costs gas."
+var wanted: Array = []
 var look: Look
 var hunt: Hunt
 var link: Link
@@ -238,8 +239,46 @@ func on_judged(thing: Dictionary, treasure: bool) -> void:
 
 
 func claim(ids: Array) -> void:
-	var hashes := ids.filter(func(id: String) -> bool: return hunt.results.get(id, "") == "worked").map(func(id: String) -> String: return hunt.by_id[id].hash)
-	if hashes.is_empty() or link == null:
+	wanted = ids.filter(func(id: String) -> bool: return hunt.results.get(id, "") == "worked")
+	if wanted.is_empty() or link == null:
+		return
+	hud.announce("Asking your blockchain node.")
+	link.send({"t": "wallet"})
+
+
+func settle(message: Dictionary) -> void:
+	if wanted.is_empty():
+		return
+	var why := missing(message)
+	if why:
+		wanted = []
+		hud.announce(why)
+		hud.add_line("", "Nothing was sent or paid. " + why)
+		remember("Your teammate tried to claim, but could not. " + why)
+		return
+	pay()
+
+
+static func missing(message: Dictionary) -> String:
+	var error := String(message.get("error", ""))
+	if error == "no blockchain module":
+		return ""
+	if "syncing" in error:
+		return "Your blockchain node is still catching up with the network. Try again a little later."
+	if "no wallet" in error:
+		return "Your blockchain node has no wallet yet. Claims are paid from it."
+	if error:
+		return "To claim, start the blockchain module in Logos Basecamp and try again."
+	if int(message.get("balance", 0)) <= 0:
+		return "Your wallet is empty. A claim needs a little money for gas."
+	return ""
+
+
+func pay() -> void:
+	var ids := wanted.filter(func(id: String) -> bool: return hunt.results.get(id, "") == "worked")
+	var hashes := ids.map(func(id: String) -> String: return hunt.by_id[id].hash)
+	wanted = []
+	if hashes.is_empty():
 		return
 	link.send({"t": "claim", "items": hashes})
 	hud.announce("Paying for %d claim%s from your wallet." % [hashes.size(), "" if hashes.size() == 1 else "s"])
@@ -249,7 +288,7 @@ func claim(ids: Array) -> void:
 
 func wallet_line(message: Dictionary) -> String:
 	if message.has("error"):
-		return "You cannot pay for claims now: %s." % String(message.error).left(110).trim_suffix(".")
+		return missing(message) if missing(message) else "Claims are free here."
 	var cost := "The last one cost %d" % int(message.last) if message.get("last") else "A claim costs a small fee"
 	return "%s, never more than %d. Your wallet has %d." % [cost, int(message.limit), int(message.balance)]
 
@@ -310,6 +349,7 @@ func on_message(message: Dictionary) -> void:
 		"wallet":
 			purse = wallet_line(message)
 			hud.purse.text = purse
+			settle(message)
 		"paid", "final", "unsent", "waiting":
 			hunt.hear(message)
 			if hunt.by_hash.has(message.item):
