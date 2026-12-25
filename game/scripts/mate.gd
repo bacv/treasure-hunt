@@ -9,6 +9,7 @@ const CLIMB := 1.9
 const SPRING := 3.0
 const DROP := 4.5
 const Ladders := preload("res://scripts/ladders.gd")
+const Places := preload("res://scripts/places.gd")
 
 var main: Node3D
 var called := "Robin"
@@ -84,6 +85,8 @@ func settle() -> void:
 		if NavigationServer3D.map_get_iteration_id(map) > 0 and floor_at(beside) != Vector3.ZERO:
 			break
 	global_position = floor_at(beside)
+	for place in Places.all():
+		place.erase("stand")
 	ready_to_walk = true
 
 
@@ -242,7 +245,10 @@ func beside(player: Player) -> Vector3:
 	if player.state == "ladder":
 		var ladder: Dictionary = player.climbing
 		return Ladders.head(ladder) if player.global_position.y > (ladder.base + ladder.top) / 2.0 else Ladders.foot(ladder)
-	return player.global_position if player.grounded and player.state == "ground" else Vector3.INF
+	if player.grounded and player.state == "ground":
+		return player.global_position
+	var hit := player.cast(player.global_position + Vector3(0, 0.2, 0), player.global_position - Vector3(0, 2.0, 0))
+	return Vector3.INF if hit.is_empty() else hit.position
 
 
 func _physics_process(delta: float) -> void:
@@ -251,12 +257,12 @@ func _physics_process(delta: float) -> void:
 	if follows and again < 0.0:
 		again = 0.6
 		var to := beside(player)
-		if to.is_finite() and global_position.distance_to(player.global_position) > 2.4:
+		if to.is_finite() and global_position.distance_to(player.global_position) > 2.4 and (along >= path.size() or path[-1].distance_to(to) > 1.0):
 			var way := route(to)
 			if not way.points.is_empty():
 				take(way)
 				goal = {"face": player.global_position}
-		elif to.is_finite():
+		elif to.is_finite() and global_position.distance_to(player.global_position) <= 2.4:
 			halt()
 	speed = 0.0
 	var manner := "ground"
