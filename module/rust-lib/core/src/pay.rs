@@ -211,6 +211,7 @@ impl Payer {
             Channel::Ours(slot) => {
                 one["seen"] = json!(one["seen"].as_u64().unwrap_or(tip));
                 one["gone"] = json!(0);
+                one["taken"] = Value::Null;
                 let done = last_final >= slot;
                 if done {
                     one["final"] = json!(true);
@@ -221,13 +222,20 @@ impl Payer {
                     item: item.to_owned(),
                 });
             }
-            Channel::Taken(slot) if last_final < slot => {
-                one["seen"] = Value::Null;
-                self.paid.insert(item.to_owned(), one);
-                return None;
+            Channel::Taken(slot) => {
+                let since = one["taken"].as_u64().unwrap_or(tip);
+                one["taken"] = json!(since);
+                if last_final < slot.min(since) {
+                    one["seen"] = Value::Null;
+                    self.paid.insert(item.to_owned(), one);
+                    return None;
+                }
+                true
             }
-            Channel::Taken(_) => true,
-            Channel::Free => false,
+            Channel::Free => {
+                one["taken"] = Value::Null;
+                false
+            }
         };
         one["seen"] = Value::Null;
         let notes = self.notes(one["wallet"].as_str()?).ok()?;

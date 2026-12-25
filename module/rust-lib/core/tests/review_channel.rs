@@ -110,3 +110,38 @@ fn a_restart_frees_the_claims_held_behind_such_a_channel() {
         "after a restart the next claim still waits behind the dead one: {events:?}"
     );
 }
+
+#[test]
+fn a_taken_channel_whose_owner_keeps_changing_its_keys_does_not_hold_the_claim_for_good() {
+    let chain = chain();
+    let path = folder("reconfigured").join("paid.json");
+    let mut payer = payer(&chain, &path);
+    payer.order("a".into(), b"claim a".to_vec());
+    assert!(matches!(&payer.step()[..], [Event::Paid { .. }]));
+    let id = {
+        let mut chain = chain.lock().unwrap();
+        let id = channel_of(&chain.pool[0]);
+        let slot = chain.slot + 1;
+        chain.channels.insert(id.clone(), ("66".repeat(32), slot, "ab".repeat(32)));
+        chain.mine();
+        id
+    };
+    let mut events = Vec::new();
+    for round in 0..600u64 {
+        events.extend(payer.step());
+        let mut chain = chain.lock().unwrap();
+        chain.mine();
+        chain.lib = chain.slot.saturating_sub(30);
+        if round % 20 == 0 {
+            let slot = chain.slot;
+            chain.channels.get_mut(&id).unwrap().1 = slot;
+        }
+    }
+    let chain = chain.lock().unwrap();
+    assert!(
+        chain.funded == 2 || told(&events, "a"),
+        "the inscription that took the channel has been final for 570 blocks, its owner changed the keys every 20 \
+         blocks (final after 30), and the claim was never paid again or handed back: events {events:?}, payments {}",
+        chain.funded
+    );
+}
