@@ -52,16 +52,29 @@ impl Payer {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
             Err(error) => return Err(error),
         };
+        let queue: Vec<(String, String)> = std::fs::read(path.with_extension("queue"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        let queue = queue
+            .into_iter()
+            .filter(|(item, _)| !paid.contains_key(item))
+            .filter_map(|(item, claim)| Some((item, hex::decode(claim).ok()?)))
+            .collect();
         Ok(Self {
             call,
             path,
             paid,
-            queue: VecDeque::new(),
+            queue,
         })
     }
 
     pub fn knows(&self, item: &str) -> bool {
         self.paid.contains_key(item)
+    }
+
+    pub fn waits(&self, item: &str) -> bool {
+        self.queue.iter().any(|(queued, _)| queued == item)
     }
 
     pub fn settled(&self) -> Vec<String> {
@@ -73,8 +86,21 @@ impl Payer {
     }
 
     pub fn order(&mut self, item: String, claim: Vec<u8>) {
-        if !self.knows(&item) && !self.queue.iter().any(|(queued, _)| *queued == item) {
+        if !self.knows(&item) && !self.waits(&item) {
             self.queue.push_back((item, claim));
+            self.save_queue();
+        }
+    }
+
+    fn save_queue(&self) {
+        let queue: Vec<(&String, String)> = self
+            .queue
+            .iter()
+            .map(|(item, claim)| (item, hex::encode(claim)))
+            .collect();
+        let path = self.path.with_extension("queue");
+        if let Err(error) = write_private(&path, json!(queue).to_string().as_bytes()) {
+            eprintln!("treasure_hunt: cannot save the waiting claims: {error}");
         }
     }
 
@@ -317,6 +343,7 @@ impl Payer {
                 Ok(fee) => Event::Paid { item, fee },
                 Err(why) => Event::Unsent { item, why },
             });
+            self.save_queue();
         }
         events
     }

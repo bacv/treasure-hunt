@@ -98,6 +98,12 @@ and `publish.sh` keeps the organiser key.
 - Fixed: `hunt.treasure` is in the claim's signature, the verdict and the name of the payments file, and `publish.sh`
   makes a new secret each time, keeping the old one and its answer if the publish fails.
 
+### Found by the second review, fixed on `k-op1/claim-queue`
+
+A claim waiting for the change of an earlier payment was only in memory. After a restart it was back to "worked", with no
+payment and no message. Waiting claims are now saved beside the payments file and paid after a restart. Test:
+`tests/review_queue.rs`.
+
 ### 4. Fixed, was high: claims that took no work delayed the winner's verdict
 
 Any Ed25519 key passes as an item key, and verdicts were sent one at a time in board order. With N junk claims ahead,

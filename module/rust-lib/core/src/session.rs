@@ -437,7 +437,9 @@ impl Session {
         {
             let mut inner = lock(&self.inner);
             let Inner { posted, judged, .. } = &mut *inner;
-            posted.retain(|item, _| judged.contains_key(item) || payer.knows(item));
+            posted.retain(|item, _| {
+                judged.contains_key(item) || payer.knows(item) || payer.waits(item)
+            });
             inner.payer = Some(orders);
             inner.settled = payer.settled().into_iter().collect();
         }
