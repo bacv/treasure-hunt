@@ -13,6 +13,8 @@ var hud: Hud
 var grade: ShaderMaterial
 var opened := {}
 var crew: Crew
+var settings: Settings
+var quality: Quality
 var since_told := 0.0
 
 
@@ -25,6 +27,7 @@ func argument(key: String, fallback := "") -> String:
 
 func _ready() -> void:
 	bind_keys()
+	settings = Settings.new(not argument("shots") and not argument("run"))
 	Look.mode = argument("look", "baked")
 	look = Look.new()
 	add_child(look)
@@ -41,6 +44,7 @@ func _ready() -> void:
 	player.focused.connect(on_focus)
 	add_grade()
 	hud = Hud.new()
+	hud.settings = settings
 	add_child(hud)
 	hud.resumed.connect(func() -> void: open_menu(false))
 	hud.posting_chosen.connect(func(on: bool) -> void:
@@ -49,7 +53,6 @@ func _ready() -> void:
 	hud.name_chosen.connect(func(called: String) -> void:
 		if link:
 			link.send({"t": "name", "name": called}))
-	hud.ps1_chosen.connect(set_ps1)
 	hud.said.connect(on_said)
 	crew = Crew.new()
 	add_child(crew)
@@ -60,15 +63,16 @@ func _ready() -> void:
 		link.closed.connect(get_tree().quit)
 		link.received.connect(on_message)
 		add_child(link)
-	var quality := Quality.new()
+	quality = Quality.new()
 	quality.main = self
 	add_child(quality)
-	hud.quality_chosen.connect(quality.choose)
 	var ears := Ears.new()
 	ears.main = self
 	add_child(ears)
-	var wanted := argument("quality", "high" if argument("shots") else "automatic")
-	quality.choose(["automatic", "low", "medium", "high"].find(wanted))
+	settings.changed.connect(on_setting)
+	settings.values.quality = ["automatic", "low", "medium", "high"].find(argument("quality", "high")) if argument("quality") or argument("shots") else settings.values.quality
+	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
+	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
 	if helper in ["studio", "drill", "meet", "work", "walk"]:
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -101,6 +105,21 @@ func add_grade() -> void:
 	add_child(canvas)
 
 
+func on_setting(key: String, value: Variant) -> void:
+	match key:
+		"quality":
+			quality.choose(value)
+		"ps1":
+			set_ps1(value)
+		"mouse":
+			player.turning = value
+		"volume":
+			AudioServer.set_bus_volume_db(0, linear_to_db(maxf(value, 0.0001)))
+		"fullscreen":
+			if DisplayServer.get_name() != "headless" and not argument("shots") and not argument("run"):
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if value else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
 func set_ps1(on: bool) -> void:
 	grade.set_shader_parameter("ps1", 1.0 if on else 0.0)
 	RenderingServer.global_shader_parameter_set("ps1", 1.0 if on else 0.0)
@@ -112,10 +131,16 @@ func open_menu(on: bool) -> void:
 
 
 func on_focus(thing: Dictionary) -> void:
-	hud.prompt.text = "" if thing.is_empty() else "E   %s" % thing.name
+	hud.prompt.text = "" if thing.is_empty() else "E   %s%s" % [thing.name, mark(thing)]
 	var item: bool = not thing.is_empty() and thing.type == "item"
 	RenderingServer.global_shader_parameter_set("focus_low", thing.low - Vector3.ONE * 0.03 if item else Vector3.ONE * 9999.0)
 	RenderingServer.global_shader_parameter_set("focus_high", thing.high + Vector3.ONE * 0.03 if item else Vector3.ONE * 9999.0)
+
+
+func mark(thing: Dictionary) -> String:
+	if hunt.results.has(thing.id):
+		return "   (the treasure)" if hunt.results[thing.id] else "   (worked, empty)"
+	return "   (read)" if hunt.read.has(thing.id) else ""
 
 
 func inspect(on: bool) -> void:
@@ -174,7 +199,9 @@ func on_message(message: Dictionary) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F11:
+		settings.put("fullscreen", not settings.values.fullscreen)
+	elif event.is_action_pressed("ui_cancel"):
 		if hud.entry.visible:
 			hud.close_chat()
 		elif hud.notebook.visible:
@@ -227,7 +254,7 @@ func _process(delta: float) -> void:
 	if camera:
 		look.adapt(camera.global_position, delta)
 	player.held = hud.busy()
-	hud.corner.text = "%d of %d items worked" % [hunt.results.size(), hunt.world.items.size()]
+	hud.corner.text = "%d of %d things worked\n%d of %d notes read" % [hunt.results.size(), hunt.world.items.size(), hunt.read.size(), hunt.world.spots.size()]
 	if hunt.active:
 		hud.corner.text += "\n%s  %d %%" % [hunt.by_id[hunt.active].name, hunt.progress(hunt.active) * 100.0]
 	if player.inspecting and opened.type == "item":

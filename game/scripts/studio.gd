@@ -50,6 +50,12 @@ func run() -> void:
 	var gate: Array = main.look.gate
 	views["gate"] = [Vector3(gate[0] - 7.0, 1.9, -gate[1] + 11.0), Vector3(gate[0] + 2.0, 2.6, -gate[1]), Vector3(gate[0] - 3.0, 0.2, -gate[1] + 6.5), -2.6]
 	views["site"] = [Vector3(gate[0] - 24.0, 26.0, -gate[1] + 34.0), Vector3(gate[0] + 14.0, 0.0, -gate[1] - 26.0), Vector3(gate[0], 0.2, -gate[1] + 4.0), 0.0]
+	if only == "menu":
+		var v: Array = views["windows"]
+		camera.look_at_from_position(v[0], v[1])
+		main.hud.menu.visible = true
+		await frames(10)
+		get_viewport().get_texture().get_image().save_png("%s/menu.png" % dir)
 	for view: String in views:
 		if only and not view in only.split(","):
 			continue

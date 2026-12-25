@@ -31,6 +31,7 @@ var driven := false
 var wish := Vector2.ZERO
 var want_jump := false
 var want_run := false
+var turning := 1.0
 
 
 func _ready() -> void:
@@ -74,8 +75,8 @@ func place(p: Vector3, angle: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.relative.x * 0.0026
-		pitch = clampf(pitch - event.relative.y * 0.0024, -1.2, 0.9)
+		yaw -= event.relative.x * 0.0026 * turning
+		pitch = clampf(pitch - event.relative.y * 0.0024 * turning, -1.2, 0.9)
 
 
 func read_input() -> void:
