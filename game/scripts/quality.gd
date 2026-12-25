@@ -2,9 +2,9 @@ class_name Quality
 extends Node
 
 const LEVELS := [
-	{"name": "Low", "steps": 7, "scale": 0.6, "shadow": 1024, "glow": false},
-	{"name": "Medium", "steps": 10, "scale": 0.77, "shadow": 2048, "glow": true},
-	{"name": "High", "steps": 16, "scale": 1.0, "shadow": 4096, "glow": true},
+	{"name": "Low", "steps": 7, "scale": 0.6, "mirror": 0.0, "shadow": 1024, "glow": false},
+	{"name": "Medium", "steps": 10, "scale": 0.77, "mirror": 12.0, "shadow": 2048, "glow": true},
+	{"name": "High", "steps": 16, "scale": 1.0, "mirror": 22.0, "shadow": 4096, "glow": true},
 ]
 const SLOW := 1.0 / 27.0
 const FAST := 1.0 / 52.0
@@ -39,6 +39,7 @@ func apply(to: int) -> void:
 	view.scaling_3d_scale = one.scale
 	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	main.look.environment.glow_enabled = one.glow
+	RenderingServer.global_shader_parameter_set("mirror", one.mirror)
 	RenderingServer.directional_shadow_atlas_set_size(one.shadow, true)
 
 

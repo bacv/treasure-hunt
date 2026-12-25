@@ -7,6 +7,7 @@ uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mi
 uniform sampler2D depth_map : hint_depth_texture, repeat_disable, filter_nearest;
 global uniform vec3 sun_color;
 global uniform vec3 sun_direction;
+global uniform float mirror;
 
 varying vec3 world;
 
@@ -69,7 +70,7 @@ void fragment() {
 	mat4 to_clip = PROJECTION_MATRIX * VIEW_MATRIX;
 	float width = 0.35;
 	float t = 0.25 + width * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
-	for (int i = 0; i < 22; i++) {
+	for (int i = 0; i < int(mirror); i++) {
 		vec3 p = world + r * t;
 		vec4 c = to_clip * vec4(p, 1.0);
 		vec2 uv = c.xy / c.w * 0.5 + 0.5;

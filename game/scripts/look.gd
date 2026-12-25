@@ -11,7 +11,8 @@ const DAMP_GROUPS := ["floor", "outside"]
 
 const INSIDE := 2.1
 const OUTSIDE := 0.8
-const DIM := {"Sheet Hall": 3.1, "Kiln Shed": 3.1, "Great Hall": 2.7}
+const FILL := {"Sheet Hall": 4.0, "Kiln Shed": 3.4, "Great Hall": 2.8}
+const DIM := {"Sheet Hall": 3.1, "Kiln Shed": 3.1, "Great Hall": 2.7, "Packing Room": 3.0, "Annealing Gallery": 2.5, "Warehouse": 1.65}
 
 static var mode := "baked"
 static var known := {}
@@ -28,6 +29,7 @@ var air: ShaderMaterial
 var sun: DirectionalLight3D
 var environment: Environment
 var exposure := INSIDE
+var fill := 0.0
 var dim: Array = []
 
 
@@ -103,6 +105,8 @@ static func bind_globals() -> void:
 	set_global("focus_low", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
 	set_global("focus_high", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
 	set_global("ps1", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0 if mode == "ps1" else 0.0)
+	set_global("mirror", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 22.0)
+	set_global("fill", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	set_global("time_of_play", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 
 
@@ -125,10 +129,13 @@ func _ready() -> void:
 	rooms.append_array(map.get("more", []))
 	for node: MeshInstance3D in world.find_children("*", "MeshInstance3D", true, false):
 		dress(node)
-	for place: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://world/factory.json")).places:
+	var halls: Array = JSON.parse_string(FileAccess.get_file_as_string("res://world/factory.json")).places
+	for room: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://world/plan.json")).rooms:
+		halls.append({"name": room.name, "low": [room.rect[0] / 10.0, -0.5, room.rect[1] / 10.0], "high": [room.rect[2] / 10.0, room.height / 10.0, room.rect[3] / 10.0]})
+	for place: Dictionary in halls:
 		if DIM.has(place.name):
 			var low := Vector3(place.low[0], place.low[1], place.low[2])
-			dim.append([AABB(low, Vector3(place.high[0], place.high[1], place.high[2]) - low), DIM[place.name]])
+			dim.append([AABB(low, Vector3(place.high[0], place.high[1], place.high[2]) - low), DIM[place.name], FILL.get(place.name, 0.0)])
 	add_sun()
 	add_environment()
 	if mode != "realtime":
@@ -328,7 +335,16 @@ func fitting(eye: Vector3) -> float:
 	return INSIDE if indoors(eye) else lerpf(OUTSIDE, 1.75, deep(eye))
 
 
+func filling(eye: Vector3) -> float:
+	for hall: Array in dim:
+		if hall[0].has_point(eye):
+			return hall[2]
+	return 0.0
+
+
 func adapt(eye: Vector3, delta: float) -> void:
+	fill = lerpf(fill, filling(eye), 1.0 - exp(-delta * 1.6))
+	RenderingServer.global_shader_parameter_set("fill", fill)
 	exposure = lerpf(exposure, fitting(eye), 1.0 - exp(-delta * 1.6))
 	environment.tonemap_exposure = exposure
 

@@ -6,6 +6,7 @@ const RUN := 4.8
 const JUMP := 5.4
 const GRAVITY := 14.0
 const REACH := 1.7
+const AIMED := 0.9
 const STEP := 0.36
 const SOLE := 0.26
 const STEEP := 0.64
@@ -17,7 +18,8 @@ signal focused(item: Dictionary)
 
 var body: Body
 var pivot: Node3D
-var arm: SpringArm3D
+var arm: Node3D
+var reach := BEHIND
 var camera: Camera3D
 var lamp: SpotLight3D
 var state := "ground"
@@ -48,6 +50,7 @@ var rescued := 0
 var climbing := {}
 var grounded := false
 var sole := SphereShape3D.new()
+var lens := SphereShape3D.new()
 
 
 func _ready() -> void:
@@ -66,18 +69,13 @@ func _ready() -> void:
 	pivot = Node3D.new()
 	pivot.top_level = true
 	add_child(pivot)
-	arm = SpringArm3D.new()
-	arm.spring_length = BEHIND
-	arm.margin = 0.15
+	arm = Node3D.new()
 	arm.position = Vector3(SHOULDER, 0, 0)
-	var probe := SphereShape3D.new()
-	probe.radius = 0.18
-	arm.shape = probe
-	arm.add_excluded_object(get_rid())
 	pivot.add_child(arm)
 	camera = Camera3D.new()
 	camera.fov = 62
 	camera.near = 0.08
+	camera.position.z = reach
 	camera.far = 260
 	arm.add_child(camera)
 	lamp = SpotLight3D.new()
@@ -213,7 +211,25 @@ func _process(delta: float) -> void:
 	var back := pivot.global_basis.z
 	var block := cast(start, start + back * (BEHIND + 0.25))
 	var free := BEHIND if block.is_empty() else clampf(start.distance_to(block.position) - 0.25, 0.05, BEHIND)
-	arm.spring_length = free if free < arm.spring_length else lerpf(arm.spring_length, free, 1.0 - exp(-delta * 8.0))
+	free = minf(free, sweep(start, back * BEHIND))
+	reach = free if free < reach else lerpf(reach, free, 1.0 - exp(-delta * 8.0))
+	camera.position.z = reach
+	body.visible = reach > (0.75 if body.visible else 0.95)
+
+
+func sweep(from: Vector3, motion: Vector3) -> float:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = lens
+	query.exclude = [get_rid()]
+	query.transform = Transform3D(Basis(), from)
+	var state_now := get_world_3d().direct_space_state
+	for radius: float in [0.18, 0.12, 0.08]:
+		lens.radius = radius
+		query.motion = Vector3.ZERO
+		if state_now.intersect_shape(query, 1).is_empty():
+			query.motion = motion
+			return maxf(0.05, motion.length() * state_now.cast_motion(query)[0])
+	return 0.05
 
 
 func walk(delta: float) -> void:
@@ -360,6 +376,8 @@ func look_for_items() -> void:
 	var score := 0.45
 	var eye := global_position + Vector3(0, 1.2, 0)
 	var ahead := -Basis(Vector3.UP, yaw).z
+	var from := camera.global_position
+	var aim := -camera.global_basis.z
 	for item in items:
 		var near: Vector3 = eye.clamp(item.low, item.high)
 		var d := near - eye
@@ -370,6 +388,13 @@ func look_for_items() -> void:
 		var flat := Vector3(d.x, 0, d.z)
 		var facing := 0.7 if flat.length() < 0.15 else ahead.dot(flat.normalized())
 		var s := facing + 0.6 * (1.0 - d.length() / reach) + (0.25 if hint else 0.0)
+		if s + AIMED <= score:
+			continue
+		var box := AABB(item.low, item.high - item.low).grow(0.04)
+		var middle := box.get_center()
+		var hit: Variant = box.intersects_ray(from, aim)
+		if hit != null:
+			s += AIMED * (1.0 - 0.5 * clampf(aim.cross(middle - from).length() / (box.size.length() * 0.5), 0.0, 1.0))
 		if s > score and seen(eye, item):
 			score = s
 			best = item

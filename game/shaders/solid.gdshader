@@ -101,7 +101,7 @@ void fragment() {
 	vec3 mirrored = ambient_at(kept_inside(world + r * 8.0)) * 0.6 + ambient_at(kept_inside(world + r * 3.0)) * 0.4;
 	baked_sun = texture(sun_map, UV2).r;
 	shine = g * fresnel * 6.0;
-	vec3 indirect = texture(indirect_map, UV2).rgb;
+	vec3 indirect = lifted(texture(indirect_map, UV2).rgb);
 	if (indoors < 0.5) {
 		indirect = under_trees(indirect, world);
 		baked_sun *= mix(1.0, sunbeam(world), canopy(world)) * leaf_light(world);

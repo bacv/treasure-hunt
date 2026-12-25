@@ -231,7 +231,9 @@ impl Payer {
         let mut inputs = Vec::new();
         for input in transfer["inputs"].as_array().into_iter().flatten() {
             let id = input.as_str().unwrap_or_default();
-            let value = notes.get(id).ok_or("the wallet pays with unknown money")?;
+            let value = notes
+                .get(id)
+                .ok_or_else(|| Refused::Later("the wallet pays with unknown money".into()))?;
             spent = spent.saturating_add(*value);
             inputs.push(id.to_owned());
         }
@@ -576,6 +578,25 @@ mod tests {
             events.len() - 1
         );
         assert!(matches!(events.last(), Some(Event::Paid { .. })));
+        assert_eq!(chain.lock().unwrap().submitted, 1);
+    }
+
+    #[test]
+    fn a_block_between_reading_the_money_and_paying_only_delays_the_claim() {
+        let (chain, path) = start("block");
+        let inner = Arc::clone(&chain);
+        let first = Mutex::new(true);
+        let call = move |method: &str, args: Value| {
+            let mut chain = inner.lock().unwrap();
+            if method == "wallet_fund_tx" && std::mem::take(&mut *first.lock().unwrap()) {
+                chain.notes = BTreeMap::from([("03".repeat(32), 40_000)]);
+            }
+            chain.answer(method, &args)
+        };
+        let mut payer = Payer::open(path, Box::new(call)).unwrap();
+        payer.order("a".into(), b"claim".to_vec());
+        assert!(matches!(&payer.step()[..], [Event::Waiting { .. }]));
+        assert!(matches!(&payer.step()[..], [Event::Paid { .. }]));
         assert_eq!(chain.lock().unwrap().submitted, 1);
     }
 
