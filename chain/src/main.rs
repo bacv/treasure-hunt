@@ -1,4 +1,8 @@
+mod mail;
+mod relay;
+
 use glassworks_net::hunt::Hunt;
+use glassworks_net::relay::Board;
 use lb_zone_sdk::adapter::{Node, NodeHttpClient};
 use lb_zone_sdk::key_management_system_service::keys::{Ed25519Key, ZkPublicKey};
 use lb_zone_sdk::node_types::{ChannelId, Inscription};
@@ -15,7 +19,8 @@ const TIME_LIMIT: Duration = Duration::from_secs(600);
 
 const USAGE: &str = "usage:
   glassworks-chain post <node-url> <channel-hex> <signing-seed-hex> <funding-pk-hex> <file>...
-  glassworks-chain read <node-url> <channel-hex> <organiser-public-hex> <from-slot>";
+  glassworks-chain read <node-url> <channel-hex> <organiser-public-hex> <from-slot>
+  glassworks-chain relay <config.json>";
 
 fn bytes32(text: &str) -> Result<[u8; 32], Failure> {
     Ok(hex::decode(text)?
@@ -30,6 +35,15 @@ fn node(url: &str) -> Result<NodeHttpClient, Failure> {
     ))
 }
 
+fn funding(funding_pk: ZkPublicKey, max_tx_fee: u64) -> FundingConfig {
+    FundingConfig {
+        funding_pk,
+        change_pk: None,
+        max_tx_fee: max_tx_fee.into(),
+        priority_fee_percent: FundingConfig::DEFAULT_PRIORITY_FEE_PERCENT,
+    }
+}
+
 async fn post(
     url: &str,
     channel: ChannelId,
@@ -37,12 +51,6 @@ async fn post(
     funding_pk: ZkPublicKey,
     files: &[&str],
 ) -> Result<(), Failure> {
-    let funding = FundingConfig {
-        funding_pk,
-        change_pk: None,
-        max_tx_fee: 1_000_000_000u64.into(),
-        priority_fee_percent: FundingConfig::DEFAULT_PRIORITY_FEE_PERCENT,
-    };
     let mut queue = Vec::new();
     for file in files {
         let data = std::fs::read_to_string(file)?.trim().as_bytes().to_vec();
@@ -51,7 +59,7 @@ async fn post(
     let mut waiting = queue.len();
     let mut queue = VecDeque::from(queue);
     let mut sent = Vec::new();
-    let mut config = SequencerConfig::new(funding);
+    let mut config = SequencerConfig::new(funding(funding_pk, 1_000_000_000));
     config.backfill_batch_slots = 100_000;
     let node = node(url)?;
     node.consensus_info().await?;
@@ -150,7 +158,7 @@ async fn inscriptions(
 
 async fn read(url: &str, channel: ChannelId, organiser: &str, from: u64) -> Result<(), Failure> {
     let mut hunt: Option<Hunt> = None;
-    let mut first = true;
+    let mut board = Board::default();
     for (finalized, data) in inscriptions(&node(url)?, channel, from).await? {
         let state = if finalized { "finalized" } else { "pending" };
         if let Some(announced) = Hunt::open(&data, organiser) {
@@ -163,15 +171,17 @@ async fn read(url: &str, channel: ChannelId, organiser: &str, from: u64) -> Resu
                 hunt = Some(announced);
             }
         } else if let Some(claim) = hunt.as_ref().and_then(|h| h.judge(&data)) {
-            let verdict = match (claim.found, first) {
-                (true, true) => {
-                    first = false;
-                    "FOUND-FIRST"
-                }
-                (true, false) => "FOUND",
-                (false, _) => "not-the-treasure",
-            };
-            println!("{state} claim player={} {verdict}", claim.player);
+            match board.add(claim) {
+                Some(entry) if entry.claim.found => println!(
+                    "{state} claim player={} FOUND place={}",
+                    entry.claim.player, entry.place
+                ),
+                Some(entry) => println!(
+                    "{state} claim player={} not-the-treasure no={}",
+                    entry.claim.player, entry.place
+                ),
+                None => println!("{state} repeated claim"),
+            }
         } else {
             println!("{state} ignored {} bytes", data.len());
         }
@@ -203,6 +213,7 @@ async fn main() -> Result<(), Failure> {
                 .await
                 .map_err(|_| format!("gave up after {} s", TIME_LIMIT.as_secs()))??;
         }
+        ["relay", config] => relay::run(config).await?,
         _ => return Err(USAGE.into()),
     }
     Ok(())

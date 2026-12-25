@@ -1669,9 +1669,12 @@ dependencies = [
 name = "glassworks-chain"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
+ "ed25519-dalek 2.2.0",
  "glassworks-net",
  "hex",
  "logos-blockchain-zone-sdk",
+ "serde",
  "serde_json",
  "tokio",
  "url",
