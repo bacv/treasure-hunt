@@ -6,6 +6,8 @@ render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, blen
 uniform sampler2D depth_map : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D blue_noise : repeat_enable, filter_nearest;
 uniform float density = 0.016;
+uniform float veil = 0.38;
+uniform float thickness = 1.0;
 uniform float reach = 42.0;
 uniform int steps = 28;
 global uniform vec3 sun_color;
@@ -37,9 +39,9 @@ void fragment() {
 		vec3 drift = p * 0.35 + vec3(time_of_play * 0.03, time_of_play * 0.01, 0.0);
 		float dust = 0.72 + 0.28 * sin(drift.x * 2.1 + sin(drift.y * 3.7)) * sin(drift.z * 2.6 + drift.y * 1.9);
 		vec4 ambient = ambient_and_room(p);
-		float d = density * dust * mix(0.12, mix(1.25, 0.7, clamp(p.y / 9.0, 0.0, 1.0)), ambient.a);
+		float d = density * thickness * dust * mix(0.12, mix(1.25, 0.7, clamp(p.y / 9.0, 0.0, 1.0)), ambient.a);
 		float absorb = exp(-d * dt);
-		vec3 s = sun_color * sun_at(p) * phase * 0.5 + ambient.rgb * 0.85;
+		vec3 s = sun_color * sun_at(p) * phase * 0.5 + ambient.rgb * veil;
 		light += through * (1.0 - absorb) * s;
 		through *= absorb;
 		t += dt;

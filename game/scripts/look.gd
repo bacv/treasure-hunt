@@ -21,6 +21,9 @@ var materials := {}
 var faces := {}
 var solids: Array[MeshInstance3D] = []
 var gate: Array = []
+var world: Dictionary
+var grade: ShaderMaterial
+var mood: Dictionary = Moods.NONE
 var air: ShaderMaterial
 var sun: DirectionalLight3D
 var environment: Environment
@@ -244,7 +247,15 @@ func indoors(p: Vector3) -> bool:
 func adapt(eye: Vector3, delta: float) -> void:
 	var target := INSIDE if indoors(eye) else OUTSIDE
 	exposure = lerpf(exposure, target, 1.0 - exp(-delta * 1.6))
-	environment.tonemap_exposure = exposure
+	if world and grade:
+		mood = Moods.blend(mood, Moods.at(world, eye), 1.0 - exp(-delta * 2.2))
+		for key: String in ["low", "high"]:
+			grade.set_shader_parameter(key, Vector3(mood[key].r, mood[key].g, mood[key].b))
+		for key: String in ["colour", "punch"]:
+			grade.set_shader_parameter(key, mood[key])
+		if air:
+			air.set_shader_parameter("thickness", mood.haze)
+	environment.tonemap_exposure = exposure * mood.light
 
 
 func _process(_delta: float) -> void:

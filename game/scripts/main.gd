@@ -30,6 +30,7 @@ func _ready() -> void:
 	add_child(look)
 	hunt = Hunt.new()
 	add_child(hunt)
+	look.world = hunt.world
 	hunt.asked.connect(on_asked)
 	hunt.worked.connect(on_worked)
 	player = Player.new()
@@ -92,6 +93,7 @@ func add_grade() -> void:
 	grade = ShaderMaterial.new()
 	grade.shader = load("res://shaders/grade.gdshader")
 	grade.set_shader_parameter("ps1", 1.0 if Look.mode == "ps1" else 0.0)
+	look.grade = grade
 	rect.material = grade
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
