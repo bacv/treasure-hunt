@@ -34,4 +34,13 @@ test("Play starts the 3D game, which reports back", async (app) => {
   console.log(await read(app, status, "text"));
 });
 
+test("the app shows the state of the Logos network", async (app) => {
+  const network = await object(app, "network");
+  await app.waitFor(async () => {
+    const text = await read(app, network, "text");
+    if (!text.includes("waiting for other nodes") && !text.includes("online")) throw new Error(`network is "${text}"`);
+  }, { timeout: 60000, interval: 1000, description: "the delivery node to start" });
+  console.log(await read(app, network, "text"));
+});
+
 run();

@@ -128,10 +128,10 @@ Signed messages on a delivery content topic, not `chat_module`: the game needs a
 Loading a different hunt stops running work and forgets finished work. `cancel` returns whether work was running. Joining clears the claims list. After `leave` the old topics stay subscribed until another world is joined.
 The game polls `snapshot()`. Events can replace polling later.
 
-## Integration with the existing scaffold (not done)
-- `net/` is a separate module, `glassworks_net`, so it builds and tests alone. The brief asks for one module: move `module/rust-lib/core` and the trait methods into `module/` as `treasure_hunt`.
-- `module/` must then list `delivery_module` in `dependencies`, and Basecamp needs `delivery_module` and its RLN chain installed.
-- Release builds must use the `lgx-portable` output.
-- The scaffold's flake follows unpinned logos-module-builder; `delivery_module` v0.4.2 is built with 0.3.1. Pin the builder.
-- The relay is not automated. `chain/` posts and reads files; it does not yet subscribe to the claims topic.
-- Players without a node cannot read the channel. Either load `blockchain_module` and use `module-backend`, or have the relay publish signed verdicts over messaging.
+## Integration
+- One module, `treasure_hunt`. `core/src/session.rs` connects the game to the network, saves finished work and posts all claims or none. `core/src/game.rs` starts the game.
+- Differences from the design above: a `move` carries a path of up to 16 samples `[x, y, z, yaw, state, speed]`, 0.2 s apart, sent every 1.4 s. The organiser signs `verdict {world,player,key,found,place}` on the topic `board-<world>`.
+- The module lists `delivery_module` 0.4.2 in `dependencies`. Basecamp needs it and its RLN modules installed. They are in the public catalog.
+- The delivery config is `logos.dev`, or the file named in `GLASSWORKS_DELIVERY_CONFIG`.
+- `tools/net.sh` tests two hosts on a private two-node cluster. `tools/meet.sh test` tests the same without Logos.
+- The relay from the claims topic to the channel is not automated yet.

@@ -1,0 +1,57 @@
+# Glassworks
+
+A treasure hunt for several players in an abandoned glass factory. It runs from Logos Basecamp on Linux and macOS.
+
+Somewhere in the building is one item that holds the treasure. Notes, graffiti and scrawls on the walls say which one it
+is not. To check an item you inspect it, and your computer works on it with one core for a few seconds. Only that work
+shows whether the item is the treasure. You can post the result of every item you worked on, or of none.
+
+## Play
+
+Install these in Basecamp, then open Glassworks and press Play. The game opens in its own window.
+
+- `delivery_module` from the package catalog, with the modules it asks for
+- `treasure_hunt` and `glassworks` from this repository
+
+| Key | |
+|---|---|
+| WASD, Shift | walk, run |
+| Space | jump, climb |
+| E | inspect |
+| Tab | notebook |
+| T | talk to everyone |
+| Esc | menu: name, posting, quality, old console look |
+
+## Build
+
+```
+nix build .#module-lgx-portable
+nix build .#lgx-portable
+```
+
+This needs Nix 2.36 or a similarly recent version. Nix 2.26 cannot resolve the inputs of `delivery_module`.
+
+## Where things are
+
+| | |
+|---|---|
+| `game/` | the Godot 4.8 project |
+| `module/` | the Logos module in Rust: work, claims, chat, presence, starts the game |
+| `app/` | the Basecamp app |
+| `chain/` | posts claims to the Logos channel and reads them back |
+| `tools/` | makes textures, geometry, light and sound, publishes a hunt, runs the tests |
+| `docs/design.md` | decisions |
+| `docs/logos.md` | how the network parts work, and what a cheater can do |
+| `docs/progress.md` | state of the work |
+| `ASSETS.md` | origin and licence of every asset |
+
+## Test
+
+| | |
+|---|---|
+| `godot --headless --path game --fixed-fps 60 -- --run=drill` | movement, doors, ladder, notes |
+| `godot --headless --path game --fixed-fps 60 -- --run=walk` | every item and note can be reached |
+| `cargo test` in `module/rust-lib/core` | messages, work, claims |
+| `tools/meet.sh test` | two games together, without Logos |
+| `tools/net.sh` | two games together over two Logos hosts |
+| `tools/basecamp.sh test` | the app in Basecamp |

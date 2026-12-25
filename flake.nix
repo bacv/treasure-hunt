@@ -75,6 +75,7 @@
     {
       packages = builtins.mapAttrs (system: p: p // {
         module = game.packages.${system}.install;
+        module-portable = game.packages.${system}.install-portable;
         module-lgx = game.packages.${system}.lgx;
         module-lgx-portable = game.packages.${system}.lgx-portable;
       }) app.packages;
