@@ -62,7 +62,7 @@ static func find(target: String, from: Vector3) -> Dictionary:
 	var least := INF
 	for place in all():
 		var called: String = place.name.to_lower()
-		var rank := 0.0 if wanted in [place.id, called] else (1000.0 if wanted.length() > 3 and wanted in called else INF)
+		var rank := 0.0 if wanted in [place.id, called] else (1000.0 if wanted.length() > 3 and called.begins_with(wanted) else (2000.0 if wanted.length() > 3 and wanted in called else INF))
 		var score: float = rank + place.at.distance_to(from)
 		if score < least:
 			least = score
