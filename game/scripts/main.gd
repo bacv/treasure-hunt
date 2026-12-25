@@ -263,7 +263,7 @@ func on_message(message: Dictionary) -> void:
 				crowned = "%s found the treasure%s" % [who, " first" if message.place == 1 else ", as number %d" % message.place]
 				hud.crown("The heart of the glassworks", crowned + ".")
 			elif message.mine and not message.found:
-				hud.add_line("", "Channel entry %d is your claim. Not the treasure." % message.place)
+				hud.add_line("", "Your claim is on the channel as entry %d. Not the treasure." % message.place)
 		"chat":
 			if message.get("old", false):
 				return
