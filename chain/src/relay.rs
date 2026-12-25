@@ -135,6 +135,7 @@ impl Service {
                 self.settled = false;
             }
             Event::BlocksProcessed { finalized, .. } => {
+                self.post_at = 0;
                 for op in finalized.iter().flat_map(|tx| &tx.ops) {
                     let FinalizedOp::Inscription(info) = op else {
                         continue;
