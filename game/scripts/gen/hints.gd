@@ -6,22 +6,42 @@ const WorldGen := preload("world_gen.gd")
 const Chain := preload("../pow/chain.gd")
 
 const COLOUR_LINES := {
-	"red": "It wears the colour of the gather fresh from the pot.",
-	"blue": "It wears cobalt, dearest of the powders.",
-	"green": "It wears the green of a cheap bottle held to the sun.",
-	"yellow": "It wears the yellow of sulphur and warning.",
-	"black": "It wears soot, and does not apologise.",
-	"white": "It wears the white of opal glass and old lime.",
-	"rust": "It wears what rain gives to iron."
+	"red": "Treasure: it wears the colour of the gather fresh from the pot.",
+	"blue": "Treasure: it wears cobalt, dearest of the powders.",
+	"green": "Treasure: it wears the green of a cheap bottle held to the sun.",
+	"yellow": "Treasure: it wears the yellow of sulphur and warning.",
+	"black": "Treasure: it wears soot, and does not apologise.",
+	"white": "Treasure: it wears the white of opal glass and old lime.",
+	"rust": "Treasure: it wears what rain gives to iron."
 }
 const MARK_LINES := {
-	"circle": "Someone chalked a closed circle on it.",
-	"cross": "Someone crossed it out, and was wrong to.",
-	"arrow": "A chalk arrow rides on it, pointing nowhere useful.",
-	"eye": "A chalk eye on it watches you look.",
-	"star": "A chalk star was pinned on it like a medal.",
-	"wave": "A chalk wave runs across it."
+	"circle": "Treasure: someone chalked a closed circle on it.",
+	"cross": "Treasure: someone crossed it out, and was wrong to.",
+	"arrow": "Treasure: a chalk arrow rides on it, pointing nowhere useful.",
+	"eye": "Treasure: a chalk eye on it watches you look.",
+	"star": "Treasure: a chalk star was pinned on it like a medal.",
+	"wave": "Treasure: a chalk wave runs across it."
 }
+const OPEN_ROOMS := {
+	"furnace_hall": "where the great fire stood and the windows are tallest",
+	"yard": "under the open sky, where the trucks once turned"
+}
+const HALF_LINES := {
+	"east": ["Treasure: west half of its room, toward the sunset.", "Treasure: east half of its room, away from the sunset."],
+	"south": ["Treasure: north half of its room, away from the sun.", "Treasure: south half of its room, toward the sun."]
+}
+const COUNT_LINE := "Treasure: %d alike there. %s, take number %d."
+const CLEAR := 5
+const LEVEL := 1
+const COUNTS := [
+	{"axis": 0, "then": -1, "text": "From the west"},
+	{"axis": 2, "then": -1, "text": "From the north"},
+	{"axis": 1, "then": -1, "text": "From the floor up"},
+	{"axis": 0, "then": 1, "text": "From the west, low before high"},
+	{"axis": 2, "then": 1, "text": "From the north, low before high"},
+	{"axis": 0, "then": 2, "text": "From the west, ties north first"},
+	{"axis": 2, "then": 0, "text": "From the north, ties west first"}
+]
 const FLAVOUR := [
 	"Shift ends when the pot is empty.",
 	"Do not trust the night foreman.",
@@ -56,6 +76,12 @@ const FLAVOUR := [
 	"The rats have formed a union."
 ]
 
+static func room_line(type: String) -> String:
+	return "Treasure: seek %s." % (OPEN_ROOMS[type] if OPEN_ROOMS.has(type) else Catalog.ROOMS[type].riddle)
+
+static func kind_line(kind: String) -> String:
+	return "Treasure: find %s." % Catalog.KINDS[kind].riddle
+
 static func choose_treasure(world: Dictionary, secret: String) -> String:
 	var rng := Rng.new(secret, "treasure/" + world.seed)
 	return world.items[rng.below(world.items.size())].id
@@ -79,14 +105,71 @@ static func half(world: Dictionary, item: Dictionary, axis: int) -> int:
 	var at: int = item.pos[0] if axis == 0 else item.pos[2]
 	return 0 if 2 * at < rect[axis] + rect[axis + 2] else 1
 
+static func span(item: Dictionary, axis: int) -> Array:
+	if axis == 1:
+		return [2 * item.pos[1], 2 * (item.pos[1] + item.size[1])]
+	var across: int = item.size[2 - axis] if item.yaw % 2 == 1 else item.size[axis]
+	return [2 * item.pos[axis] - across, 2 * item.pos[axis] + across]
+
+static func unsure(world: Dictionary, item: Dictionary, axis: int) -> bool:
+	var rect: Array = world.rooms[item.room].rect
+	var middle: int = rect[axis] + rect[axis + 2]
+	var body := span(item, 2 * axis)
+	return body[0] < middle and body[1] > middle or absi(body[0] + body[1] - 2 * middle) < 4 * CLEAR
+
+static func lead(a: Dictionary, b: Dictionary, axis: int) -> int:
+	var p := span(a, axis)
+	var q := span(b, axis)
+	return mini(q[0] - p[0], q[1] - p[1])
+
+static func apart(a: Dictionary, b: Dictionary, axis: int) -> int:
+	return maxi(lead(a, b, axis), lead(b, a, axis))
+
+static func count_axis(way: Dictionary, a: Dictionary, b: Dictionary) -> int:
+	if apart(a, b, way.axis) >= 2 * CLEAR:
+		return way.axis
+	if way.then < 0 or lead(a, b, way.axis) < -2 * LEVEL or lead(b, a, way.axis) < -2 * LEVEL:
+		return -1
+	if apart(a, b, way.then) < 2 * CLEAR:
+		return -1
+	if way.then == 1 and a.on != b.id and b.on != a.id:
+		return -1
+	return way.then
+
+static func comes_before(way: Dictionary, a: Dictionary, b: Dictionary) -> bool:
+	return lead(a, b, count_axis(way, a, b)) > 0
+
+static func margin(way: Dictionary, target: Dictionary, twins: Array) -> int:
+	var least := -1
+	for other in twins:
+		var axis := count_axis(way, target, other)
+		if axis < 0:
+			return 0
+		var space := apart(target, other, axis)
+		least = space if least < 0 else mini(least, space)
+	return least
+
+static func ordinal(target: Dictionary, twins: Array) -> Dictionary:
+	var best := {}
+	var most := 0
+	for way in COUNTS:
+		var space := margin(way, target, twins)
+		if space > most:
+			best = way
+			most = space
+	if best.is_empty():
+		return {}
+	var rank := 1 + twins.filter(func(other): return comes_before(best, other, target)).size()
+	return {"on": "order", "value": target.id, "text": COUNT_LINE % [twins.size() + 1, best.text, rank]}
+
 static func matches(world: Dictionary, item: Dictionary, clue: Dictionary) -> bool:
 	match clue.on:
 		"room": return world.rooms[item.room].type == clue.value
 		"kind": return item.kind == clue.value
 		"colour": return item.colour == clue.value
 		"mark": return item.mark == clue.value
-		"east": return half(world, item, 0) == clue.value
-		"south": return half(world, item, 1) == clue.value
+		"east": return unsure(world, item, 0) or half(world, item, 0) == clue.value
+		"south": return unsure(world, item, 1) or half(world, item, 1) == clue.value
 		"order": return item.id == clue.value
 	return false
 
@@ -110,41 +193,25 @@ static func build(world: Dictionary, treasure_id: String, secret: String) -> Dic
 			target = item
 	assert(not target.is_empty())
 	var room: Dictionary = world.rooms[target.room]
-	var room_line: String
-	match room.type:
-		"furnace_hall": room_line = "where the great fire stood and the windows are tallest"
-		"yard": room_line = "under the open sky, where the trucks once turned"
-		_: room_line = Catalog.ROOMS[room.type].riddle
 	var clues := [
-		{"on": "room", "value": room.type, "text": "Seek %s." % room_line},
-		{"on": "kind", "value": target.kind, "text": "What you want is %s." % Catalog.KINDS[target.kind].riddle},
+		{"on": "room", "value": room.type, "text": room_line(room.type)},
+		{"on": "kind", "value": target.kind, "text": kind_line(target.kind)},
 		{"on": "colour", "value": target.colour, "text": COLOUR_LINES[target.colour]},
-		{"on": "mark", "value": target.mark, "text": MARK_LINES[target.mark]},
-		{"on": "east", "value": half(world, target, 0), "text": "Keep to the half of the room where the sun %s." % ("rises" if half(world, target, 0) == 1 else "sets")},
-		{"on": "south", "value": half(world, target, 1), "text": "Keep to the half of the room %s the north star." % ("farther from" if half(world, target, 1) == 1 else "nearer")}
+		{"on": "mark", "value": target.mark, "text": MARK_LINES[target.mark]}
 	]
-	var rest := candidates(world, clues)
-	if rest.size() > 1:
-		var same := []
-		for item in world.items:
-			if item.id in rest:
-				same.append(item)
-		same.sort_custom(func(a, b):
-			if a.pos[0] != b.pos[0]:
-				return a.pos[0] < b.pos[0]
-			if a.pos[2] != b.pos[2]:
-				return a.pos[2] < b.pos[2]
-			return a.pos[1] < b.pos[1])
-		var rank := 1
-		for i in same.size():
-			if same[i].id == treasure_id:
-				rank = i + 1
-		clues.append({"on": "order", "value": treasure_id, "text": "Of its %d twins, count from the sunset side: take number %d." % [same.size(), rank]})
-	var near := []
-	var far := []
-	for spot in world.spots:
-		(near if spot.room == target.room else far).append(spot)
-	var order := rng.shuffled(far) + rng.shuffled(near)
+	var alike := candidates(world, clues)
+	if not unsure(world, target, 0):
+		var east := half(world, target, 0)
+		clues.append({"on": "east", "value": east, "text": HALF_LINES.east[east]})
+	if not unsure(world, target, 1):
+		var south := half(world, target, 1)
+		clues.append({"on": "south", "value": south, "text": HALF_LINES.south[south]})
+	if alike.size() > 1:
+		var twins: Array = world.items.filter(func(item): return item.id in alike and item.id != treasure_id)
+		var last := ordinal(target, twins)
+		assert(not last.is_empty())
+		clues.append(last)
+	var order := rng.shuffled(world.spots)
 	assert(order.size() >= clues.size())
 	var texts := {}
 	var shuffled := rng.shuffled(clues)
