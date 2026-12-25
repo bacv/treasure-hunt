@@ -21,6 +21,7 @@ var banner: VBoxContainer
 var agent_row: HBoxContainer
 var agent_text: LineEdit
 var corner: Label
+var compass: Label
 var toast: Label
 var notebook: PanelContainer
 var pages: Label
@@ -45,6 +46,8 @@ func _ready() -> void:
 	corner.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 22)
 	corner.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	compass = label(18, PALE)
+	compass.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 18)
 	toast = label(24, PALE)
 	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 90)
 	build_paper()
@@ -384,3 +387,9 @@ func _process(delta: float) -> void:
 
 func busy() -> bool:
 	return menu.visible or notebook.visible or entry.visible
+
+
+func turn_compass(yaw: float) -> void:
+	var names := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+	var at := roundi(fposmod(-rad_to_deg(yaw), 360.0) / 45.0)
+	compass.text = "%s   ·   [%s]   ·   %s" % [names[(at + 7) % 8], names[at % 8], names[(at + 1) % 8]]

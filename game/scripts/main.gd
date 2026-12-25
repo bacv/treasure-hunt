@@ -399,6 +399,7 @@ func tell(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	tell(delta)
+	hud.turn_compass(player.yaw)
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		look.adapt(camera.global_position, delta)

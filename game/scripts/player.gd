@@ -231,7 +231,25 @@ func walk(delta: float) -> void:
 		return
 	if is_on_floor():
 		step_up(delta)
+		slip_past(direction, delta)
 	move_and_slide()
+
+
+func slip_past(direction: Vector3, delta: float) -> void:
+	if direction.length() < 0.5:
+		return
+	var ahead := direction.normalized()
+	if not test_move(global_transform, ahead * 0.1):
+		return
+	var side := ahead.cross(Vector3.UP)
+	var here := global_transform.translated(-ahead * 0.06 + Vector3(0, 0.03, 0))
+	for off: float in [0.1, 0.2, 0.3, 0.4]:
+		for way: Vector3 in [side * off, -side * off]:
+			if not test_move(here, way) and not test_move(here.translated(way), ahead * 0.46):
+				var push := way.normalized() * WALK * 0.6
+				velocity.x = push.x + ahead.x * 0.2
+				velocity.z = push.z + ahead.z * 0.2
+				return
 
 
 func step_up(delta: float) -> void:

@@ -117,6 +117,16 @@ func run() -> void:
 	check("E opens the note", hud.paper.visible and hud.writing.text == note.text, hud.writing.text)
 	await tap(KEY_E)
 	check("E closes it", not hud.paper.visible, hud.paper.visible)
+	var faced := player.yaw
+	var named := []
+	for turn: float in [0.0, -PI / 2.0, PI, PI / 2.0]:
+		player.yaw = turn
+		await wait(0.1)
+		var ahead := Vector3.FORWARD.rotated(Vector3.UP, turn)
+		var want: String = "E" if ahead.x > 0.5 else ("W" if ahead.x < -0.5 else ("S" if ahead.z > 0.5 else "N"))
+		named.append("[%s]" % want in hud.compass.text)
+	player.yaw = faced
+	check("the compass names north, east, south and west", not false in named, hud.compass.text)
 	await tap(KEY_E)
 	await hold(KEY_S, 0.5)
 	check("walking on closes it too", not hud.paper.visible, hud.paper.visible)
