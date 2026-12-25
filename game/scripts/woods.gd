@@ -4,7 +4,8 @@ extends Node3D
 const DEPTH := 78.0
 const SEAM := 8.0
 const CELL := 3.0
-const BLOCK := 56.0
+const BLOCK := 28.0
+const NEAR := 52.0
 const KINDS := 4
 
 var main_look: Look
@@ -143,7 +144,8 @@ func lines(low: float, high: float) -> PackedFloat32Array:
 	return out
 
 
-func old_tree(kind: int) -> ArrayMesh:
+func old_tree(kind: int, fine: bool) -> ArrayMesh:
+	random.seed = 300 + kind
 	var mesh := ArrayMesh.new()
 	var wood := SurfaceTool.new()
 	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -154,7 +156,10 @@ func old_tree(kind: int) -> ArrayMesh:
 	for i in 9:
 		var t := i / 8.0
 		spine.append(Vector3(0, tall * t - 0.5, 0) + lean * t * t + Vector3(sin(t * 5.0 + kind), 0, cos(t * 4.0 + kind)) * 0.25)
-	limb(wood, spine, wide, 0.10, 9, true)
+	if fine:
+		limb(wood, spine, wide, 0.10, 9, true)
+	else:
+		limb(wood, [spine[0], spine[2], spine[5], spine[8]], wide * 1.1, 0.10, 5, false)
 	var tips: Array[Vector3] = []
 	var count := 13
 	for i in count:
@@ -165,9 +170,10 @@ func old_tree(kind: int) -> ArrayMesh:
 		var way := Vector3(cos(angle), random.randf_range(0.05, 0.5), sin(angle))
 		var middle := from + way * reach * 0.55 + Vector3(0, 0.3, 0)
 		var tip := from + way * reach + Vector3(0, random.randf_range(-0.8, 0.9), 0)
-		limb(wood, [from, middle, tip], wide * 0.30 * (1.15 - t), 0.03, 5, false)
+		if fine:
+			limb(wood, [from, middle, tip], wide * 0.30 * (1.15 - t), 0.03, 5, false)
 		tips.append_array([tip, middle, from.lerp(tip, 0.8)])
-	for i in 4:
+	for i in 4 if fine else 0:
 		var angle := i * 1.7
 		var from := spine[1].lerp(spine[3], i / 4.0)
 		limb(wood, [from, from + Vector3(cos(angle), 0.15, sin(angle)) * random.randf_range(0.7, 1.8)], 0.06, 0.02, 4, false)
@@ -177,9 +183,9 @@ func old_tree(kind: int) -> ArrayMesh:
 	var green := SurfaceTool.new()
 	green.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tips.append(spine[8])
-	for i in 74:
+	for i in 74 if fine else 30:
 		var c: Vector3 = tips[i % tips.size()] + Vector3(random.randfn(0, 1.1), random.randfn(0, 0.8), random.randfn(0, 1.1))
-		var size := random.randf_range(2.9, 4.8)
+		var size := random.randf_range(2.9, 4.8) * (1.0 if fine else 1.5)
 		var turn := Basis.from_euler(Vector3(random.randf_range(-1.1, 1.1), random.randf() * TAU, random.randf_range(-0.6, 0.6)))
 		card(green, c, turn, size, size, Color(1, 1, 1) * random.randf_range(0.28, 0.46))
 	green.commit(mesh)
@@ -233,8 +239,11 @@ func card(tool: SurfaceTool, at: Vector3, turn: Basis, w: float, h: float, colou
 
 func plant_trees() -> void:
 	var meshes: Array[ArrayMesh] = []
+	var plain: Array[ArrayMesh] = []
 	for i in KINDS:
-		meshes.append(old_tree(i))
+		meshes.append(old_tree(i, true))
+		plain.append(old_tree(i, false))
+	random.seed = 77
 	var lots := {}
 	var grid := {}
 	for tries in 9000:
@@ -272,10 +281,11 @@ func plant_trees() -> void:
 		holder.position = at + Vector3(0, 4.0, 0)
 		solid.add_child(holder)
 	for block: Vector3i in lots:
-		crowd(meshes[block.z], lots[block], 0.0)
+		crowd(meshes[block.z], lots[block], NEAR)
+		crowd(plain[block.z], lots[block], 0.0, NEAR)
 
 
-func crowd(mesh: Mesh, places: Array, far: float) -> void:
+func crowd(mesh: Mesh, places: Array, far: float, near := 0.0) -> void:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.mesh = mesh
@@ -286,6 +296,7 @@ func crowd(mesh: Mesh, places: Array, far: float) -> void:
 	node.multimesh = many
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.visibility_range_end = far
+	node.visibility_range_begin = near
 	add_child(node)
 
 
