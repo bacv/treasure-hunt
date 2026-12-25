@@ -35,6 +35,20 @@ vec3 kept_inside(vec3 p) {
 	return mix(p, clamp(p, room_low + 1.0, room_high - 1.0), indoors);
 }
 
+vec3 seen_in_water(vec3 p, vec3 r) {
+	vec3 t = max((room_low - p) / r, (room_high - p) / r);
+	float reach = min(min(abs(t.x), abs(t.z)), abs(t.y));
+	vec3 hit = p + r * reach;
+	vec3 there = ambient_at(kept_inside(hit));
+	float along = abs(t.x) < abs(t.z) ? hit.z : hit.x;
+	float bay = smoothstep(0.10, 0.14, fract(along / 4.4)) * (1.0 - smoothstep(0.82, 0.86, fract(along / 4.4)));
+	float band = smoothstep(1.3, 1.5, hit.y) * (1.0 - smoothstep(0.72, 0.76, hit.y / room_high.y));
+	vec2 pane = abs(fract(vec2(along, hit.y) / 0.55) - 0.5);
+	float glass = 1.0 - smoothstep(0.42, 0.47, max(pane.x, pane.y));
+	float lit = smoothstep(0.10, 0.45, dot(there, vec3(0.3, 0.6, 0.1)));
+	return there * (0.5 + 5.0 * bay * band * glass * lit);
+}
+
 void fragment() {
 	vec3 albedo = texture(albedo_map, UV).rgb * COLOR.rgb * 2.0;
 	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
@@ -45,8 +59,18 @@ void fragment() {
 	float puddle = 0.0;
 	if (wet > 0.0) {
 		float m = value_noise(world.xz * 0.33) * 0.65 + value_noise(world.xz * 1.1 + 7.0) * 0.35;
-		puddle = smoothstep(0.60, 0.68, m) * step(0.9, n.y);
-		albedo *= mix(1.0, 0.45, smoothstep(0.50, 0.66, m) * wet);
+		puddle = smoothstep(0.54, 0.57, m) * step(0.9, n.y) * step(0.01, wet);
+		albedo *= mix(1.0, 0.42, smoothstep(0.42, 0.56, m) * min(wet * 1.5, 1.0));
+	}
+	if (indoors > 0.5) {
+		float side = world.x * n.z - world.z * n.x;
+		float upright = 1.0 - smoothstep(0.2, 0.5, abs(n.y));
+		float blot = value_noise(vec2(side, world.y) * 0.7 + world.xz * 0.13);
+		float run = value_noise(vec2(side * 5.0, world.y * 0.35)) * value_noise(vec2(side * 1.3 + 4.0, world.y * 0.2));
+		float foot = 1.0 - smoothstep(0.05, 0.5 + blot * 0.9, world.y);
+		float stain = value_noise(world.xz * 0.8 + 3.0) * value_noise(world.xz * 2.7);
+		float dirt = mix(smoothstep(0.22, 0.55, stain) * 0.45, clamp(smoothstep(0.20, 0.50, run) * 0.55 + foot * 0.45 + smoothstep(0.55, 0.85, blot) * 0.25, 0.0, 0.75), upright);
+		albedo *= mix(vec3(1.0), vec3(0.42, 0.36, 0.28), dirt);
 	}
 	float g = mix(gloss, 0.85, puddle * wet);
 	vec3 r = reflect(-view, n);
@@ -59,8 +83,16 @@ void fragment() {
 		indirect = under_trees(indirect, world);
 		baked_sun *= mix(1.0, sunbeam(world), canopy(world)) * leaf_light(world);
 	}
+	vec3 water = vec3(0.0);
+	if (puddle > 0.0 && indoors > 0.5) {
+		float ripple = value_noise(world.xz * 6.0) - 0.5;
+		vec3 up = normalize(vec3(ripple * 0.015, 1.0, ripple * 0.012));
+		float mirror = 0.03 + 0.97 * pow(1.0 - max(dot(up, view), 0.0), 4.0);
+		water = seen_in_water(world, reflect(-view, up)) * mirror * puddle;
+		albedo *= 1.0 - 0.6 * puddle;
+	}
 	ALBEDO = albedo;
-	EMISSION = albedo * indirect + mirrored * fresnel * g * 3.0;
+	EMISSION = albedo * indirect + mirrored * fresnel * g * 3.0 * (1.0 - puddle * indoors) + water;
 	if (all(greaterThan(world, focus_low)) && all(lessThan(world, focus_high))) {
 		float edge = pow(1.0 - max(dot(n, view), 0.0), 2.0);
 		EMISSION += (albedo + 0.05) * vec3(1.0, 0.72, 0.36) * (0.10 + 0.05 * sin(time_of_play * 3.0) + 0.25 * edge);

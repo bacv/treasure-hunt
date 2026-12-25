@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-25 00:40 EST. Deadline 2026-12-25 05:58 EST.
+Updated 2026-12-25 01:12 EST. Deadline 2026-12-25 05:58 EST.
 
 Work is on `master`. `world` is the same commit.
 
@@ -14,6 +14,11 @@ Work is on `master`. `world` is the same commit.
 - Organiser relay from the claims topic to the channel and back as signed verdicts: `chain/`, `docs/logos.md`.
 - Requests from the user during the evening: `reports/playtest.md`. Stones and breaking windows, an AI agent as a player and
   guide over MCP, an old forest with a creek and two camps. The user wants features first and polish later.
+
+- No wall, rail or pipe cuts through an item any more: 12 items were moved by up to 0.85 m (`MOVED` in `world_gen.gd`), and
+  `--run=walk` passes. The world changed with that, so the hunt was signed again and has a new treasure.
+- Puddles indoors mirror bright windows, and walls have dirt runs, damp feet and stains. The reflection is a trick: it draws
+  a row of panes where the room is bright, not the real windows.
 
 ## Doing
 - Rule from the user: the player chooses what to claim, because claims cost gas. The answer comes only after the claim. Done

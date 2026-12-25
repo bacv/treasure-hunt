@@ -1608,15 +1608,15 @@
    "climbable": true,
    "colour": "green",
    "explorable": true,
-   "hash": "b387dfc9bc1d21fa66dfa95ac40990f6ef4c2696657fbd2ea3756969f04f8d49",
+   "hash": "85a63dd11e4adc5a3f43317e568cfabc34878e21b4517f25e8c1c437813cff12",
    "id": "r00.i07",
    "kind": "crate",
    "mark": "eye",
    "on": "",
    "pos": [
-    215,
+    212,
     0,
-    55
+    63
    ],
    "room": 0,
    "size": [
@@ -1718,7 +1718,7 @@
    "climbable": true,
    "colour": "white",
    "explorable": true,
-   "hash": "f9bdbb9ba32d92fef1b8e1aef898f8b73475cf739469942efbf2390b456ad922",
+   "hash": "95eeb7fb1352cf2054d43f3a9d47f13ee3ef44179f52290b5e0758bb8adc6494",
    "id": "r00.i12",
    "kind": "crate",
    "mark": "circle",
@@ -1726,7 +1726,7 @@
    "pos": [
     -52,
     0,
-    95
+    88
    ],
    "room": 0,
    "size": [
@@ -1740,13 +1740,13 @@
    "climbable": false,
    "colour": "black",
    "explorable": true,
-   "hash": "f43488f103823942e0fbd8a54e079fefe3cff8b854dd97d6c866049d415f1f9c",
+   "hash": "6b78417b7264c5e4b87d7e6d506f9119849ab41002e2b866bc93f5a9e3c32de4",
    "id": "r00.i13",
    "kind": "shelf",
    "mark": "wave",
    "on": "",
    "pos": [
-    100,
+    93,
     0,
     -96
    ],
@@ -1784,7 +1784,7 @@
    "climbable": true,
    "colour": "rust",
    "explorable": true,
-   "hash": "c26828b07336d254606df16292363f75d82d7d01e7d33bf9364f5d7dbc02c26e",
+   "hash": "53c709fc0c321a4ce336aaaa4a9603ff322049841aa63fed59328ced485c36e5",
    "id": "r00.i15",
    "kind": "workbench",
    "mark": "eye",
@@ -1792,7 +1792,7 @@
    "pos": [
     57,
     0,
-    94
+    87
    ],
    "room": 0,
    "size": [
@@ -1850,15 +1850,15 @@
    "climbable": false,
    "colour": "red",
    "explorable": true,
-   "hash": "ef7074b750c5ac5005052e0df7787124efe6633f452032dcb0b435cb248b88a9",
+   "hash": "748178b1bf2d14e7ec5b545ab21572b19149462bc21e363ec5cf08b3bab16a2b",
    "id": "r00.i18",
    "kind": "locker",
    "mark": "star",
    "on": "",
    "pos": [
-    116,
+    119,
     0,
-    96
+    95
    ],
    "room": 0,
    "size": [
@@ -1872,13 +1872,13 @@
    "climbable": false,
    "colour": "red",
    "explorable": true,
-   "hash": "d64b51604443717d514da33625dec44125dcb1e2cc3107a2a03f3d8e05517fbd",
+   "hash": "29817c20386fd300d18e5149b10437fa265fe9576404046caf6ab8d4d7665c92",
    "id": "r00.i19",
    "kind": "locker",
    "mark": "cross",
    "on": "",
    "pos": [
-    216,
+    211,
     0,
     -57
    ],
@@ -3302,7 +3302,7 @@
    "climbable": false,
    "colour": "white",
    "explorable": true,
-   "hash": "2c09dd629d04d9f46004f5fa1bbdf80daeb4822c40674bc06a190e97a6b218bc",
+   "hash": "805633556226ea7dd347185c89ec721bdf347295b866b24bc50022b56cbc4163",
    "id": "r04.i08",
    "kind": "locker",
    "mark": "eye",
@@ -3310,7 +3310,7 @@
    "pos": [
     719,
     0,
-    -328
+    -325
    ],
    "room": 4,
    "size": [
@@ -4402,13 +4402,13 @@
    "climbable": true,
    "colour": "black",
    "explorable": true,
-   "hash": "2e174aee05ab510aea9a48d35270b6bd57267670a5de43dd1cbd88e362686f72",
+   "hash": "f034d2b9f3b0aa99d2b9877823ebbcc48850032a88218c3cedd520ba57d0b6ea",
    "id": "r07.i13",
    "kind": "workbench",
    "mark": "arrow",
    "on": "",
    "pos": [
-    489,
+    486,
     0,
     -658
    ],
@@ -5414,15 +5414,15 @@
    "climbable": false,
    "colour": "blue",
    "explorable": true,
-   "hash": "a4f7d22b3d33c731e73bae02244d07a75f04a08d26ebeb4abaec64a46a2274e4",
+   "hash": "0bc6862a754feed16ee2038d61617a82e62fad8458b47a80d4107b3e17ed492b",
    "id": "r10.i07",
    "kind": "shelf",
    "mark": "arrow",
    "on": "",
    "pos": [
-    810,
+    809,
     0,
-    -381
+    -383
    ],
    "room": 10,
    "size": [
@@ -6052,7 +6052,7 @@
    "climbable": true,
    "colour": "blue",
    "explorable": true,
-   "hash": "3b8571386dcef4b031c4e03bf29a089e67301e9551811dc0409950632efd85b4",
+   "hash": "8431eb71cbdfec6074f1afa6f1956d3c017e01ce44b61982fac6051bf6692067",
    "id": "r13.i03",
    "kind": "barrel",
    "mark": "arrow",
@@ -6060,7 +6060,7 @@
    "pos": [
     -116,
     0,
-    174
+    172
    ],
    "room": 13,
    "size": [
@@ -6074,7 +6074,7 @@
    "climbable": true,
    "colour": "yellow",
    "explorable": true,
-   "hash": "e6eed1628da80d43f4c5749747c649ff05c2f1595a917a3b7d7e7cf6b42bc07a",
+   "hash": "c96bda63d27f509b08dc05993f3c76f22edfe047d95ced49a1cc6744dc28369e",
    "id": "r13.i04",
    "kind": "barrel",
    "mark": "circle",
@@ -6082,7 +6082,7 @@
    "pos": [
     -73,
     0,
-    173
+    172
    ],
    "room": 13,
    "size": [
@@ -6140,7 +6140,7 @@
    "climbable": true,
    "colour": "black",
    "explorable": true,
-   "hash": "a5b0ff8100b18b7a565be389b5268823010f7d892b9cca5ffdf9a24e704db1e1",
+   "hash": "6755d950fec7b2aac6fc06bef9be98920af18a381e238a0d964637c2ff9753f0",
    "id": "r13.i07",
    "kind": "pallet_stack",
    "mark": "eye",
@@ -6148,7 +6148,7 @@
    "pos": [
     212,
     0,
-    156
+    154
    ],
    "room": 13,
    "size": [
