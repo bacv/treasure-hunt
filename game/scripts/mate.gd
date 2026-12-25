@@ -81,7 +81,14 @@ func note(what: Dictionary) -> void:
 
 
 func route(to: Vector3) -> PackedVector3Array:
-	return NavigationServer3D.map_get_path(map, global_position, to, true)
+	var ask := NavigationPathQueryParameters3D.new()
+	ask.map = map
+	ask.start_position = global_position
+	ask.target_position = to
+	ask.path_search_max_polygons = 0
+	var answer := NavigationPathQueryResult3D.new()
+	NavigationServer3D.query_path(ask, answer)
+	return answer.path
 
 
 func go(to: Vector3, face: Vector3) -> bool:
@@ -197,6 +204,9 @@ func look_around(turn: float, tilt: float) -> PackedByteArray:
 		eye.current = true
 	eye.global_position = body.global_position + Vector3(0, 1.62, 0) + body.global_basis.z * 0.35
 	eye.rotation = Vector3(deg_to_rad(tilt), body.rotation.y + PI - deg_to_rad(turn), 0)
+	var world_look: Environment = main.look.environment.duplicate()
+	world_look.tonemap_exposure = main.look.fitting(eye.global_position, -eye.global_basis.z) * Moods.at(main.hunt.world, eye.global_position).light
+	eye.environment = world_look
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw

@@ -300,8 +300,12 @@ func eyes(eye: Vector3, ahead: Vector3) -> float:
 	return clampf(pow(USUAL / exp(sum / 4.0), 0.38), 0.9, 2.1)
 
 
+func fitting(eye: Vector3, ahead: Vector3) -> float:
+	return INSIDE * eyes(eye, ahead) if indoors(eye) else lerpf(OUTSIDE, 1.75, deep(eye))
+
+
 func adapt(eye: Vector3, ahead: Vector3, delta: float) -> void:
-	var target := INSIDE * eyes(eye, ahead) if indoors(eye) else lerpf(OUTSIDE, 1.75, deep(eye))
+	var target := fitting(eye, ahead)
 	exposure = lerpf(exposure, target, 1.0 - exp(-delta * 1.6))
 	if world and grade:
 		mood = Moods.blend(mood, Moods.at(world, eye), 1.0 - exp(-delta * 2.2))
