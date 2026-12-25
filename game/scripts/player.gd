@@ -7,6 +7,8 @@ const JUMP := 5.4
 const GRAVITY := 14.0
 const REACH := 1.7
 const STEP := 0.34
+const SHOULDER := 0.45
+const BEHIND := 3.3
 const LADDER := AABB(Vector3(-17.75, -0.2, 5.75), Vector3(0.95, 4.2, 0.75))
 
 signal focused(item: Dictionary)
@@ -32,6 +34,7 @@ var driven := false
 var wish := Vector2.ZERO
 var want_jump := false
 var want_run := false
+var want_climb := false
 var turning := 1.0
 var edge := Rect2(-1000, -1000, 2000, 2000)
 var trail: Array[Vector3] = []
@@ -56,9 +59,9 @@ func _ready() -> void:
 	pivot.top_level = true
 	add_child(pivot)
 	arm = SpringArm3D.new()
-	arm.spring_length = 3.3
+	arm.spring_length = BEHIND
 	arm.margin = 0.15
-	arm.position = Vector3(0.45, 0, 0)
+	arm.position = Vector3(SHOULDER, 0, 0)
 	var probe := SphereShape3D.new()
 	probe.radius = 0.18
 	arm.shape = probe
@@ -103,11 +106,13 @@ func read_input() -> void:
 	wish = Vector2.ZERO
 	want_jump = false
 	want_run = false
+	want_climb = false
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or inspecting or held:
 		return
 	wish = Input.get_vector("left", "right", "forward", "back")
 	want_jump = Input.is_action_just_pressed("jump")
 	want_run = Input.is_action_pressed("run")
+	want_climb = Input.is_action_pressed("jump")
 
 
 func _physics_process(delta: float) -> void:
@@ -189,6 +194,16 @@ func _process(delta: float) -> void:
 	var goal := global_position + Vector3(0, 1.55 if not inspecting else 1.15, 0)
 	pivot.global_position = pivot.global_position.lerp(goal, 1.0 - exp(-delta * 16.0))
 	pivot.rotation = Vector3(pitch, yaw, 0)
+	var middle := pivot.global_position
+	var right := pivot.global_basis.x
+	var wall := cast(middle, middle + right * (SHOULDER + 0.25))
+	var room := SHOULDER if wall.is_empty() else clampf(middle.distance_to(wall.position) - 0.25, 0.0, SHOULDER)
+	arm.position.x = room if room < arm.position.x else lerpf(arm.position.x, room, 1.0 - exp(-delta * 6.0))
+	var start := middle + right * arm.position.x
+	var back := pivot.global_basis.z
+	var block := cast(start, start + back * (BEHIND + 0.25))
+	var free := BEHIND if block.is_empty() else clampf(start.distance_to(block.position) - 0.25, 0.05, BEHIND)
+	arm.spring_length = free if free < arm.spring_length else lerpf(arm.spring_length, free, 1.0 - exp(-delta * 8.0))
 
 
 func walk(delta: float) -> void:
@@ -279,12 +294,13 @@ func ladder() -> void:
 	body.rotation.y = lerp_angle(body.rotation.y, -PI / 2.0, 0.2)
 	global_position.x = lerpf(global_position.x, -17.02, 0.2)
 	global_position.z = lerpf(global_position.z, 6.1, 0.2)
-	velocity = Vector3(0, -wish.y * 1.9, 0)
+	var climb := 1.0 if want_climb and wish.y <= 0.0 else -wish.y
+	velocity = Vector3(0, climb * 1.9, 0)
 	move_and_slide()
-	if want_jump:
+	if want_jump and wish.y > 0.0:
 		state = "ground"
 		velocity = Vector3(2.5, 2.0, 0)
-	elif global_position.y > 3.0 and wish.y < 0.0:
+	elif global_position.y > 3.0 and climb > 0.0:
 		state = "mantle"
 		from = global_position
 		to = Vector3(-17.85, 3.5, 6.1)
@@ -303,11 +319,13 @@ func look_for_items() -> void:
 	for item in items:
 		var near: Vector3 = eye.clamp(item.low, item.high)
 		var d := near - eye
-		if d.length() > REACH:
+		var hint: bool = item.type == "hint"
+		var reach := REACH + (0.4 if hint else 0.0)
+		if d.length() > reach:
 			continue
 		var flat := Vector3(d.x, 0, d.z)
 		var facing := 0.7 if flat.length() < 0.15 else ahead.dot(flat.normalized())
-		var s := facing + 0.6 * (1.0 - d.length() / REACH)
+		var s := facing + 0.6 * (1.0 - d.length() / reach) + (0.25 if hint else 0.0)
 		if s > score and seen(eye, item):
 			score = s
 			best = item

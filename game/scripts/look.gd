@@ -3,8 +3,8 @@ extends Node3D
 
 const SUN_DIRECTION := Vector3(0.36, -0.52, -0.74)
 const SUN_COLOR := Vector3(7.0, 5.5, 3.7)
-const LEAVES := ["leaves", "ivy", "grass", "fern", "drips", "litter", "decals", "marks", "murals"]
-const SWAY := {"leaves": 1.0, "grass": 1.2, "fern": 0.8, "ivy": 0.5}
+const LEAVES := ["leaves", "spray", "strands", "ivy", "grass", "fern", "drips", "litter", "decals", "marks", "murals"]
+const SWAY := {"leaves": 1.0, "spray": 1.0, "strands": 1.6, "grass": 1.2, "fern": 0.8, "ivy": 0.5}
 const GLOSS := {"floor": 0.35, "steel": 0.5, "teal": 0.4, "yellow": 0.4, "blue": 0.35, "dark": 0.4, "cement": 0.15, "tiles": 0.55, "checker": 0.6, "parquet": 0.35, "paint": 0.25}
 const WET := {"floor": 1.0, "cement": 0.8, "checker": 0.7, "tiles": 0.5, "concrete": 0.4}
 const DAMP_GROUPS := ["floor", "outside"]
@@ -48,6 +48,41 @@ static func set_global(name: String, type: RenderingServer.GlobalShaderParameter
 		RenderingServer.global_shader_parameter_add(name, type, value)
 
 
+static func along_sun(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z) - Vector2(SUN_DIRECTION.x, SUN_DIRECTION.z) / SUN_DIRECTION.y * p.y
+
+
+static func crown_area(crowns: Array) -> Rect2:
+	var area := Rect2()
+	for c: Array in crowns:
+		var spot := Rect2(along_sun(Vector3(c[0], c[2], -c[1])), Vector2.ZERO).grow(c[3] * 2.4)
+		area = area.merge(spot) if area.has_area() else spot
+	return area
+
+
+static func crown_map(crowns: Array, area: Rect2) -> ImageTexture:
+	var size := Vector2i(512, 512)
+	var image := Image.create(size.x, size.y, false, Image.FORMAT_RG8)
+	var scale := Vector2(size) / area.size
+	var slope := Vector2(SUN_DIRECTION.x, SUN_DIRECTION.z) / -SUN_DIRECTION.y
+	var ahead := slope.normalized()
+	for c: Array in crowns:
+		var middle := along_sun(Vector3(c[0], c[2], -c[1]))
+		var long: float = c[3] * sqrt(1.0 + slope.length_squared())
+		var reach := Vector2(long, long)
+		var from := Vector2i(((middle - reach - area.position) * scale).floor()).clampi(0, size.x - 1)
+		var to := Vector2i(((middle + reach - area.position) * scale).ceil()).clampi(0, size.x - 1)
+		for y in range(from.y, to.y + 1):
+			for x in range(from.x, to.x + 1):
+				var q := area.position + (Vector2(x, y) + Vector2(0.5, 0.5)) / scale - middle
+				var far := Vector2(q.dot(ahead) / long, q.dot(ahead.orthogonal()) / float(c[3])).length()
+				var cover := 1.0 - smoothstep(0.62, 1.0, far)
+				var old := image.get_pixel(x, y)
+				if cover > 0.0:
+					image.set_pixel(x, y, Color(1.0 - (1.0 - old.r) * (1.0 - cover), maxf(old.g, float(c[2]) / 24.0), 0.0))
+	return ImageTexture.create_from_image(image)
+
+
 static func bind_globals() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://light/volume.json"))
 	set_global("sun_volume", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER3D, volume("res://light/sun.bin", info.sun, Image.FORMAT_R8, 1))
@@ -58,6 +93,11 @@ static func bind_globals() -> void:
 	set_global("sun_color", RenderingServer.GLOBAL_VAR_TYPE_VEC3, SUN_COLOR)
 	set_global("sun_direction", RenderingServer.GLOBAL_VAR_TYPE_VEC3, SUN_DIRECTION.normalized())
 	set_global("site", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(-38, -91.3, 108.4, 32))
+	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/slots.json"))
+	var area := crown_area(map.crowns)
+	set_global("crown_area", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
+	set_global("crown_map", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, crown_map(map.crowns, area))
+	set_global("dapple_map", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, load("res://textures/dapple.png"))
 	set_global("focus_low", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
 	set_global("focus_high", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
 	set_global("ps1", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0 if mode == "ps1" else 0.0)

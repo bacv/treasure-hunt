@@ -56,7 +56,7 @@ void fragment() {
 		float grain = noise3(local * 260.0);
 		albedo *= mix(1.0, (0.62 + 0.62 * folds) * (0.86 + 0.28 * grain), cloth);
 	}
-	sun = sun_at(world + n * 0.12);
+	sun = sun_at(world + n * 0.12) * leaf_light(world);
 	float rim = pow(1.0 - max(dot(n, view), 0.0), 3.0);
 	ALBEDO = albedo;
 	EMISSION = albedo * ambient_towards(world, n) + ambient_at(world - view * 1.5) * rim * 0.10 + vec3(1.0, 0.8, 0.45) * highlight * (0.015 + rim * 0.12);

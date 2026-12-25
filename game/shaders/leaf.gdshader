@@ -12,21 +12,25 @@ varying float sun;
 
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	w.x += sin(time_of_play * 1.3 + w.z * 0.7 + w.y) * sway * 0.03;
-	w.z += cos(time_of_play * 1.1 + w.x * 0.8 + w.y) * sway * 0.03;
+	float gust = 0.55 + 0.45 * sin(time_of_play * 0.37 + w.x * 0.05);
+	w.x += (sin(time_of_play * 1.3 + w.z * 0.7 + w.y) * 0.035 + sin(time_of_play * 3.1 + w.x * 2.3 + w.y * 3.0) * 0.010) * sway * gust;
+	w.z += (cos(time_of_play * 1.1 + w.x * 0.8 + w.y) * 0.035 + cos(time_of_play * 2.7 + w.z * 2.6) * 0.010) * sway * gust;
 	world = w;
 	POSITION = snap(PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0), VIEWPORT_SIZE);
 }
 
 void fragment() {
 	vec4 t = texture(albedo_map, UV);
-	float mip = textureQueryLod(albedo_map, UV).x;
+	vec2 texel = UV * vec2(textureSize(albedo_map, 0));
+	vec2 across = dFdx(texel);
+	vec2 down = dFdy(texel);
+	float mip = max(0.5 * log2(max(dot(across, across), dot(down, down))), 0.0);
 	if (t.a * (1.0 + mip * 0.28) < 0.5) {
 		discard;
 	}
 	vec3 albedo = t.rgb * COLOR.rgb * 2.0;
 	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
-	sun = sun_at(world);
+	sun = sun_at(world) * mix(1.0, 0.35 + 0.65 * dapple(world), crown_cover(world));
 	ALBEDO = albedo;
 	EMISSION = albedo * (ambient_at(world + view * 0.4) * (1.0 - translucency * 0.5) + ambient_at(world - view * 0.6) * translucency * 0.7);
 }

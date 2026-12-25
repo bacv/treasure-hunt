@@ -31,7 +31,10 @@ The look depends on light, so light is computed offline by a path tracer and onl
   its direction every metre. This gives light shafts that match the windows, backlit leaves, and characters that darken
   when they walk out of the sun.
 - **Shadows:** the only real-time shadow map holds moving things. It is cheap, and lands only where the sun reaches.
-- **Exposure** adapts when walking between the hall and the yard.
+- **Exposure** adapts when walking between the hall, the yard and the forest. There is one soft colour grade for all rooms:
+  the user preferred it to a stronger one per room.
+- **Leaf shadows** under trees are a trick: a map says where the crowns stand along the sun, and there a tiling pattern of
+  leaf shapes is laid over the baked sun in two layers that drift against each other.
 
 ## Procedural and baked
 
@@ -72,17 +75,19 @@ What the design does not solve:
 **Decided by the user: every player posts their own claims from the game, through `blockchain_module`, and pays the gas.**
 There is no relay that posts for them.
 
-Read in the source, not run yet:
+Run on 2026-12-24 on a local chain inside the released `blockchain_module` 0.4.4 (`tools/chain.sh`, `tools/claim.py`): a
+claim was paid with `wallet_fund_tx`, signed by our code, sent with `submit_signed_transaction`, in a block after 5 s, final
+after 30 s and read back from the block. The fee was 1708 units. It was called from a script, not from the game yet.
 
-- `blockchain_module` 0.4.4 is in the package catalog. `wallet_fund_tx` pays a transaction from the wallet of the player's
-  node, and `submit_signed_transaction` sends it.
-- `logos-blockchain-zone-sdk-module-backend` connects the zone SDK to that module, so `treasure_hunt` can use the same
-  `ZoneSequencer` that `chain/` uses. It is pinned to node 0.4.2.
+- The zone SDK is not needed. `module/rust-lib/core/src/post.rs` builds the transaction, checks that the wallet added only
+  its fee and the change, and signs it.
 
 Design, not built yet:
 
-- Each player posts to a channel of their own, because only the keys of a channel may post to it. The channel id is random.
-  If it followed from the player's key, somebody else could open that channel first and lock the player out.
+- Every claim opens a new channel, because only the keys of a channel may post to it. Its key is random and its id follows
+  from the secret key, so nobody can take the id first. With one claim per channel there is no order to keep track of.
+- Current node master needs a channel to be configured before the first post. When the module moves to such a node, the
+  claim needs that extra step.
 - Nobody needs a list of channels. A claim carries its own proof, so the organiser reads all inscriptions in the blocks and
   keeps the valid claims of this hunt. The order in the chain decides who was first.
 - The game shows the balance and the fee before a claim, and a claim counts as sent only when it is final in the chain.

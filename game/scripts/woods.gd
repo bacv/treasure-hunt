@@ -13,6 +13,9 @@ var site: Array
 var random := RandomNumberGenerator.new()
 var bark: ShaderMaterial
 var leaf: ShaderMaterial
+var bush_leaf: ShaderMaterial
+var strands: ShaderMaterial
+var ivy: ShaderMaterial
 var fern: ShaderMaterial
 var floor_material: ShaderMaterial
 var trunks: Array[Vector3] = []
@@ -26,7 +29,10 @@ func _init(own_site: Array) -> void:
 func _ready() -> void:
 	random.seed = 1901
 	bark = paint("bark", 0.0)
-	leaf = paint("leaves", 1.0)
+	leaf = paint("spray", 1.0)
+	bush_leaf = paint("spray", 0.5)
+	strands = paint("strands", 1.5)
+	ivy = paint("ivy", 0.1)
 	fern = paint("fern", 0.8)
 	floor_material = paint("ground", 0.0)
 	solid = StaticBody3D.new()
@@ -160,7 +166,7 @@ func old_tree(kind: int, fine: bool) -> ArrayMesh:
 		limb(wood, spine, wide, 0.10, 9, true)
 	else:
 		limb(wood, [spine[0], spine[2], spine[5], spine[8]], wide * 1.1, 0.10, 5, false)
-	var tips: Array[Vector3] = []
+	var boughs := []
 	var count := 13
 	for i in count:
 		var t := 0.34 + 0.62 * i / count
@@ -172,7 +178,7 @@ func old_tree(kind: int, fine: bool) -> ArrayMesh:
 		var tip := from + way * reach + Vector3(0, random.randf_range(-0.8, 0.9), 0)
 		if fine:
 			limb(wood, [from, middle, tip], wide * 0.30 * (1.15 - t), 0.03, 5, false)
-		tips.append_array([tip, middle, from.lerp(tip, 0.8)])
+		boughs.append([from, tip, t])
 	for i in 4 if fine else 0:
 		var angle := i * 1.7
 		var from := spine[1].lerp(spine[3], i / 4.0)
@@ -182,15 +188,59 @@ func old_tree(kind: int, fine: bool) -> ArrayMesh:
 	mesh.surface_set_material(0, bark)
 	var green := SurfaceTool.new()
 	green.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tips.append(spine[8])
-	for i in 74 if fine else 30:
-		var c: Vector3 = tips[i % tips.size()] + Vector3(random.randfn(0, 1.1), random.randfn(0, 0.8), random.randfn(0, 1.1))
-		var size := random.randf_range(2.9, 4.8) * (1.0 if fine else 1.5)
-		var turn := Basis.from_euler(Vector3(random.randf_range(-1.1, 1.1), random.randf() * TAU, random.randf_range(-0.6, 0.6)))
-		card(green, c, turn, size, size, Color(1, 1, 1) * random.randf_range(0.28, 0.46))
+	var hang := SurfaceTool.new()
+	hang.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for bough: Array in boughs:
+		var way: Vector3 = (bough[1] - bough[0]).normalized()
+		var reach: float = bough[0].distance_to(bough[1])
+		for j in 4 if fine else 2:
+			var q := (0.28 + 0.24 * j) if fine else (0.35 + 0.45 * j)
+			var out := (way + Vector3(random.randf_range(-0.7, 0.7), random.randf_range(-0.35, 0.5), random.randf_range(-0.7, 0.7))).normalized()
+			var size := clampf(reach * 0.62, 2.2, 3.9) * random.randf_range(0.8, 1.15) * (1.0 if fine else 1.45)
+			var light: Color = Color(1, 1, 1) * (0.24 + 0.16 * q + 0.10 * bough[2] + random.randf_range(-0.03, 0.03))
+			var spin := random.randf_range(-0.5, 0.5)
+			frond(green, bough[0].lerp(bough[1], q), out, size, size, spin, light, false)
+			frond(green, bough[0].lerp(bough[1], q), out, size, size, spin + 1.45, light, false)
+		if kind == 1 or kind == 2 or random.randf() < 0.2:
+			for q: float in [0.45, 0.9] if fine else [0.8]:
+				frond(hang, bough[0].lerp(bough[1], q), Vector3(random.randf_range(-0.05, 0.05), -1, random.randf_range(-0.05, 0.05)), random.randf_range(2.0, 3.2), random.randf_range(2.4, 5.2), random.randf() * PI, Color(1, 1, 1) * random.randf_range(0.34, 0.46), true)
+	for j in 7 if fine else 4:
+		var a := j * 0.95
+		frond(green, spine[7].lerp(spine[8], random.randf()), Vector3(cos(a), random.randf_range(0.3, 1.5), sin(a)), 3.4, 3.4, random.randf(), Color(1, 1, 1) * 0.5, false)
 	green.commit(mesh)
 	mesh.surface_set_material(1, leaf)
+	frond(hang, bough_start(boughs), Vector3.DOWN, 1.5, 2.4, 0.4, Color(0.4, 0.4, 0.4), true)
+	hang.commit(mesh)
+	mesh.surface_set_material(2, strands)
+	if fine and kind != 3:
+		var climb := SurfaceTool.new()
+		climb.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for j in 13:
+			var a := j * 2.4
+			var high := random.randf_range(2.2, 9.0)
+			var at := spine[int(high / tall * 8.0)].lerp(spine[int(high / tall * 8.0) + 1], fposmod(high / tall * 8.0, 1.0))
+			var side := Vector3(cos(a), 0, sin(a))
+			frond(climb, at + side * wide * (1.12 - 0.5 * high / tall), Vector3.DOWN + side * 0.06, wide * random.randf_range(1.5, 2.3), minf(high, random.randf_range(2.0, 4.0)), -a + PI / 2.0, Color(1, 1, 1) * random.randf_range(0.24, 0.36), true)
+		climb.commit(mesh)
+		mesh.surface_set_material(3, ivy)
 	return mesh
+
+
+func bough_start(boughs: Array) -> Vector3:
+	return boughs[2][0].lerp(boughs[2][1], 0.6)
+
+
+func frond(tool: SurfaceTool, at: Vector3, way: Vector3, w: float, h: float, spin: float, colour: Color, hanging: bool) -> void:
+	way = way.normalized()
+	var side := way.cross(Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT).normalized().rotated(way, spin)
+	var p := [at - side * w / 2.0, at + side * w / 2.0, at + side * w / 2.0 + way * h, at - side * w / 2.0 + way * h]
+	var root := 0.0 if hanging else 1.0
+	var uv := [Vector2(0, root), Vector2(1, root), Vector2(1, 1.0 - root), Vector2(0, 1.0 - root)]
+	for k: int in [0, 1, 2, 0, 2, 3]:
+		tool.set_uv(uv[k])
+		tool.set_color(colour)
+		tool.set_normal(side.cross(way))
+		tool.add_vertex(p[k])
 
 
 func limb(tool: SurfaceTool, spine: Array, from: float, to: float, sides: int, roots: bool) -> void:
@@ -312,9 +362,10 @@ func undergrowth() -> void:
 	tool = SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 9:
-		card(tool, Vector3(random.randfn(0, 0.5), random.randf_range(0.3, 1.2), random.randfn(0, 0.5)), Basis.from_euler(Vector3(random.randf_range(-0.8, 0.8), random.randf() * TAU, 0)), 1.5, 1.4, Color(1, 1, 1) * random.randf_range(0.3, 0.45))
+		var a := i * 0.7
+		frond(tool, Vector3(cos(a) * 0.2, 0.0, sin(a) * 0.2), Vector3(cos(a), random.randf_range(0.7, 2.2), sin(a)), 1.5, random.randf_range(1.2, 1.8), random.randf_range(-0.4, 0.4), Color(1, 1, 1) * random.randf_range(0.3, 0.45), false)
 	tool.commit(bush)
-	bush.surface_set_material(0, leaf)
+	bush.surface_set_material(0, bush_leaf)
 	var log := ArrayMesh.new()
 	tool = SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)

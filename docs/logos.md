@@ -75,7 +75,7 @@ Players cannot post to a shared channel directly, because only accredited keys c
 | A. Organiser relay (dropped: the user wants each player to post and pay) | Players send a signed claim over messaging; the organiser's sequencer inscribes it. One key, one fee wallet, players need no node or funds. The relay can delay, reorder or drop, but cannot forge a claim. |
 | B. Ship the channel key in the game | Rejected. Anyone could also reconfigure the channel and lock everyone out. |
 | C. Accredit every player | Rejected for now: the organiser reconfigures the channel for each new player, and posting waits for a turn. |
-| D. One channel per player (chosen by the user) | Players pay their own fees and need a node with funds, through `blockchain_module`. Readers scan the blocks for valid claims, so no list of channels is needed. See `docs/design.md`. |
+| D. Each player posts, one new channel per claim (chosen by the user) | Players pay their own fees and need a node with funds, through `blockchain_module`. Readers scan the blocks for valid claims, so no list of channels is needed. See `docs/design.md`. |
 
 ### Treasure commitment
 ```

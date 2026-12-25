@@ -57,7 +57,7 @@ void fragment() {
 	vec3 indirect = texture(indirect_map, UV2).rgb;
 	if (indoors < 0.5) {
 		indirect = under_trees(indirect, world);
-		baked_sun *= mix(1.0, sunbeam(world), canopy(world));
+		baked_sun *= mix(1.0, sunbeam(world), canopy(world)) * leaf_light(world);
 	}
 	ALBEDO = albedo;
 	EMISSION = albedo * indirect + mirrored * fresnel * g * 3.0;

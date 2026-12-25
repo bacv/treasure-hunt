@@ -13,6 +13,7 @@ mkdir -p "$WORK"
 if [[ $step == all || $step == world ]]; then
   godot --headless --path game --script ../tools/plan.gd -- "$PWD/game/world/plan.json"
   $PY tools/textures.py game/textures "$FONT"
+  $PY tools/leaves.py game/textures
   $BL -P tools/world.py -- "$WORK" | grep -E "UV2|TRIS"
   $BL -P tools/actor.py > /dev/null
   godot --headless --path game --import > /dev/null 2>&1
