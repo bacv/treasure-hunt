@@ -2,9 +2,9 @@ class_name Quality
 extends Node
 
 const LEVELS := [
-	{"name": "Low", "steps": 7, "scale": 0.6, "shadow": 1024},
-	{"name": "Medium", "steps": 12, "scale": 0.77, "shadow": 2048},
-	{"name": "High", "steps": 28, "scale": 1.0, "shadow": 4096},
+	{"name": "Low", "steps": 7, "scale": 0.6, "shadow": 1024, "glow": false},
+	{"name": "Medium", "steps": 12, "scale": 0.77, "shadow": 2048, "glow": true},
+	{"name": "High", "steps": 28, "scale": 1.0, "shadow": 4096, "glow": true},
 ]
 const SLOW := 1.0 / 32.0
 
@@ -34,6 +34,8 @@ func apply(to: int) -> void:
 	var view := get_viewport()
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if one.scale < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 	view.scaling_3d_scale = one.scale
+	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	main.look.environment.glow_enabled = one.glow
 	RenderingServer.directional_shadow_atlas_set_size(one.shadow, true)
 
 

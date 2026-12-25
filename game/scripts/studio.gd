@@ -20,6 +20,9 @@ func _ready() -> void:
 	camera.far = 260
 	add_child(camera)
 	camera.make_current()
+	if main.argument("lamp"):
+		main.player.lamp.reparent(camera, false)
+		main.player.lamp.visible = true
 	main.player.driven = true
 	run.call_deferred()
 
@@ -50,13 +53,27 @@ func run() -> void:
 	var gate: Array = main.look.gate
 	views["gate"] = [Vector3(gate[0] - 7.0, 1.9, -gate[1] + 11.0), Vector3(gate[0] + 2.0, 2.6, -gate[1]), Vector3(gate[0] - 3.0, 0.2, -gate[1] + 6.5), -2.6]
 	views["site"] = [Vector3(gate[0] - 24.0, 26.0, -gate[1] + 34.0), Vector3(gate[0] + 14.0, 0.0, -gate[1] - 26.0), Vector3(gate[0], 0.2, -gate[1] + 4.0), 0.0]
+	if only == "menu":
+		var v: Array = views["windows"]
+		camera.look_at_from_position(v[0], v[1])
+		main.hud.menu.visible = true
+		await frames(10)
+		get_viewport().get_texture().get_image().save_png("%s/menu.png" % dir)
+	for thing: Dictionary in main.hunt.things:
+		if thing.type == "hint":
+			var middle: Vector3 = (thing.low + thing.high) / 2.0
+			var turn: float = main.hunt.spots.get(thing.id, [0, 0, 0, 0])[3] * PI / 2.0
+			var out := Vector3(sin(turn), 0, cos(turn))
+			views["note_" + thing.id] = [middle + out * (1.0 if thing.name == "Pinned note" else 2.0), middle, middle + out * 6.0 - Vector3(0, middle.y, 0), 0.0]
 	for view: String in views:
-		if only and not view in only.split(","):
+		if view.begins_with("note_") and not only.begins_with("note_"):
+			continue
+		if only and not view in only.split(",") and not (only == "note_all" and view.begins_with("note_")):
 			continue
 		var v: Array = views[view]
 		camera.look_at_from_position(v[0], v[1])
 		main.player.place(v[2], v[3])
-		main.look.exposure = Look.INSIDE if main.look.indoors(v[0]) else Look.OUTSIDE
+		main.look.adapt(v[0], (v[1] - v[0]).normalized(), 100.0)
 		await frames(40 if Look.mode == "realtime" else 6)
 		var start := Time.get_ticks_usec()
 		await frames(5)

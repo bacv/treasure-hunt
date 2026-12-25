@@ -34,5 +34,5 @@ void fragment() {
 void light() {
 	float facing = abs(dot(NORMAL, LIGHT));
 	float through = max(dot(-VIEW, LIGHT), 0.0);
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * sun * ATTENUATION * (0.25 + 0.55 * facing + translucency * 1.1 * pow(through, 3.0));
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? sun : 1.0) * ATTENUATION * (0.25 + 0.55 * facing + translucency * 1.1 * pow(through, 3.0));
 }

@@ -18,6 +18,7 @@ Install these in Basecamp, then open Glassworks and press Play. The game opens i
 | WASD, Shift | walk, run |
 | Space | jump, climb |
 | E | inspect |
+| F | hand lamp |
 | Tab | notebook |
 | T | talk to everyone |
 | Esc | menu: name, posting, quality, old console look |
@@ -45,12 +46,15 @@ This needs Nix 2.36 or a similarly recent version. Nix 2.26 cannot resolve the i
 | `docs/progress.md` | state of the work |
 | `ASSETS.md` | origin and licence of every asset |
 
+After changing rooms, run `godot --headless --path game --fixed-fps 60 -- --run=spots`. It moves notes to clear wall.
+
 ## Test
 
 | | |
 |---|---|
 | `godot --headless --path game --fixed-fps 60 -- --run=drill` | movement, doors, ladder, notes |
 | `godot --headless --path game --fixed-fps 60 -- --run=walk` | every item and note can be reached |
+| `godot --path game -- --run=hands` | plays with real key presses and mouse moves, needs a display |
 | `cargo test` in `module/rust-lib/core` | messages, work, claims |
 | `tools/meet.sh test` | two games together, without Logos |
 | `tools/net.sh` | two games together over two Logos hosts |

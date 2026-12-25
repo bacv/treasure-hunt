@@ -7,8 +7,6 @@ const PALE := Color(0.93, 0.91, 0.84)
 
 signal resumed
 signal posting_chosen(all: bool)
-signal ps1_chosen(on: bool)
-signal quality_chosen(index: int)
 signal said(text: String)
 signal name_chosen(called: String)
 
@@ -24,7 +22,8 @@ var notebook: PanelContainer
 var pages: Label
 var menu: PanelContainer
 var posting: CheckButton
-var ps1: CheckButton
+var settings: Settings
+var controls := {}
 var called: LineEdit
 var network: Label
 var log_box: VBoxContainer
@@ -125,9 +124,13 @@ func build_notebook() -> void:
 
 func build_menu() -> void:
 	menu = sheet(Color(0.07, 0.085, 0.075, 0.94))
-	var inside := column(menu, 14)
+	var inside := column(menu, 12)
 	var heading := label(38, PALE, inside)
 	heading.text = "Glassworks"
+	var goal := label(16, PALE, inside)
+	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goal.custom_minimum_size = Vector2(520, 0)
+	goal.text = "One thing in this factory hides the treasure. Notes and graffiti tell you which one it is not. Inspect a thing, and your computer works to find out. Everyone in the factory is looking for the same one."
 	network = label(15, Color(PALE, 0.75), inside)
 	network.text = "Playing alone. Start from Basecamp to play with others."
 	called = LineEdit.new()
@@ -137,31 +140,83 @@ func build_menu() -> void:
 	called.focus_exited.connect(func() -> void: name_chosen.emit(called.text))
 	inside.add_child(called)
 	posting = CheckButton.new()
-	posting.text = "Post the work for every item I inspect to the channel"
+	posting.text = "Post the work for every thing I inspect to the channel"
 	posting.toggled.connect(func(on: bool) -> void: posting_chosen.emit(on))
 	inside.add_child(posting)
-	ps1 = CheckButton.new()
-	ps1.text = "Old console look"
-	ps1.toggled.connect(func(on: bool) -> void: ps1_chosen.emit(on))
-	inside.add_child(ps1)
-	var row := HBoxContainer.new()
-	var caption := label(16, PALE, row)
-	caption.text = "Quality"
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 8)
+	inside.add_child(grid)
 	var quality := OptionButton.new()
-	quality.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for each: String in ["Automatic", "Low", "Medium", "High"]:
 		quality.add_item(each)
-	quality.item_selected.connect(func(index: int) -> void: quality_chosen.emit(index))
-	row.add_child(quality)
-	inside.add_child(row)
+	quality.item_selected.connect(func(index: int) -> void: settings.put("quality", index))
+	setting(grid, "quality", "Quality", quality)
+	setting(grid, "volume", "Volume", slider("volume", 0.0, 1.0))
+	setting(grid, "mouse", "Mouse speed", slider("mouse", 0.3, 2.5))
+	setting(grid, "fullscreen", "Full screen (F11)", switch("fullscreen"))
+	setting(grid, "ps1", "Old console look", switch("ps1"))
+	settings.changed.connect(show_setting)
 	var keys := label(15, Color(PALE, 0.75), inside)
-	keys.text = "WASD move     Shift run     Space jump and climb\nE inspect     Tab notebook     T talk     Esc menu"
+	keys.text = "WASD move     Shift run     Space jump and climb\nE inspect     Tab notebook     F lamp     T talk     Esc menu"
 	for pair: Array in [["Play", func() -> void: resumed.emit()], ["Leave", func() -> void: get_tree().quit()]]:
 		var button := Button.new()
 		button.text = pair[0]
-		button.custom_minimum_size = Vector2(0, 40)
+		button.custom_minimum_size = Vector2(0, 44)
+		var main_one: bool = pair[0] == "Play"
+		for state: String in ["normal", "hover", "pressed", "focus"]:
+			var style := StyleBoxFlat.new()
+			style.set_corner_radius_all(3)
+			style.bg_color = Color(0.80, 0.42, 0.16) if main_one else Color(0.17, 0.20, 0.18)
+			if state == "hover":
+				style.bg_color = style.bg_color.lightened(0.15)
+			elif state == "pressed":
+				style.bg_color = style.bg_color.darkened(0.2)
+			elif state == "focus":
+				style.draw_center = false
+				style.set_border_width_all(2)
+				style.border_color = PALE
+			button.add_theme_stylebox_override(state, style)
+		button.add_theme_color_override("font_color", PALE)
 		button.pressed.connect(pair[1])
 		inside.add_child(button)
+
+
+func setting(grid: Node, key: String, text: String, control: Control) -> void:
+	var caption := label(16, PALE, grid)
+	caption.text = text
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_child(control)
+	controls[key] = control
+
+
+func slider(key: String, least: float, most: float) -> HSlider:
+	var node := HSlider.new()
+	node.min_value = least
+	node.max_value = most
+	node.step = 0.05
+	node.custom_minimum_size = Vector2(280, 24)
+	node.value_changed.connect(func(value: float) -> void: settings.put(key, value))
+	return node
+
+
+func switch(key: String) -> CheckButton:
+	var node := CheckButton.new()
+	node.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	node.toggled.connect(func(on: bool) -> void: settings.put(key, on))
+	return node
+
+
+func show_setting(key: String, value: Variant) -> void:
+	var control: Control = controls[key]
+	if control is OptionButton:
+		control.select(value)
+	elif control is HSlider:
+		control.set_value_no_signal(value)
+	else:
+		control.set_pressed_no_signal(value)
 
 
 func build_chat() -> void:

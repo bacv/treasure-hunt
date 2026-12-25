@@ -53,6 +53,7 @@
           mkdir $out
           $engine --headless --path project --export-pack game $out/game.pck
           test -s $out/game.pck
+          test -s project/light/volume.json
         '';
       game = logos-module-builder.lib.mkLogosModule {
         src = ./module;
