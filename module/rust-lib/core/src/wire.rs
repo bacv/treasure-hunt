@@ -120,6 +120,17 @@ pub fn open(bytes: &[u8]) -> Option<(String, Body)> {
     Some((envelope.k, body))
 }
 
+pub fn is_compact(bytes: &[u8]) -> bool {
+    let Ok(envelope) = serde_json::from_slice::<Envelope>(bytes) else {
+        return false;
+    };
+    let body = serde_json::from_str::<Body>(&envelope.b)
+        .ok()
+        .and_then(|body| serde_json::to_string(&body).ok());
+    body.as_ref() == Some(&envelope.b)
+        && serde_json::to_vec(&envelope).is_ok_and(|same| same == bytes)
+}
+
 pub fn topic(world: &str, kind: &str) -> String {
     format!("/glassworks/1/{kind}-{world}/json")
 }

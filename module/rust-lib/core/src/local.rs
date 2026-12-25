@@ -1,4 +1,5 @@
 use glassworks_net::game::Game;
+use glassworks_net::relay::{Board, Entry};
 use glassworks_net::session::{self, Session};
 use glassworks_net::wire::{self, Body};
 use std::path::PathBuf;
@@ -29,6 +30,7 @@ fn main() -> Result<(), Failure> {
         }
     };
     let bus: Arc<Mutex<Vec<Arc<Session>>>> = Arc::default();
+    let board: Arc<Mutex<Board>> = Arc::default();
     let mut games = Vec::new();
     for name in names.split(',') {
         let (network, packets) = channel();
@@ -36,13 +38,14 @@ fn main() -> Result<(), Failure> {
         let session = Session::start(hunt.clone(), organiser.clone(), name, &dir, network)?;
         session.link("local");
         bus.lock().unwrap().push(Arc::clone(&session));
-        let (bus, judge, hunt) = (Arc::clone(&bus), judge.clone(), hunt.clone());
+        let (bus, board) = (Arc::clone(&bus), Arc::clone(&board));
+        let (judge, hunt) = (judge.clone(), hunt.clone());
         std::thread::spawn(move || {
-            let mut place = 0;
             for packet in packets {
                 let mut out = vec![packet];
-                if let Some((key, claim)) = judge.as_ref().zip(hunt.judge(&out[0].bytes)) {
-                    place += 1;
+                let claim = hunt.judge(&out[0].bytes);
+                let entry = claim.and_then(|claim| board.lock().unwrap().add(claim).cloned());
+                if let Some((key, Entry { claim, place })) = judge.as_ref().zip(entry) {
                     let body = Body::Verdict {
                         world: hunt.world.clone(),
                         player: claim.player,
