@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 pub const MAX_FEE: u64 = 10_000;
 const GONE: u32 = 12;
+const TRIES: u32 = 100;
 
 pub type Call = Box<dyn Fn(&str, Value) -> Result<Value, String> + Send>;
 
@@ -15,12 +16,41 @@ pub enum Event {
     Paid { item: String, fee: u64 },
     Final { item: String },
     Unsent { item: String, why: String },
+    Waiting { item: String, why: String },
+}
+
+enum Refused {
+    Syncing(String),
+    Later(String),
+    Never(String),
+}
+
+fn refused(why: String) -> Refused {
+    if why.contains("syncing") {
+        Refused::Syncing(why)
+    } else if why.contains("does not answer") || why.contains("timeout") {
+        Refused::Later(why)
+    } else {
+        Refused::Never(why)
+    }
+}
+
+impl From<&str> for Refused {
+    fn from(why: &str) -> Self {
+        Self::Never(why.to_owned())
+    }
+}
+
+impl From<String> for Refused {
+    fn from(why: String) -> Self {
+        Self::Never(why)
+    }
 }
 
 enum Channel {
     Free,
     Ours(u64),
-    Taken(u64),
+    Taken(u64, bool),
 }
 
 pub struct Payer {
@@ -28,6 +58,8 @@ pub struct Payer {
     path: PathBuf,
     paid: BTreeMap<String, Value>,
     queue: VecDeque<(String, Vec<u8>)>,
+    tries: u32,
+    said: Option<(String, String)>,
 }
 
 fn decoded(value: Value) -> Value {
@@ -66,6 +98,8 @@ impl Payer {
             path,
             paid,
             queue,
+            tries: 0,
+            said: None,
         })
     }
 
@@ -90,6 +124,12 @@ impl Payer {
             self.queue.push_back((item, claim));
             self.save_queue();
         }
+    }
+
+    fn next(&mut self) {
+        self.tries = 0;
+        self.said = None;
+        self.save_queue();
     }
 
     fn save_queue(&self) {
@@ -121,9 +161,14 @@ impl Payer {
             };
             let balance = self
                 .ask("wallet_get_balance", json!([address]))
-                .ok()
-                .and_then(|balance| number(&balance))
-                .unwrap_or(0);
+                .or_else(|why| {
+                    if why.contains("Unknown wallet") {
+                        Ok(json!(0))
+                    } else {
+                        Err(why)
+                    }
+                })
+                .map(|balance| number(&balance).unwrap_or(0))?;
             if best.as_ref().is_none_or(|(_, most)| balance > *most) {
                 best = Some((address.to_owned(), balance));
             }
@@ -149,27 +194,37 @@ impl Payer {
 
     fn notes(&self, wallet: &str) -> Result<BTreeMap<String, u64>, String> {
         let notes = self.ask("wallet_get_notes", json!([wallet, ""]))?;
-        let notes = notes["notes"].as_array().ok_or("the wallet did not list its money")?;
+        let notes = notes["notes"]
+            .as_array()
+            .ok_or("the wallet did not list its money")?;
         Ok(notes
             .iter()
             .filter_map(|note| Some((note["id"].as_str()?.to_owned(), number(&note["value"])?)))
             .collect())
     }
 
-    fn pay(&mut self, item: &str, claim: &[u8]) -> Result<u64, String> {
-        self.ready()?;
-        let (wallet, balance) = self.wallet()?;
+    fn pay(&mut self, item: &str, claim: &[u8]) -> Result<u64, Refused> {
+        self.ready().map_err(refused)?;
+        let (wallet, balance) = self.wallet().map_err(refused)?;
         if balance == 0 {
-            return Err("your wallet is empty".to_owned());
+            return Err("your wallet is empty".into());
         }
-        let notes = self.notes(&wallet)?;
+        let notes = self.notes(&wallet).map_err(refused)?;
         let mut seed = [0u8; 32];
         std::fs::File::open("/dev/urandom")
             .and_then(|mut source| source.read_exact(&mut seed))
             .map_err(|error| error.to_string())?;
         let post = Post::new(claim, seed, &wallet);
         let request = post.fund_request(MAX_FEE).to_string();
-        let funded = self.ask("wallet_fund_tx", json!([request]))?;
+        let funded = self
+            .ask("wallet_fund_tx", json!([request]))
+            .map_err(|why| {
+                if balance < MAX_FEE && why.contains("enough funds") {
+                    Refused::Never(why)
+                } else {
+                    Refused::Later(why)
+                }
+            })?;
         let tx = post.sign(&funded)?;
         let transfer = &tx["mantle_tx"]["ops"][1]["payload"];
         let mut spent = 0u64;
@@ -188,7 +243,7 @@ impl Payer {
             .fold(0u64, u64::saturating_add);
         let fee = spent.checked_sub(back).ok_or("the fee makes no sense")?;
         if fee > MAX_FEE {
-            return Err(format!("the fee would be {fee}, more than {MAX_FEE}"));
+            return Err(format!("the fee would be {fee}, more than {MAX_FEE}").into());
         }
         let hash = tx_hash(&tx["mantle_tx"]).map(hex::encode);
         self.paid.insert(
@@ -198,7 +253,7 @@ impl Payer {
         );
         if let Err(error) = self.save() {
             self.paid.remove(item);
-            return Err(format!("cannot save the payment: {error}"));
+            return Err(format!("cannot save the payment: {error}").into());
         }
         self.submit(item);
         Ok(fee)
@@ -224,11 +279,13 @@ impl Payer {
             return Some(Channel::Ours(slot));
         }
         let unused = tip.bytes().all(|c| c == b'0');
-        let allowed = state["accredited_keys"].as_array()?.as_slice() == [payload["signer"].clone()];
+        let keys = state["accredited_keys"].as_array()?;
+        let allowed = keys.as_slice() == [payload["signer"].clone()];
+        let shared = !unused && keys.contains(&payload["signer"]);
         Some(if unused && allowed {
             Channel::Free
         } else {
-            Channel::Taken(slot)
+            Channel::Taken(slot, shared)
         })
     }
 
@@ -236,6 +293,7 @@ impl Payer {
         let mut one = self.paid[item].clone();
         let tx: Value = serde_json::from_str(one["tx"].as_str()?).ok()?;
         let op = &tx["mantle_tx"]["ops"][0];
+        let mut landed = false;
         let taken = match self.channel(op)? {
             Channel::Ours(slot) => {
                 one["seen"] = json!(one["seen"].as_u64().unwrap_or(tip));
@@ -251,7 +309,8 @@ impl Payer {
                     item: item.to_owned(),
                 });
             }
-            Channel::Taken(slot) => {
+            Channel::Taken(slot, shared) => {
+                landed = shared;
                 let since = one["taken"].as_u64().unwrap_or(tip);
                 one["taken"] = json!(since);
                 if last_final < slot.min(since) {
@@ -282,6 +341,14 @@ impl Payer {
         one["missing"] = json!(missing);
         self.paid.insert(item.to_owned(), one);
         if gone >= u64::from(GONE) && missing.is_some_and(|since| last_final > since) {
+            if landed {
+                let one = self.paid.get_mut(item)?;
+                one["final"] = json!(true);
+                one["tx"] = Value::Null;
+                return Some(Event::Final {
+                    item: item.to_owned(),
+                });
+            }
             self.paid.remove(item);
             return Some(Event::Unsent {
                 item: item.to_owned(),
@@ -295,13 +362,14 @@ impl Payer {
                     item: item.to_owned(),
                     fee,
                 },
-                Err(why) => {
+                Err(Refused::Never(why)) => {
                     self.paid.remove(item);
                     Event::Unsent {
                         item: item.to_owned(),
                         why,
                     }
                 }
+                Err(Refused::Syncing(_) | Refused::Later(_)) => return None,
             });
         }
         if payable {
@@ -344,11 +412,35 @@ impl Payer {
             return events;
         }
         if let Some((item, claim)) = self.queue.pop_front() {
-            events.push(match self.pay(&item, &claim) {
-                Ok(fee) => Event::Paid { item, fee },
-                Err(why) => Event::Unsent { item, why },
-            });
-            self.save_queue();
+            let (why, counts) = match self.pay(&item, &claim) {
+                Ok(fee) => {
+                    events.push(Event::Paid { item, fee });
+                    self.next();
+                    return events;
+                }
+                Err(Refused::Never(why)) => {
+                    events.push(Event::Unsent { item, why });
+                    self.next();
+                    return events;
+                }
+                Err(Refused::Syncing(why)) => (why, 0),
+                Err(Refused::Later(why)) => (why, 1),
+            };
+            self.tries += counts;
+            if self.tries >= TRIES {
+                events.push(Event::Unsent { item, why });
+                self.next();
+                return events;
+            }
+            let news = Some((item.clone(), why.clone()));
+            if self.said != news {
+                self.said = news;
+                events.push(Event::Waiting {
+                    item: item.clone(),
+                    why,
+                });
+            }
+            self.queue.push_front((item, claim));
         }
         events
     }
@@ -413,12 +505,12 @@ mod tests {
                 }
                 "submit_signed_transaction" => {
                     self.submitted += 1;
-                    self.pool.push(serde_json::from_str(args[0].as_str().unwrap()).unwrap());
+                    self.pool
+                        .push(serde_json::from_str(args[0].as_str().unwrap()).unwrap());
                     json!("hash")
                 }
                 "get_channel_state" => {
-                    let Some((message, slot)) = self.channels.get(args[0].as_str().unwrap())
-                    else {
+                    let Some((message, slot)) = self.channels.get(args[0].as_str().unwrap()) else {
                         return Err(format!("No channel found for id ChannelId({})", args[0]));
                     };
                     json!({"tip_message": message, "tip_slot": slot, "accredited_keys": []})
@@ -429,7 +521,8 @@ mod tests {
     }
 
     fn start(name: &str) -> (Arc<Mutex<Chain>>, PathBuf) {
-        let dir = std::env::temp_dir().join(format!("glassworks-pay-{}-{name}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("glassworks-pay-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let chain = Chain {
             notes: BTreeMap::from([("01".repeat(32), 50_000)]),
@@ -448,6 +541,65 @@ mod tests {
     }
 
     #[test]
+    fn a_claim_waits_for_a_starting_node_and_a_lost_reply_and_is_then_paid_once() {
+        let (chain, path) = start("waits");
+        let faults = Arc::new(Mutex::new(VecDeque::from([
+            ("get_cryptarchia_info", "timeout"),
+            ("wallet_fund_tx", "timeout"),
+            (
+                "wallet_fund_tx",
+                "Wallet does not have enough funds, available=0",
+            ),
+            (
+                "wallet_fund_tx",
+                "Wallet does not have enough funds, available=0",
+            ),
+            ("wallet_get_balance", "timeout"),
+        ])));
+        let (inner, left) = (Arc::clone(&chain), Arc::clone(&faults));
+        let call = move |method: &str, args: Value| {
+            let mut left = left.lock().unwrap();
+            if left.front().is_some_and(|(at, _)| *at == method) {
+                return Err(left.pop_front().unwrap().1.to_owned());
+            }
+            inner.lock().unwrap().answer(method, &args)
+        };
+        let mut payer = Payer::open(path, Box::new(call)).unwrap();
+        payer.order("a".into(), b"claim".to_vec());
+        let events: Vec<_> = (0..6).flat_map(|_| payer.step()).collect();
+        assert!(faults.lock().unwrap().is_empty());
+        assert_eq!(
+            events
+                .iter()
+                .filter(|event| matches!(event, Event::Waiting { .. }))
+                .count(),
+            events.len() - 1
+        );
+        assert!(matches!(events.last(), Some(Event::Paid { .. })));
+        assert_eq!(chain.lock().unwrap().submitted, 1);
+    }
+
+    #[test]
+    fn a_claim_that_is_always_refused_comes_back_in_the_end() {
+        let (chain, path) = start("always");
+        let inner = Arc::clone(&chain);
+        let call = move |method: &str, args: Value| {
+            if method == "wallet_fund_tx" {
+                return Err("no".to_owned());
+            }
+            inner.lock().unwrap().answer(method, &args)
+        };
+        let mut payer = Payer::open(path, Box::new(call)).unwrap();
+        payer.order("a".into(), b"claim".to_vec());
+        let events: Vec<_> = (0..2 * TRIES).flat_map(|_| payer.step()).collect();
+        assert!(matches!(
+            &events[..],
+            [Event::Waiting { .. }, Event::Unsent { .. }]
+        ));
+        assert!(!payer.waits("a"));
+    }
+
+    #[test]
     fn a_claim_is_paid_once_and_reported_when_final() {
         let (chain, path) = start("once");
         let mut payer = payer(&chain, &path);
@@ -455,7 +607,13 @@ mod tests {
         assert_eq!(chain.lock().unwrap().funded, 0);
         payer.order("a".into(), b"claim".to_vec());
         payer.order("a".into(), b"claim".to_vec());
-        assert_eq!(payer.step(), [Event::Paid { item: "a".into(), fee: 1700 }]);
+        assert_eq!(
+            payer.step(),
+            [Event::Paid {
+                item: "a".into(),
+                fee: 1700
+            }]
+        );
         assert_eq!(payer.step(), []);
         chain.lock().unwrap().mine();
         assert_eq!(payer.step(), []);
@@ -493,7 +651,9 @@ mod tests {
         chain.pool.clear();
         chain.slot += 1;
         let slot = chain.slot;
-        chain.channels.insert(channel.clone(), ("66".repeat(32), slot));
+        chain
+            .channels
+            .insert(channel.clone(), ("66".repeat(32), slot));
         channel
     }
 
@@ -510,7 +670,13 @@ mod tests {
         assert_eq!(chain.lock().unwrap().funded, 1);
         chain.lock().unwrap().lib = 1;
         let mut second = payer(&chain, &path);
-        assert_eq!(second.step(), [Event::Paid { item: "a".into(), fee: 1700 }]);
+        assert_eq!(
+            second.step(),
+            [Event::Paid {
+                item: "a".into(),
+                fee: 1700
+            }]
+        );
         assert_eq!(second.step(), []);
         chain.lock().unwrap().mine();
         chain.lock().unwrap().lib = 2;
@@ -549,7 +715,11 @@ mod tests {
         chain.lock().unwrap().fee = MAX_FEE + 1;
         assert!(matches!(&payer.step()[..], [Event::Unsent { .. }]));
         assert!(!payer.knows("a"));
-        assert!(!super::Payer::open(path, Box::new(|_, _| Err(String::new()))).unwrap().knows("a"));
+        assert!(
+            !super::Payer::open(path, Box::new(|_, _| Err(String::new())))
+                .unwrap()
+                .knows("a")
+        );
     }
 
     #[test]
@@ -562,7 +732,13 @@ mod tests {
         payer.step();
         assert_eq!(chain.lock().unwrap().funded, 1);
         chain.lock().unwrap().mine();
-        assert_eq!(payer.step(), [Event::Paid { item: "b".into(), fee: 1700 }]);
+        assert_eq!(
+            payer.step(),
+            [Event::Paid {
+                item: "b".into(),
+                fee: 1700
+            }]
+        );
         chain.lock().unwrap().mine();
         assert_eq!(chain.lock().unwrap().channels.len(), 2);
     }

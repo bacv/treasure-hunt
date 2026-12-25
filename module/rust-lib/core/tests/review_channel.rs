@@ -23,7 +23,10 @@ fn call_with(chain: &Arc<Mutex<Chain>>, states: &States) -> Call {
 
 fn told(events: &[Event], wanted: &str) -> bool {
     events.iter().any(|event| match event {
-        Event::Paid { item, .. } | Event::Final { item } | Event::Unsent { item, .. } => item == wanted,
+        Event::Paid { item, .. } | Event::Final { item } | Event::Unsent { item, .. } => {
+            item == wanted
+        }
+        Event::Waiting { .. } => false,
     })
 }
 
@@ -50,7 +53,11 @@ fn a_channel_made_with_another_key_in_front_of_ours_does_not_hold_every_claim_fo
                 "tip_message": "00".repeat(32), "configuration_threshold": 1}),
         );
         chain.mine();
-        assert_eq!(chain.balance(), 50_000, "the victim's transaction is refused: only the first key may inscribe");
+        assert_eq!(
+            chain.balance(),
+            50_000,
+            "the victim's transaction is refused: only the first key may inscribe"
+        );
     }
     payer.order("b".into(), b"claim b".to_vec());
     let mut events = Vec::new();
@@ -122,7 +129,9 @@ fn a_taken_channel_whose_owner_keeps_changing_its_keys_does_not_hold_the_claim_f
         let mut chain = chain.lock().unwrap();
         let id = channel_of(&chain.pool[0]);
         let slot = chain.slot + 1;
-        chain.channels.insert(id.clone(), ("66".repeat(32), slot, "ab".repeat(32)));
+        chain
+            .channels
+            .insert(id.clone(), ("66".repeat(32), slot, "ab".repeat(32)));
         chain.mine();
         id
     };

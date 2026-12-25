@@ -491,6 +491,9 @@ impl Session {
                 inner.resend_at = inner.resend_at.min(next);
                 inner.settled.insert(item);
             }
+            Event::Waiting { item, why } => {
+                inner.tell(json!({"t": "waiting", "item": item, "why": why}));
+            }
             Event::Unsent { item, why } => {
                 inner.posted.remove(&item);
                 inner.tell(json!({"t": "unsent", "item": item, "why": why}));
