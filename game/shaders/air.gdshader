@@ -18,7 +18,11 @@ void vertex() {
 
 void fragment() {
 	float depth = textureLod(depth_map, SCREEN_UV, 0.0).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec3 ndc = vec3(SCREEN_UV, depth) * 2.0 - 1.0;
+#else
 	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, depth);
+#endif
 	vec4 v = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
 	vec3 hit = (INV_VIEW_MATRIX * vec4(v.xyz / v.w, 1.0)).xyz;
 	vec3 eye = CAMERA_POSITION_WORLD;
@@ -71,6 +75,9 @@ void fragment() {
 	float shade = max(canopy(eye), depth > 0.0 ? canopy(hit) * smoothstep(9.0, 24.0, far) * (1.0 - smoothstep(10.0, 26.0, hit.y)) : 0.0);
 	light += through * haze * mix(vec3(0.50, 0.62, 0.72) + sun_color * 0.04 * forward, vec3(0.045, 0.075, 0.066), shade);
 	through *= 1.0 - haze;
-	ALBEDO = light;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	light *= 0.45;
+#endif
+	ALBEDO = shown(light);
 	ALPHA = 1.0 - through;
 }

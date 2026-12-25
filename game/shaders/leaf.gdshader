@@ -21,6 +21,7 @@ void vertex() {
 
 void fragment() {
 	vec4 t = texture(albedo_map, UV);
+	t.rgb = seen(t.rgb);
 	vec2 texel = UV * vec2(textureSize(albedo_map, 0));
 	vec2 across = dFdx(texel);
 	vec2 down = dFdy(texel);
@@ -31,8 +32,8 @@ void fragment() {
 	vec3 albedo = t.rgb * COLOR.rgb * 2.0;
 	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
 	sun = sun_at(world) * mix(1.0, 0.35 + 0.65 * dapple(world), crown_cover(world));
-	ALBEDO = albedo;
-	EMISSION = albedo * (ambient_at(world + view * 0.4) * (1.0 - translucency * 0.5) + ambient_at(world - view * 0.6) * translucency * 0.7);
+	ALBEDO = shown(albedo);
+	EMISSION = shown(albedo * (ambient_at(world + view * 0.4) * (1.0 - translucency * 0.5) + ambient_at(world - view * 0.6) * translucency * 0.7));
 }
 
 void light() {

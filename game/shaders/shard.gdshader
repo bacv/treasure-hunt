@@ -19,5 +19,5 @@ void fragment() {
 	vec3 n = normalize(normal);
 	float sun = sun_at(world + vec3(0.0, 0.05, 0.0));
 	float spark = pow(abs(dot(reflect(-view, n), -sun_direction)), 24.0);
-	ALBEDO = vec3(0.62, 0.78, 0.70) * ambient_at(world + vec3(0.0, 0.1, 0.0)) * 1.3 + sun_color * sun * (0.10 + spark * 2.5);
+	ALBEDO = shown(vec3(0.62, 0.78, 0.70) * ambient_at(world + vec3(0.0, 0.1, 0.0)) * 1.3 + sun_color * sun * (0.10 + spark * 2.5));
 }
