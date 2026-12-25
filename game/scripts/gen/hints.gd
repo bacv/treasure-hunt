@@ -6,32 +6,32 @@ const WorldGen := preload("world_gen.gd")
 const Chain := preload("../pow/chain.gd")
 
 const COLOUR_LINES := {
-	"red": "It wears the colour of the gather fresh from the pot.",
-	"blue": "It wears cobalt, dearest of the powders.",
-	"green": "It wears the green of a cheap bottle held to the sun.",
-	"yellow": "It wears the yellow of sulphur and warning.",
-	"black": "It wears soot, and does not apologise.",
-	"white": "It wears the white of opal glass and old lime.",
-	"rust": "It wears what rain gives to iron."
+	"red": "Treasure: it wears the colour of the gather fresh from the pot.",
+	"blue": "Treasure: it wears cobalt, dearest of the powders.",
+	"green": "Treasure: it wears the green of a cheap bottle held to the sun.",
+	"yellow": "Treasure: it wears the yellow of sulphur and warning.",
+	"black": "Treasure: it wears soot, and does not apologise.",
+	"white": "Treasure: it wears the white of opal glass and old lime.",
+	"rust": "Treasure: it wears what rain gives to iron."
 }
 const MARK_LINES := {
-	"circle": "Someone chalked a closed circle on it.",
-	"cross": "Someone crossed it out, and was wrong to.",
-	"arrow": "A chalk arrow rides on it, pointing nowhere useful.",
-	"eye": "A chalk eye on it watches you look.",
-	"star": "A chalk star was pinned on it like a medal.",
-	"wave": "A chalk wave runs across it."
+	"circle": "Treasure: someone chalked a closed circle on it.",
+	"cross": "Treasure: someone crossed it out, and was wrong to.",
+	"arrow": "Treasure: a chalk arrow rides on it, pointing nowhere useful.",
+	"eye": "Treasure: a chalk eye on it watches you look.",
+	"star": "Treasure: a chalk star was pinned on it like a medal.",
+	"wave": "Treasure: a chalk wave runs across it."
 }
 const CLEAR := 5
 const LEVEL := 1
 const COUNTS := [
-	{"axis": 0, "then": -1, "text": "From the sunset side"},
-	{"axis": 2, "then": -1, "text": "From the north star side"},
+	{"axis": 0, "then": -1, "text": "From the west"},
+	{"axis": 2, "then": -1, "text": "From the north"},
 	{"axis": 1, "then": -1, "text": "From the floor up"},
-	{"axis": 0, "then": 1, "text": "From sunset, low before high"},
+	{"axis": 0, "then": 1, "text": "From the west, low before high"},
 	{"axis": 2, "then": 1, "text": "From the north, low before high"},
-	{"axis": 0, "then": 2, "text": "From sunset, ties north first"},
-	{"axis": 2, "then": 0, "text": "From the north, ties sunset first"}
+	{"axis": 0, "then": 2, "text": "From the west, ties north first"},
+	{"axis": 2, "then": 0, "text": "From the north, ties west first"}
 ]
 const FLAVOUR := [
 	"Shift ends when the pot is empty.",
@@ -145,7 +145,7 @@ static func ordinal(target: Dictionary, twins: Array) -> Dictionary:
 	if best.is_empty():
 		return {}
 	var rank := 1 + twins.filter(func(other): return comes_before(best, other, target)).size()
-	return {"on": "order", "value": target.id, "text": "%d alike in that room. %s, take number %d." % [twins.size() + 1, best.text, rank]}
+	return {"on": "order", "value": target.id, "text": "Treasure: %d alike there. %s, take number %d." % [twins.size() + 1, best.text, rank]}
 
 static func matches(world: Dictionary, item: Dictionary, clue: Dictionary) -> bool:
 	match clue.on:
@@ -184,18 +184,18 @@ static func build(world: Dictionary, treasure_id: String, secret: String) -> Dic
 		"yard": room_line = "under the open sky, where the trucks once turned"
 		_: room_line = Catalog.ROOMS[room.type].riddle
 	var clues := [
-		{"on": "room", "value": room.type, "text": "Seek %s." % room_line},
-		{"on": "kind", "value": target.kind, "text": "What you want is %s." % Catalog.KINDS[target.kind].riddle},
+		{"on": "room", "value": room.type, "text": "Treasure: seek %s." % room_line},
+		{"on": "kind", "value": target.kind, "text": "Treasure: find %s." % Catalog.KINDS[target.kind].riddle},
 		{"on": "colour", "value": target.colour, "text": COLOUR_LINES[target.colour]},
 		{"on": "mark", "value": target.mark, "text": MARK_LINES[target.mark]}
 	]
 	var alike := candidates(world, clues)
 	if not unsure(world, target, 0):
 		var east := half(world, target, 0)
-		clues.append({"on": "east", "value": east, "text": "Keep to the half of the room where the sun %s." % ("rises" if east == 1 else "sets")})
+		clues.append({"on": "east", "value": east, "text": "Treasure: %s of its room." % ("east half, away from the sunset" if east == 1 else "west half, toward the sunset")})
 	if not unsure(world, target, 1):
 		var south := half(world, target, 1)
-		clues.append({"on": "south", "value": south, "text": "Keep to the half of the room %s the north star." % ("farther from" if south == 1 else "nearer")})
+		clues.append({"on": "south", "value": south, "text": "Treasure: %s of its room." % ("south half, toward the sun" if south == 1 else "north half, away from the sun")})
 	if alike.size() > 1:
 		var twins: Array = world.items.filter(func(item): return item.id in alike and item.id != treasure_id)
 		var last := ordinal(target, twins)

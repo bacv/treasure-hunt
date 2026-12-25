@@ -37,16 +37,20 @@ const SIDE_WORDS := {
 	"where the sun rises": ["x", 1],
 	"where the sun sets": ["x", -1],
 	"farther from the north star": ["z", 1],
-	"nearer the north star": ["z", -1]
+	"nearer the north star": ["z", -1],
+	"east half, away from the sunset": ["x", 1],
+	"west half, toward the sunset": ["x", -1],
+	"south half, toward the sun": ["z", 1],
+	"north half, away from the sun": ["z", -1]
 }
 const COUNT_WORDS := {
-	"from the sunset side": ["x", ""],
-	"from the north star side": ["z", ""],
+	"from the west": ["x", ""],
+	"from the north": ["z", ""],
 	"from the floor up": ["y", ""],
-	"from sunset, low before high": ["x", "y"],
+	"from the west, low before high": ["x", "y"],
 	"from the north, low before high": ["z", "y"],
-	"from sunset, ties north first": ["x", "z"],
-	"from the north, ties sunset first": ["z", "x"]
+	"from the west, ties north first": ["x", "z"],
+	"from the north, ties west first": ["z", "x"]
 }
 const NAMES := ["room", "kind", "colour", "mark", "x", "z", "order"]
 const TITLES := {"room": "room", "kind": "kind", "colour": "colour", "mark": "mark", "x": "sunrise/sunset half", "z": "north star half"}
@@ -57,7 +61,7 @@ var finished := 0
 var counted := {}
 var room_words := {}
 var kind_words := {}
-var ordinal_form := RegEx.create_from_string("^(\\d+) alike in that room\\. (From .+), take number (\\d+)\\.$")
+var ordinal_form := RegEx.create_from_string("^Treasure: (\\d+) alike there\\. (From .+), take number (\\d+)\\.$")
 
 func check(ok: bool, what: String) -> void:
 	checks += 1
@@ -289,9 +293,9 @@ func test_lines() -> void:
 	check(room_words.size() == Catalog.ROOMS.size() + 2, "room riddles differ")
 	check(kind_words.size() == Catalog.KINDS.size(), "kind riddles differ")
 	for riddle in room_words:
-		check(parse("Seek %s." % riddle) == [{"on": "room", "value": room_words[riddle]}], "room riddle is clear: " + riddle)
+		check(parse("Treasure: seek %s." % riddle) == [{"on": "room", "value": room_words[riddle]}], "room riddle is clear: " + riddle)
 	for riddle in kind_words:
-		check(parse("What you want is %s." % riddle) == [{"on": "kind", "value": kind_words[riddle]}], "kind riddle is clear: " + riddle)
+		check(parse("Treasure: find %s." % riddle) == [{"on": "kind", "value": kind_words[riddle]}], "kind riddle is clear: " + riddle)
 	for colour in Catalog.COLOURS:
 		check(parse(Hints.COLOUR_LINES[colour]) == [{"on": "colour", "value": colour}], "colour line is clear: " + colour)
 	for mark in Catalog.MARKS:
@@ -300,28 +304,40 @@ func test_lines() -> void:
 		check(parse(line).is_empty(), "idle line says nothing: " + line)
 	finished += 1
 
-func height(line: String) -> float:
+func height(line: String, width: float, pixel: float) -> float:
 	var mesh := TextMesh.new()
 	mesh.text = line
 	mesh.depth = 0.0
 	mesh.font_size = 32
-	mesh.pixel_size = 0.003
-	mesh.width = 1.2 / mesh.pixel_size
+	mesh.pixel_size = pixel
+	mesh.width = width / pixel
 	mesh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return mesh.get_aabb().size.y
 
-func test_height() -> void:
-	var tallest := 0.0
-	for line in Hints.FLAVOUR + Hints.COLOUR_LINES.values() + Hints.MARK_LINES.values():
-		tallest = maxf(tallest, height(line))
+func clue_lines() -> Array:
+	var out: Array = Hints.COLOUR_LINES.values() + Hints.MARK_LINES.values()
 	for riddle in room_words:
-		tallest = maxf(tallest, height("Seek %s." % riddle))
+		out.append("Treasure: seek %s." % riddle)
 	for riddle in kind_words:
-		tallest = maxf(tallest, height("What you want is %s." % riddle))
-	check(tallest > 0.0, "text has a height")
+		out.append("Treasure: find %s." % riddle)
+	for side in ["east half, away from the sunset", "west half, toward the sunset", "south half, toward the sun", "north half, away from the sun"]:
+		out.append("Treasure: %s of its room." % side)
 	for way in Hints.COUNTS:
-		var line := "8 alike in that room. %s, take number 8." % way.text
-		check(height(line) <= tallest + 0.001, "counting note no taller than the others: " + line)
+		out.append("Treasure: 8 alike there. %s, take number 8." % way.text)
+	return out
+
+func test_height() -> void:
+	for paper in [["note", 0.40, 0.0011, 0.18], ["graffiti", 1.95, 0.0048, 0.77], ["tag", 1.2, 0.0030, 0.49]]:
+		var tallest := 0.0
+		for line: String in clue_lines():
+			var tall := height(line, paper[1], paper[2])
+			tallest = maxf(tallest, tall)
+			check(tall > 0.0 and tall <= paper[3], "%.3f m is too tall for a %s: %s" % [tall, paper[0], line])
+		print("tallest clue on a %s: %.3f m of %.2f" % [paper[0], tallest, paper[3]])
+	for line: String in clue_lines():
+		check(line.begins_with("Treasure: "), "a clue is marked: " + line)
+	for line: String in Hints.FLAVOUR:
+		check(not line.to_lower().contains("treasure"), "an idle line does not: " + line)
 	finished += 1
 
 func test_compass() -> void:
