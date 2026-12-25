@@ -28,7 +28,7 @@ because its money is spent. Nothing is paid again by itself, but a player who cl
 
 ## Unrun, check before merging
 
-State on 2026-12-25 with the fixes of a third review. The core tests (92, with 6
+State on 2026-12-25 with the fixes of a third review. The core tests (99, with 7
 ignored), the Godot generation and solvability tests and the walk check pass on this machine. Not run:
 
 - Anything on a chain with the fixes after a385685, including `tests/live_chain.rs`, which is ignored without a local
@@ -52,7 +52,7 @@ Each test asserts the safe behaviour. Those of open findings are marked ignored 
     cargo test --offline --no-fail-fast
     cargo test --offline --no-fail-fast -- --ignored
 
-On 2026-12-25 the normal run passed: 92 tests, and 6 ignored. Five of those are open findings, and
+On 2026-12-25 the normal run passed: 99 tests, and 7 ignored. Three of those are open findings, and
 `tests/live_chain.rs` needs a local chain. A fix should remove the `ignore` line of its test.
 
 ## Findings, worst first
@@ -154,14 +154,15 @@ Stand-in chain only. Tests: `tests/review_third.rs`.
   list, or with it in another form than a list, left a claim that was on the chain "sent" for ever, and every later
   claim waited behind it. Before that fix such a claim became final. Now only a channel without our claim needs the
   list, and any other form counts as a second key, as written above.
-- Open, and older than the third review: on a channel made in front of ours with the keys `[ours, theirs]`, the second
-  key can inscribe after our claim, by a turn that passes on or by setting the keys to `[theirs]`. The claim is then no
-  longer the channel's last message. Once that is final the game misses the money, which our own transaction spent, and
-  after twelve looks and one more finality says "not sent". The claim is on the chain and is judged, but a player who
-  claims again pays a second fee. It costs the other side two or three fees. Read from node source 445493b: a config
-  operation on a missing channel needs no signature. Test, ignored:
-  `a_claim_on_the_chain_is_not_handed_back_when_a_second_key_inscribes_after_it`. A fix needs a way to tell a claim
-  that was mined and then covered from one that a fork removed, such as asking the node for the transaction.
+- Fixed, and older than the third review: a second key on the channel could inscribe after our claim, and the game then
+  said "not sent" although the claim was on the chain. Claiming again paid a second fee.
+- Fixed: the first answer to that took our key on a used channel as proof that the claim landed, so a claim that never
+  landed could be called final. Test: `tests/review_landed.rs`.
+
+  When the money of a claim is gone and its channel does not show the claim, the game now reads the final blocks since
+  the payment (`get_blocks`) and looks for the claim itself. Found means final, not found in all of them means not sent,
+  and no answer means wait. Checked on a local chain with a rival who inscribes on top, and through the packaged module.
+  The "never landed" case ran on the stand-in chain only.
 
 ### 4. Fixed, was high: claims that took no work delayed the winner's verdict
 
@@ -261,7 +262,9 @@ a hunt with a prize.
 
 ### 12. Medium: the payments file is not synced before the payment is sent
 
-A file cut short by a crash stops the game at every start, and removing it by hand leads to a second payment.
+Fixed: a file cut short by a crash stopped the game at every start. Files are now flushed to the disk before they replace
+the old one. If the payments file is damaged anyway, the game sets it aside, goes on with the copy from before the last
+change, and pays none of the waiting claims by itself. The player is told which claims have no payment record.
 
 - Test: `a_payments_file_cut_short_by_a_crash_does_not_stop_the_hunt_for_good` (shows the failed start; the missing
   sync is read)

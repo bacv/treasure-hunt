@@ -9,6 +9,8 @@ pub const MAX_FEE: u64 = 10_000;
 const GONE: u32 = 12;
 const TRIES: u32 = 100;
 const BLIND_SLOTS: u64 = 120;
+const PAGE_SLOTS: u64 = 600;
+const PAGES: u32 = 5;
 
 pub type Call = Box<dyn Fn(&str, Value) -> Result<Value, String> + Send>;
 
@@ -51,7 +53,7 @@ impl From<String> for Refused {
 enum Channel {
     Free,
     Ours(u64, bool),
-    Taken(u64, bool),
+    Taken(u64),
 }
 
 struct Look {
@@ -87,8 +89,15 @@ fn number(value: &Value) -> Option<u64> {
 
 impl Payer {
     pub fn open(path: PathBuf, call: Call) -> std::io::Result<Self> {
-        let paid = match std::fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes)?,
+        let mut damaged = false;
+        let paid: BTreeMap<String, Value> = match std::fs::read(&path) {
+            Ok(bytes) => serde_json::from_slice(&bytes).or_else(|error| {
+                eprintln!("treasure_hunt: the payments file is damaged: {error}");
+                damaged = true;
+                std::fs::rename(&path, path.with_extension("damaged"))?;
+                let before = std::fs::read(path.with_extension("before")).unwrap_or_default();
+                Ok::<_, std::io::Error>(serde_json::from_slice(&before).unwrap_or_default())
+            })?,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
             Err(error) => return Err(error),
         };
@@ -99,7 +108,7 @@ impl Payer {
         let saved = queue.len();
         let queue: VecDeque<_> = queue
             .into_iter()
-            .filter(|(item, _)| !paid.contains_key(item))
+            .filter(|(item, _)| !damaged && !paid.contains_key(item))
             .filter_map(|(item, claim)| Some((item, hex::decode(claim).ok()?)))
             .collect();
         let stale = queue.len() < saved;
@@ -114,6 +123,9 @@ impl Payer {
         };
         if stale {
             payer.save_queue();
+        }
+        if damaged {
+            payer.save()?;
         }
         Ok(payer)
     }
@@ -164,6 +176,9 @@ impl Payer {
     }
 
     fn save(&self) -> std::io::Result<()> {
+        let before = self.path.with_extension("before");
+        let _ = std::fs::remove_file(&before);
+        let _ = std::fs::hard_link(&self.path, before);
         write_private(&self.path, json!(self.paid).to_string().as_bytes())
     }
 
@@ -297,21 +312,49 @@ impl Payer {
         if tip.eq_ignore_ascii_case(&ours) {
             return Some(Channel::Ours(slot, !allowed));
         }
-        let keys = keys?;
+        keys?;
         let unused = tip.bytes().all(|c| c == b'0');
-        let shared = !unused && keys.contains(&payload["signer"]);
         Some(if unused && allowed {
             Channel::Free
         } else {
-            Channel::Taken(slot, shared)
+            Channel::Taken(slot)
         })
+    }
+
+    fn landed(&mut self, item: &str, op: &Value, last_final: u64) -> Option<bool> {
+        let mut from = self.paid[item]["from"].as_u64()?;
+        for _ in 0..PAGES {
+            if from > last_final {
+                return self.paid[item]["looked"].as_bool()?.then_some(false);
+            }
+            let to = last_final.min(from + PAGE_SLOTS - 1);
+            let blocks = self.ask("get_blocks", json!([from, to])).ok()?;
+            let blocks = blocks.as_array()?;
+            let found = blocks
+                .iter()
+                .flat_map(|block| block["transactions"].as_array().into_iter().flatten())
+                .flat_map(|tx| tx["mantle_tx"]["ops"].as_array().into_iter().flatten())
+                .any(|one| one["payload"] == op["payload"]);
+            if found {
+                return Some(true);
+            }
+            from = to + 1;
+            let one = self.paid.get_mut(item)?;
+            one["from"] = json!(from);
+            if !blocks.is_empty() {
+                one["looked"] = json!(true);
+            }
+        }
+        None
     }
 
     fn follow(&mut self, item: &str, tip: u64, last_final: u64) -> Option<Event> {
         let mut one = self.paid[item].clone();
         let tx: Value = serde_json::from_str(one["tx"].as_str()?).ok()?;
         let op = &tx["mantle_tx"]["ops"][0];
-        let mut landed = false;
+        if one["from"].is_null() {
+            one["from"] = json!(tip.saturating_sub(BLIND_SLOTS));
+        }
         let look = self.looks.remove(item);
         let taken = match self.channel(op)? {
             Channel::Ours(slot, shared) => {
@@ -338,8 +381,7 @@ impl Payer {
                     item: item.to_owned(),
                 });
             }
-            Channel::Taken(slot, shared) => {
-                landed = shared;
+            Channel::Taken(slot) => {
                 let since = one["taken"].as_u64().unwrap_or(tip);
                 one["taken"] = json!(since);
                 if last_final < slot.min(since) {
@@ -372,7 +414,7 @@ impl Payer {
         one["missing"] = json!(missing);
         self.paid.insert(item.to_owned(), one);
         if gone >= u64::from(GONE) && missing.is_some_and(|since| last_final > since) {
-            if landed {
+            if self.landed(item, op, last_final)? {
                 let one = self.paid.get_mut(item)?;
                 one["final"] = json!(true);
                 one["tx"] = Value::Null;
@@ -547,6 +589,7 @@ mod tests {
                     };
                     json!({"tip_message": message, "tip_slot": slot, "accredited_keys": []})
                 }
+                "get_blocks" if args[0].as_u64() <= Some(self.lib) => json!([{"transactions": []}]),
                 _ => return Err(format!("unknown method {method}")),
             })
         }

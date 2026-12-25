@@ -5,7 +5,11 @@ use std::time::{Duration, Instant};
 
 fn node(method: &str, args: &Value) -> Result<Value, String> {
     let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tools/chain.sh");
-    let words = args.as_array().unwrap().iter().map(|a| a.as_str().unwrap());
+    let words = args
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a.as_str().map_or_else(|| a.to_string(), str::to_owned));
     let out = Command::new(script)
         .args(["call", method])
         .args(words)
