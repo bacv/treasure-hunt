@@ -6,6 +6,6 @@ store=$(mktemp -d "$PWD/.work/players.XXXXXX")
 organiser=-
 [[ -s .work/organiser ]] && organiser=$(< .work/organiser)
 extra=()
-[[ ${1:-} == test ]] && extra=(--run=meet --role={name} --out="$PWD/.work/meet")
+[[ ${1:-} == test ]] && extra=(--run=meet --board=1 --role={name} --out="$PWD/.work/meet")
 "$BIN/glassworks-local" game/hunt.json "$store" "${PLAYERS:-Ada,Bruno}" "$organiser" \
   godot --path game --audio-driver Dummy --resolution "${SIZE:-960x540}" -- "${extra[@]}"

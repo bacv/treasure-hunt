@@ -44,7 +44,7 @@ void fragment() {
 		through *= absorb;
 		t += dt;
 	}
-	float beyond = max(far - reach, 0.0);
+	float beyond = depth > 0.0 ? max(far - reach, 0.0) : 60.0;
 	float haze = 1.0 - exp(-min(beyond, 400.0) * 0.0024);
 	light += through * haze * (vec3(0.50, 0.62, 0.72) + sun_color * 0.04 * forward);
 	through *= 1.0 - haze;

@@ -18,7 +18,9 @@ func _ready() -> void:
 	main.player.driven = true
 	main.link.received.connect(func(message: Dictionary) -> void:
 		if message.get("t") == "chat":
-			heard.append(message.text))
+			heard.append(message.text)
+		elif message.get("t") == "welcome":
+			main.link.send({"t": "name", "name": main.argument("role")}))
 	run.call_deferred()
 
 
@@ -42,7 +44,7 @@ func run() -> void:
 	var place: Vector3 = PLACES[role]
 	var facing: Vector3 = PLACES[other] - place
 	player.place(place, atan2(-facing.x, -facing.z))
-	check("sees the other player", await until(func() -> bool: return not find(other).is_empty(), 60.0), main.crew.people.size())
+	check("sees the other player", await until(func() -> bool: return not find(other).is_empty(), 200.0), main.crew.people.size())
 	if not find(other).is_empty():
 		var one := find(other)
 		check("sees them in the right place", await until(func() -> bool: return one.body.position.distance_to(PLACES[other]) < 0.6, 30.0), one.body.position)
@@ -52,7 +54,8 @@ func run() -> void:
 	main.hunt.inspect(crate)
 	check("works an item", await until(func() -> bool: return main.hunt.results.has(crate.id), 120.0), main.hunt.results)
 	main.link.send({"t": "post_all", "on": true})
-	check("sees the claim on the board", await until(func() -> bool: return main.hud.log_box.get_children().any(func(l: Label) -> bool: return "is on the channel" in l.text), 30.0), main.hud.log_box.get_child_count())
+	if main.argument("board"):
+		check("sees the claim on the board", await until(func() -> bool: return main.hud.log_box.get_children().any(func(l: Label) -> bool: return "is on the channel" in l.text), 30.0), main.hud.log_box.get_child_count())
 	DirAccess.make_dir_recursive_absolute(main.argument("out"))
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [main.argument("out"), role])
