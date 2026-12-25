@@ -189,7 +189,6 @@ func open_menu(on: bool) -> void:
 
 
 func on_focus(thing: Dictionary) -> void:
-	hud.prompt.text = "" if thing.is_empty() else "E   %s%s%s" % [thing.name, ", chalk %s" % thing.chalk if thing.has("chalk") else "", mark(thing)]
 	var item: bool = not thing.is_empty() and thing.type == "item"
 	RenderingServer.global_shader_parameter_set("focus_low", thing.low - Vector3.ONE * 0.03 if item else Vector3.ONE * 9999.0)
 	RenderingServer.global_shader_parameter_set("focus_high", thing.high + Vector3.ONE * 0.03 if item else Vector3.ONE * 9999.0)
@@ -408,6 +407,8 @@ func _process(delta: float) -> void:
 	hud.corner.text += "\n%d stones" % stones.pocket
 	if player.target.is_empty():
 		hud.prompt.text = "Q   Pick up the stone" if not stones.near.is_empty() else ""
+	else:
+		hud.prompt.text = "E   %s%s%s" % [player.target.name, ", chalk %s" % player.target.chalk if player.target.has("chalk") else "", mark(player.target)]
 	if hunt.active:
 		hud.corner.text += "\n%s  %d %%" % [hunt.by_id[hunt.active].name, hunt.progress(hunt.active) * 100.0]
 	if player.inspecting and opened.type == "item":
