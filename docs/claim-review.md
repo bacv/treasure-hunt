@@ -34,7 +34,7 @@ Each test asserts the safe behaviour. Those of open findings are marked ignored 
     cargo test --offline --no-fail-fast
     cargo test --offline --no-fail-fast -- --ignored
 
-On 2026-12-25 the normal run passed, with the eight tests of findings 1, 3 and 4, and the ten others failed. A fix
+On 2026-12-25 the normal run passed, with the nine tests of findings 1, 3 and 4 and of the saved count, and the nine others failed. A fix
 should remove the `ignore` line of its test.
 
 ## Findings, worst first
@@ -183,8 +183,14 @@ A file cut short by a crash stops the game at every start, and removing it by ha
   `final_is_only_said_when_the_block_with_the_claim_is_final`
 - `Post::sign` checks neither inputs nor fee, though `design.md` says it does. `pay.rs` does check, but
   `glassworks-cli sign` and `tools/claim.py` do not: `signing_refuses_a_fee_that_takes_the_whole_note`
-- A saved `told` count ahead of the chain silences verdicts:
-  `f3_a_restart_of_the_judge_whose_saved_count_is_ahead_of_the_chain_still_announces_the_winner`
+- Fixed for winners: a saved `told` count ahead of the chain silenced verdicts:
+  `f3_a_restart_of_the_judge_whose_saved_count_is_ahead_of_the_chain_still_announces_the_winner`. It needs a judge
+  without `interim` (which never lowers the count) whose chain holds over 1,024 claims fewer than the count: a local
+  chain that was reset while `hunt.json` and the state folder were kept, a later `from_slot`, or a state folder from
+  another chain. Every entry more than 1,024 below the count then got no verdict unless someone asked again, so other
+  players did not learn of the winner. Now every winner below the count is queued as a repeat after a restart. Still so:
+  wrong claims that far below the count, and claims between the chain's end and the count, are only answered when asked
+  again.
 - A signature in upper case still passes, so a claim has two spellings: `f7_a_claim_has_exactly_one_spelling`
 - A failed chain read starts again from `from_slot` (read).
 

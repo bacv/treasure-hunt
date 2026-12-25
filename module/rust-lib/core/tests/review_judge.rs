@@ -139,7 +139,6 @@ fn f2_claims_that_took_no_work_cannot_hold_back_the_verdict_of_the_winner() {
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn f3_a_restart_of_the_judge_whose_saved_count_is_ahead_of_the_chain_still_announces_the_winner() {
     let answer = answer(7, "5a");
     let hunt = hunt_of(&answer);

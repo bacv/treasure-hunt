@@ -330,7 +330,7 @@ impl Relay {
         let found = self.answer.wins(&claim);
         self.board.add(claim, found)?;
         let n = self.board.entries.len() - 1;
-        if n < self.recheck && n + RECHECK >= self.recheck {
+        if n < self.recheck && (found || n + RECHECK >= self.recheck) {
             self.retell(n);
         }
         self.board.entries.last()
@@ -974,5 +974,17 @@ mod tests {
         assert_eq!(order(&mut new, 0), [3, 1, 2, 4, 0]);
         assert_eq!(new.save()["told"], 5);
         assert_eq!(new.verdict(100_000), None);
+    }
+
+    #[test]
+    fn after_a_restart_winners_far_below_the_saved_count_are_repeated_and_other_old_ones_are_not() {
+        let mut relay = relay(Limits::default());
+        let saved = json!({"treasure": hunt().treasure, "told": 5000, "waiting": []});
+        relay.restore(&saved).unwrap();
+        relay.finalized(&wrong(1, 1));
+        relay.finalized(&right(2));
+        assert_eq!(order(&mut relay, 0), [1]);
+        relay.hear(&wrong(1, 1));
+        assert_eq!(order(&mut relay, 0), [0]);
     }
 }
