@@ -3,6 +3,7 @@ use crate::room::{Budget, Heard, Room, Sample};
 use crate::wire::{self, Body};
 use ed25519_dalek::SigningKey;
 use serde_json::{json, Value};
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
@@ -10,6 +11,9 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const NOTICES: usize = 256;
+const RESEND_MS: u64 = 20 * 60_000;
+const RESEND_MAX_MS: u64 = 16 * RESEND_MS;
+const RESEND_CHECK_MS: u64 = 60_000;
 
 pub struct Packet {
     pub topic: String,
@@ -23,6 +27,12 @@ struct Work {
     closed: bool,
 }
 
+struct Posted {
+    key: String,
+    next: u64,
+    pause: u64,
+}
+
 struct Inner {
     room: Room,
     hunt: Hunt,
@@ -31,7 +41,8 @@ struct Inner {
     pending: Vec<Sample>,
     known: BTreeSet<String>,
     post_all: bool,
-    posted: BTreeSet<String>,
+    posted: BTreeMap<String, Posted>,
+    resend_at: u64,
     verdicts: BTreeMap<String, Value>,
     link: String,
 }
@@ -124,7 +135,8 @@ impl Session {
                 pending: Vec::new(),
                 known: BTreeSet::new(),
                 post_all: saved["post_all"].as_bool().unwrap_or(false),
-                posted: BTreeSet::new(),
+                posted: BTreeMap::new(),
+                resend_at: 0,
                 verdicts: BTreeMap::new(),
                 link: "offline".to_owned(),
             }),
@@ -222,6 +234,8 @@ impl Session {
                         Err(path) => inner.pending = path,
                     }
                     inner.sweep(now);
+                    drop(inner);
+                    self.resend(now);
                 }
             }
             Some("chat") => {
@@ -295,10 +309,28 @@ impl Session {
             return;
         }
         for (item, result) in done {
-            if inner.posted.insert(item) {
+            if let Entry::Vacant(entry) = inner.posted.entry(item) {
+                let posted = Posted {
+                    key: wire::public_hex(&hunt::item_key(&result)),
+                    next: now_ms() + RESEND_MS,
+                    pause: RESEND_MS,
+                };
+                entry.insert(posted);
                 let claim = hunt::claim(&inner.hunt.world, &inner.room.key, &result);
                 self.send(&inner, "claims", claim);
             }
+        }
+    }
+
+    fn resend(&self, now: u64) {
+        let due = lock(&self.inner).unanswered(now);
+        for item in due {
+            let Some(result) = lock(&self.work).done.get(&item).copied() else {
+                continue;
+            };
+            let inner = lock(&self.inner);
+            let claim = hunt::claim(&inner.hunt.world, &inner.room.key, &result);
+            self.send(&inner, "claims", claim);
         }
     }
 
@@ -379,6 +411,23 @@ impl Inner {
         wire::public_hex(&hunt::item_key(result)) == self.hunt.treasure
     }
 
+    fn unanswered(&mut self, now: u64) -> Vec<String> {
+        if !self.post_all || now < self.resend_at {
+            return Vec::new();
+        }
+        self.resend_at = now + RESEND_CHECK_MS;
+        let me = self.room.me();
+        let mut due = Vec::new();
+        for (item, posted) in &mut self.posted {
+            if now >= posted.next && !self.verdicts.contains_key(&format!("{me}{}", posted.key)) {
+                posted.pause = (posted.pause * 2).min(RESEND_MAX_MS);
+                posted.next = now + posted.pause;
+                due.push(item.clone());
+            }
+        }
+        due
+    }
+
     fn sweep(&mut self, now: u64) {
         let here: BTreeSet<String> = self.room.peers(now).keys().cloned().collect();
         let gone: Vec<String> = self.known.difference(&here).cloned().collect();
@@ -402,10 +451,14 @@ impl Inner {
         else {
             return;
         };
-        if signer != self.organiser || world != self.hunt.world || self.verdicts.len() >= NOTICES {
+        let mine = player == self.room.me();
+        let found = found && key == self.hunt.treasure;
+        if signer != self.organiser
+            || world != self.hunt.world
+            || !(mine || found && self.verdicts.len() < 2 * NOTICES)
+        {
             return;
         }
-        let mine = player == self.room.me();
         let who = if mine {
             self.room.name.clone()
         } else {
@@ -414,7 +467,8 @@ impl Inner {
                 .get(&player)
                 .map_or_else(|| player.chars().take(8).collect(), |p| p.name.clone())
         };
-        let verdict = json!({"t": "verdict", "who": who, "mine": mine, "found": found && key == self.hunt.treasure, "place": place});
+        let verdict =
+            json!({"t": "verdict", "who": who, "mine": mine, "found": found, "place": place});
         if self
             .verdicts
             .insert(format!("{player}{key}"), verdict.clone())
@@ -562,6 +616,69 @@ mod tests {
                 .mode();
             assert_eq!(mode & 0o777, 0o600);
         }
+    }
+
+    #[test]
+    fn wrong_claims_of_others_cannot_crowd_out_verdicts() {
+        let a = join("Ada", &folder("crowd"));
+        let me = wait(&a.game, "welcome")["me"].as_str().unwrap().to_owned();
+        let verdict = |player: &str, key: String, found, place| {
+            let body = Body::Verdict {
+                world: "w".into(),
+                player: player.to_owned(),
+                key,
+                found,
+                place,
+            };
+            let bytes = wire::seal(&organiser(), &body);
+            a.session
+                .from_network(&wire::topic("w", "board"), &bytes, true);
+        };
+        for n in 0..300 {
+            verdict("ab", n.to_string(), false, n);
+        }
+        verdict(&me, "cd".into(), false, 301);
+        verdict("ab", hunt().treasure, true, 1);
+        assert_eq!(wait(&a.game, "verdict")["place"], 301);
+        assert_eq!(wait(&a.game, "verdict")["found"], true);
+        assert!(a.game.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_claim_is_sent_again_until_its_verdict_arrives() {
+        let a = join("Ada", &folder("resend"));
+        a.session
+            .from_game(&json!({"t": "inspect", "item": item(7)}));
+        wait(&a.game, "done");
+        a.session.from_game(&json!({"t": "post_all", "on": true}));
+        let claims = || {
+            std::iter::from_fn(|| a.network.try_recv().ok())
+                .filter(|packet| packet.topic == wire::topic("w", "claims"))
+                .filter_map(|packet| hunt().judge(&packet.bytes))
+                .collect::<Vec<_>>()
+        };
+        let start = now_ms();
+        let claim = claims().remove(0);
+        a.session.resend(start);
+        assert_eq!(claims(), []);
+        a.session.resend(start + 2 * RESEND_MS);
+        assert_eq!(claims(), std::slice::from_ref(&claim));
+        a.session.resend(start + 3 * RESEND_MS);
+        assert_eq!(claims(), []);
+        let body = Body::Verdict {
+            world: "w".into(),
+            player: claim.player,
+            key: claim.key,
+            found: true,
+            place: 1,
+        };
+        a.session.from_network(
+            &wire::topic("w", "board"),
+            &wire::seal(&organiser(), &body),
+            true,
+        );
+        a.session.resend(start + 100 * RESEND_MS);
+        assert_eq!(claims(), []);
     }
 
     #[test]
