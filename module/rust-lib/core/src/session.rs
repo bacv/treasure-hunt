@@ -47,7 +47,6 @@ struct Inner {
     hashes: VecDeque<(String, Packet)>,
     resend_at: u64,
     judged: BTreeMap<String, bool>,
-    chain: Option<Sender<(String, Vec<u8>)>>,
     verdicts: BTreeMap<String, Value>,
     link: String,
 }
@@ -112,51 +111,6 @@ impl Posted {
             key: wire::public_hex(&hunt::item_key(result)),
             next,
             pause: RESEND_MS,
-        }
-    }
-}
-
-enum Payment {
-    Final,
-    Unconfirmed(String),
-    Failed(String),
-}
-
-fn run_claim(command: &[String], claim: &[u8]) -> Payment {
-    use std::io::Write;
-    use std::process::{Command, Stdio};
-    let ran = command
-        .split_first()
-        .ok_or_else(|| std::io::Error::other("no claim command"))
-        .and_then(|(program, args)| {
-            let mut child = Command::new(program)
-                .args(args)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::null())
-                .stderr(Stdio::piped())
-                .spawn()?;
-            if let Some(mut input) = child.stdin.take() {
-                input.write_all(claim)?;
-            }
-            child.wait_with_output()
-        });
-    match ran {
-        Err(error) => Payment::Failed(error.to_string()),
-        Ok(output) => {
-            let errors = String::from_utf8_lossy(&output.stderr);
-            let why: String = errors
-                .lines()
-                .rev()
-                .find(|line| !line.trim().is_empty())
-                .unwrap_or("the claim command failed")
-                .chars()
-                .take(100)
-                .collect();
-            match output.status.code() {
-                Some(0) => Payment::Final,
-                Some(1 | 2) => Payment::Failed(why),
-                _ => Payment::Unconfirmed(why),
-            }
         }
     }
 }
@@ -234,7 +188,6 @@ impl Session {
                 hashes: VecDeque::new(),
                 resend_at: 0,
                 judged,
-                chain: None,
                 verdicts: BTreeMap::new(),
                 link: "offline".to_owned(),
             }),
@@ -447,53 +400,10 @@ impl Session {
             if let Entry::Vacant(entry) = inner.posted.entry(item.to_owned()) {
                 entry.insert(Posted::new(result, now_ms() + RESEND_MS));
                 let claim = hunt::claim(&inner.hunt.world, &inner.room.key, result);
-                self.submit(&inner, item, claim);
+                self.send(&inner, "claims", claim);
                 inner.tell(json!({"t": "sent", "item": item}));
             }
         }
-    }
-
-    fn submit(&self, inner: &Inner, item: &str, claim: Vec<u8>) {
-        match &inner.chain {
-            Some(chain) => drop(chain.send((item.to_owned(), claim))),
-            None => self.send(inner, "claims", claim),
-        }
-    }
-
-    pub fn pay_on_chain(self: &Arc<Self>, command: Vec<String>) -> std::io::Result<()> {
-        let (claims, queue) = std::sync::mpsc::channel::<(String, Vec<u8>)>();
-        let session = Arc::downgrade(self);
-        lock(&self.inner).chain = Some(claims);
-        std::thread::Builder::new()
-            .name("claim-pay".into())
-            .spawn(move || {
-                for (item, claim) in queue {
-                    let outcome = run_claim(&command, &claim);
-                    let Some(session) = session.upgrade() else {
-                        return;
-                    };
-                    session.paid(&item, outcome);
-                }
-            })?;
-        Ok(())
-    }
-
-    fn paid(&self, item: &str, outcome: Payment) {
-        let mut inner = lock(&self.inner);
-        let text = match outcome {
-            Payment::Final => "Your claim is final on the chain.".to_owned(),
-            Payment::Unconfirmed(why) => {
-                format!("Your claim was sent but is not final yet: {why}")
-            }
-            Payment::Failed(why) => {
-                inner.posted.remove(item);
-                inner.tell(json!({"t": "unsent", "item": item}));
-                format!("Claim not posted: {why}")
-            }
-        };
-        inner.tell(json!({"t": "notice", "text": text}));
-        drop(inner);
-        self.save();
     }
 
     pub fn sent_as(&self, packet: Packet, hash: &str) {
@@ -539,7 +449,7 @@ impl Session {
             };
             let inner = lock(&self.inner);
             let claim = hunt::claim(&inner.hunt.world, &inner.room.key, &result);
-            self.submit(&inner, &item, claim);
+            self.send(&inner, "claims", claim);
         }
     }
 
@@ -631,13 +541,6 @@ impl Inner {
         let mut due = Vec::new();
         for (item, posted) in &mut self.posted {
             if self.judged.contains_key(item) {
-                continue;
-            }
-            if self.chain.is_some() {
-                if posted.next == 0 {
-                    posted.next = u64::MAX;
-                    due.push(item.clone());
-                }
                 continue;
             }
             if now >= posted.next {
@@ -1080,43 +983,5 @@ mod tests {
         let packet = again.network.recv_timeout(Duration::from_secs(5)).unwrap();
         assert_eq!(hunt().judge(&packet.bytes).unwrap(), claims[1]);
         assert!(again.network.try_recv().is_err());
-    }
-
-    #[test]
-    fn a_paid_claim_goes_to_the_command_once_and_can_be_retried_when_nothing_was_spent() {
-        let dir = folder("paid");
-        std::fs::create_dir_all(&dir).unwrap();
-        let log = dir.join("claims");
-        let script = format!(
-            "cat >> {log}; echo >> {log}; test $(wc -l < {log}) -gt 1 || {{ echo no funds >&2; exit 2; }}",
-            log = log.display()
-        );
-        let command = vec!["sh".to_owned(), "-c".to_owned(), script];
-        let a = join("Ada", &dir);
-        a.session.pay_on_chain(command.clone()).unwrap();
-        a.session
-            .from_game(&json!({"t": "inspect", "item": item(7)}));
-        wait(&a.game, "done");
-        let claim = json!({"t": "claim", "items": [item(7)]});
-        a.session.from_game(&claim);
-        assert_eq!(wait(&a.game, "unsent")["item"], item(7));
-        assert_eq!(
-            wait(&a.game, "notice")["text"],
-            "Claim not posted: no funds"
-        );
-        a.session.from_game(&claim);
-        assert_eq!(
-            wait(&a.game, "notice")["text"],
-            "Your claim is final on the chain."
-        );
-        a.session.resend(now_ms() + 100 * RESEND_MS);
-        assert!(a.network.try_recv().is_err());
-        let sent = std::fs::read_to_string(&log).unwrap();
-        assert_eq!(sent.lines().count(), 2);
-        assert!(answer().wins(
-            &hunt()
-                .judge(sent.lines().last().unwrap().as_bytes())
-                .unwrap()
-        ));
     }
 }

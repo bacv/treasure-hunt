@@ -64,12 +64,6 @@ impl TreasureHunt {
         let store = Path::new(&context.instance_persistence_path);
         let session = Session::start(hunt, organiser, "Explorer", store, network)
             .map_err(|e| format!("cannot open the save folder: {e}"))?;
-        if let Ok(command) = std::env::var("GLASSWORKS_CLAIM_COMMAND") {
-            let words = command.split_whitespace().map(str::to_owned).collect();
-            session
-                .pay_on_chain(words)
-                .map_err(|e| format!("cannot start the claim payer: {e}"))?;
-        }
         if let Err(error) = node::connect(&session, packets) {
             session.link(&format!("offline: {error}"));
         }

@@ -167,9 +167,6 @@ func hear(message: Dictionary) -> void:
 		"sent":
 			if by_hash.has(message.item):
 				results[by_hash[message.item].id] = "sent"
-		"unsent":
-			if by_hash.has(message.item):
-				results[by_hash[message.item].id] = "worked"
 		"verdict":
 			if message.get("item") is String and by_hash.has(message.item):
 				var thing: Dictionary = by_hash[message.item]

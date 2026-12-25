@@ -55,7 +55,7 @@ func run() -> void:
 	check("works an item", await until(func() -> bool: return main.hunt.results.has(crate.id), 120.0), main.hunt.results)
 	main.claim([crate.id])
 	if main.argument("board"):
-		check("sees the claim on the board", await until(func() -> bool: return main.hud.log_box.get_children().any(func(l: Label) -> bool: return "is on the channel" in l.text) or main.crowned.begins_with("You"), 400.0), main.hud.log_box.get_child_count())
+		check("sees the claim on the board", await until(func() -> bool: return main.hud.log_box.get_children().any(func(l: Label) -> bool: return "is on the channel" in l.text) or main.crowned.begins_with("You"), 150.0), main.hud.log_box.get_child_count())
 	DirAccess.make_dir_recursive_absolute(main.argument("out"))
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [main.argument("out"), role])
