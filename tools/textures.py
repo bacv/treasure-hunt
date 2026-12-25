@@ -47,7 +47,7 @@ def shade(img, height, k=0.12):
 
 
 def save(name, img, alpha=None, rough=None):
-    a = np.clip(img, 0, 1)
+    a = np.clip(img, 0, 1) ** 0.80
     extra = alpha if alpha is not None else rough
     if extra is not None:
         a = np.dstack([a, np.clip(extra, 0, 1)])
@@ -179,7 +179,7 @@ def solid():
     ridge = noise(1.3, 4, stretch=(0.18, 1))
     save("bark", shade(mix(bark.transpose(1, 0, 2), flat([22, 18, 13]), ramp(ridge, 0.3, 1.4)), ridge, 0.3))
 
-    g = mix(flat([54, 66, 26]), flat([84, 74, 40]), ramp(noise(2.0), 0, 1.6))
+    g = mix(flat([84, 100, 42]), flat([112, 98, 58]), ramp(noise(2.0), 0, 1.6))
     g = mix(g, flat([92, 108, 40]), ramp(noise(0.9, 16), 0.6, 2) * 0.6)
     save("ground", shade(g * (1 + 0.16 * noise(0.4, 40))[..., None], noise(0.8, 20), 0.2))
     d, gravel = nd.distance_transform_edt(cracks(2600, 1.5) < 0.6), None
@@ -230,7 +230,7 @@ def foliage():
             d.line([(w / 2, h / 2), (w / 2 + r * np.cos(a), h / 2 + r * np.sin(a))], fill=(58, 46, 32, 255), width=5)
         for _ in range(420):
             a, r = rng.random() * 6.28, w * 0.40 * np.sqrt(rng.random())
-            leaf(d, w / 2 + r * np.cos(a), h / 2 + r * np.sin(a), rng.random() * 6.28, 70 + 34 * rng.random(), 17 + 8 * rng.random(), green_tone((40, 66, 18), (112, 140, 44)))
+            leaf(d, w / 2 + r * np.cos(a), h / 2 + r * np.sin(a), rng.random() * 6.28, 70 + 34 * rng.random(), 17 + 8 * rng.random(), green_tone((62, 92, 28), (142, 170, 62)))
 
     def ivy(d, w, h):
         for _ in range(9):
@@ -243,13 +243,13 @@ def foliage():
             d.line(pts, fill=(64, 48, 32, 255), width=6)
             for px, py in pts:
                 for _ in range(3):
-                    leaf(d, px, py, rng.random() * 6.28, 52 + 34 * rng.random(), 24 + 9 * rng.random(), green_tone((44, 78, 20), (126, 158, 48)))
+                    leaf(d, px, py, rng.random() * 6.28, 52 + 34 * rng.random(), 24 + 9 * rng.random(), green_tone((62, 98, 28), (146, 178, 60)))
 
     def grass(d, w, h):
         for _ in range(120):
             x = w * (0.12 + 0.76 * rng.random())
             ln, lean = h * (0.35 + 0.6 * rng.random()), rng.normal() * w * 0.13
-            c = green_tone((62, 84, 26), (142, 154, 62), 0.3)
+            c = green_tone((84, 112, 36), (164, 178, 78), 0.25)
             d.polygon([(x - 6, h), (x + 6, h), (x + lean * 0.4 + 4, h - ln * 0.6), (x + lean, h - ln), (x + lean * 0.4 - 4, h - ln * 0.6)], fill=c)
 
     def fern(d, w, h):
@@ -364,3 +364,153 @@ for _ in range(12):
     bn = bn - nd.gaussian_filter(bn, 1.6, mode="wrap")
     bn = bn.ravel().argsort().argsort().reshape(64, 64) / 4095 * 2 - 1
 Image.fromarray(((bn * 0.5 + 0.5) * 255).astype(np.uint8)).save(OUT / "bluenoise.png")
+
+
+def tiled(rows, cols, colours, grout=(70, 64, 54), wear=1.6, gap=2.4):
+    yy, xx = np.mgrid[0:N, 0:N].astype(float)
+    bh, bw = N / rows, N / cols
+    r, c = np.floor(yy / bh).astype(int) % rows, np.floor(xx / bw).astype(int) % cols
+    edge = np.minimum(np.minimum(yy % bh, bh - yy % bh), np.minimum(xx % bw, bw - xx % bw))
+    lines = 1 - ramp(edge, 0.8, gap)
+    pick = np.array(colours, float)[(r + c) % len(colours)] / 255
+    tone = rng.random((rows, cols))[r, c]
+    img = pick * (0.86 + 0.2 * tone)[..., None] * (1 + 0.03 * noise(1.2, 8))[..., None]
+    gone = (rng.random((rows, cols)) < 0.05)[r, c] * (1 - lines)
+    img = mix(img, flat([116, 104, 86]) * (1 + 0.12 * noise(0.8, 12))[..., None], gone)
+    img = mix(img, flat(grout), lines)
+    grime = ramp(noise(2.3, 1) + 0.3 * noise(1.0, 14), 0.2, wear)
+    img = mix(img, flat([64, 54, 38]), grime * 0.6)
+    split = cracks(9, 1.4) * ramp(noise(2.0), 0.4, 1.0)
+    return shade(mix(img, flat([24, 20, 16]), split * 0.7), -lines - gone * 0.8 - split, 0.10)
+
+
+def interiors():
+    save("tiles", tiled(12, 12, [(206, 208, 196)]))
+    save("checker", tiled(4, 4, [(196, 188, 168), (52, 50, 48)], gap=1.8, wear=2.0))
+    base = flat([214, 212, 204]) * (1 + 0.06 * noise(2.2) + 0.04 * noise(0.8, 20))[..., None]
+    under = mix(flat([120, 84, 60]), flat([74, 48, 34]), ramp(noise(1.2, 8), -1, 1.4))
+    img, m = peel(base, under, 1.25, 0.10)
+    img = mix(img, under, ramp(noise(0.9, 16, 120), 1.7, 2.1))
+    img = mix(img, flat([96, 72, 52]), ramp(noise(1.9, 2, stretch=(0.12, 1)), 1.0, 2.6) * 0.5)
+    save("paint", shade(img, noise(1.0, 16) * 0.3 - m * 0.5))
+    worn = planks(5, (196, 186, 166), (128, 112, 90))
+    save("timber", worn)
+    herring = planks(12, (142, 96, 58), (82, 52, 30), gap=1.6)
+    cut = (np.mgrid[0:N, 0:N][1] // (N // 4) + np.mgrid[0:N, 0:N][0] // (N // 12)) % 4
+    seam = 1 - ramp(np.minimum(np.mgrid[0:N, 0:N][1] % (N // 4), 4).astype(float), 0, 3)
+    save("parquet", mix(herring * (0.86 + 0.09 * cut)[..., None], flat([18, 12, 8]), seam * 0.8))
+    save("sand", concrete((190, 166, 120), (150, 124, 82), 1, 0.1))
+    save("burlap", shade(flat([158, 132, 92]) * (1 + 0.10 * np.sin(np.arange(N) / N * 2 * np.pi * 90)[None, :] + 0.10 * np.sin(np.arange(N) / N * 2 * np.pi * 90)[:, None])[..., None] * (1 + 0.12 * noise(2.2))[..., None], noise(1.4, 6)))
+
+
+def marks():
+    sheet = Image.new("RGBA", (1024, 512), (0, 0, 0, 0))
+    ink = (236, 232, 220, 255)
+    for i, name in enumerate(("circle", "cross", "arrow", "eye", "star", "wave")):
+        im = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        c, w = 256, 34
+        if name == "circle":
+            d.ellipse((96, 96, 416, 416), outline=ink, width=w)
+        elif name == "cross":
+            d.line((110, 110, 402, 402), fill=ink, width=w)
+            d.line((402, 110, 110, 402), fill=ink, width=w)
+        elif name == "arrow":
+            d.line((c, 430, c, 100), fill=ink, width=w)
+            d.line((c, 90, 140, 220), fill=ink, width=w)
+            d.line((c, 90, 372, 220), fill=ink, width=w)
+        elif name == "eye":
+            d.arc((60, 130, 452, 480), 205, 335, fill=ink, width=w)
+            d.arc((60, 32, 452, 382), 25, 155, fill=ink, width=w)
+            d.ellipse((206, 206, 306, 306), fill=ink)
+        elif name == "star":
+            pts = [(c + 190 * np.sin(k * 4 * np.pi / 5), 270 - 190 * np.cos(k * 4 * np.pi / 5)) for k in range(6)]
+            d.line(pts, fill=ink, width=w - 6)
+        else:
+            for off in (-80, 60):
+                d.line([(70 + k * 6, c + off + 54 * np.sin(k / 62 * 4 * np.pi)) for k in range(63)], fill=ink, width=w)
+        a = np.asarray(im).astype(float)
+        yy, xx = np.mgrid[0:512, 0:512].astype(float)
+        ny, nx = 7 * noise(2.4, 1), 7 * noise(2.4, 1)
+        alpha = nd.map_coordinates(a[..., 3], [yy + ny, xx + nx], order=1) * ramp(noise(0.9, 10), -1.9, -0.7)
+        tile = Image.fromarray(np.dstack([np.full((512, 512, 3), 232.0), alpha]).astype(np.uint8)).resize((256, 256), Image.LANCZOS)
+        sheet.paste(tile, ((i % 4) * 256, (i // 4) * 256))
+    sheet.save(OUT / "marks.png")
+
+
+interiors()
+marks()
+
+
+def throwup(word, fill, dark, line, back):
+    big = Image.new("RGBA", (2048, 1024), (0, 0, 0, 0))
+    size = int(1500 / max(3.2, len(word)))
+    x, glyphs = 150, []
+    for ch in word:
+        f = ImageFont.truetype(FONT, int(size * rng.uniform(1.0, 1.3)))
+        im = Image.new("L", (900, 1000), 0)
+        ImageDraw.Draw(im).text((450, 500), ch, font=f, fill=255, stroke_width=26, stroke_fill=255, anchor="mm")
+        im = im.rotate(rng.uniform(-13, 13), resample=Image.BICUBIC)
+        box = im.getbbox()
+        glyphs.append((im.crop(box), int(x), int(512 - (box[3] - box[1]) / 2 + rng.uniform(-50, 50))))
+        x += (box[2] - box[0]) * 0.80
+    shift = int((2048 - x) / 2) - 40
+
+    def layer(grow, colour, off=(0, 0)):
+        mask = Image.new("L", big.size, 0)
+        for g, gx, gy in glyphs:
+            mask.paste(255, (gx + shift + off[0], gy + off[1]), g)
+        if grow:
+            mask = mask.filter(ImageFilter.GaussianBlur(grow / 2)).point(lambda v: 255 if v > 26 else 0)
+        big.paste(Image.new("RGBA", big.size, colour), (0, 0), mask)
+
+    layer(70, back)
+    layer(26, line, (26, 30))
+    for g, gx, gy in glyphs:
+        at = (gx + shift, gy)
+        ring = Image.new("L", big.size, 0)
+        ring.paste(255, at, g)
+        fat = ring.filter(ImageFilter.GaussianBlur(9)).point(lambda v: 255 if v > 26 else 0)
+        big.paste(Image.new("RGBA", big.size, line), (0, 0), fat)
+        shade_y = np.linspace(0, 1, big.size[1])[:, None]
+        t = np.clip((shade_y - 0.28) / 0.45, 0, 1)
+        grad = np.array(fill[:3]) * (1 - t[..., None]) + np.array(dark[:3]) * t[..., None]
+        grad = np.dstack([np.broadcast_to(grad, (big.size[1], big.size[0], 3)), np.full((big.size[1], big.size[0]), 255.0)])
+        big.paste(Image.fromarray(grad.astype(np.uint8)), (0, 0), ring)
+        shine = Image.new("L", big.size, 0)
+        shine.paste(255, (at[0] - 10, at[1] - 14), g)
+        inner = ring.filter(ImageFilter.GaussianBlur(14)).point(lambda v: 255 if v > 236 else 0)
+        edge = np.asarray(inner).astype(int) - np.asarray(shine.filter(ImageFilter.GaussianBlur(14)).point(lambda v: 255 if v > 244 else 0)).astype(int)
+        big.paste(Image.new("RGBA", big.size, (255, 255, 255, 255)), (0, 0), Image.fromarray((np.clip(edge, 0, 255) * 0.75).astype(np.uint8)))
+    a = np.asarray(big.resize((1024, 512), Image.LANCZOS)).astype(float)
+    ny, nx = np.tile(5 * noise(2.6, 1), 2), np.tile(5 * noise(2.6, 1), 2)
+    yy, xx = np.mgrid[0:512, 0:1024].astype(float)
+    a = np.dstack([nd.map_coordinates(a[..., k], [yy + ny, xx + nx], order=1) for k in range(4)])
+    for px in rng.integers(120, 900, 14):
+        col = np.nonzero(a[:, px, 3] > 200)[0]
+        if len(col):
+            end = min(511, col[-1] + rng.integers(20, 110))
+            a[col[-1] - 4:end, px - 2:px + 2] = (*line[:3], 235)
+    wear = np.tile(ramp(noise(1.1, 6) + 0.5 * noise(2.2), -2.2, -1.0), 2)
+    a[..., 3] *= wear
+    return bleed(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))).resize((1024, 512), Image.LANCZOS)
+
+
+def murals():
+    specs = [
+        ("HOME", (240, 110, 180, 255), (196, 34, 112, 255), (58, 12, 40, 255), (240, 236, 238, 255)),
+        ("EMBER", (252, 196, 70, 255), (222, 70, 24, 255), (52, 18, 12, 255), (170, 214, 226, 255)),
+        ("NOVA", (130, 226, 232, 255), (22, 108, 168, 255), (12, 24, 52, 255), (238, 238, 226, 255)),
+        ("ASH9", (214, 214, 210, 255), (112, 116, 122, 255), (20, 20, 24, 255), (216, 70, 52, 255)),
+        ("SODA", (166, 232, 122, 255), (30, 130, 70, 255), (12, 40, 26, 255), (246, 224, 120, 255)),
+        ("GLOW", (206, 150, 246, 255), (96, 42, 168, 255), (28, 12, 54, 255), (250, 214, 130, 255)),
+    ]
+    sheet = Image.new("RGBA", (2048, 1536), (0, 0, 0, 0))
+    for i, spec in enumerate(specs):
+        art = throwup(*spec)
+        art = art.crop(art.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()).resize((1000, 488), Image.LANCZOS)
+        sheet.paste(art, ((i % 2) * 1024 + 12, (i // 2) * 512 + 12))
+    sheet.save(OUT / "murals.png")
+
+
+murals()

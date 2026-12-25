@@ -1,0 +1,6747 @@
+{
+ "doors": [
+  {
+   "a": 0,
+   "axis": "z",
+   "b": 1,
+   "kind": "door",
+   "pos": [
+    220,
+    0,
+    0
+   ],
+   "width": 56
+  },
+  {
+   "a": 1,
+   "axis": "x",
+   "b": 2,
+   "kind": "door",
+   "pos": [
+    474,
+    0,
+    -159
+   ],
+   "width": 24
+  },
+  {
+   "a": 2,
+   "axis": "x",
+   "b": 3,
+   "kind": "door",
+   "pos": [
+    499,
+    0,
+    -279
+   ],
+   "width": 24
+  },
+  {
+   "a": 2,
+   "axis": "z",
+   "b": 4,
+   "kind": "door",
+   "pos": [
+    648,
+    0,
+    -240
+   ],
+   "width": 24
+  },
+  {
+   "a": 3,
+   "axis": "z",
+   "b": 5,
+   "kind": "door",
+   "pos": [
+    401,
+    0,
+    -375
+   ],
+   "width": 24
+  },
+  {
+   "a": 5,
+   "axis": "x",
+   "b": 6,
+   "kind": "door",
+   "pos": [
+    321,
+    0,
+    -501
+   ],
+   "width": 24
+  },
+  {
+   "a": 6,
+   "axis": "x",
+   "b": 7,
+   "kind": "door",
+   "pos": [
+    389,
+    0,
+    -631
+   ],
+   "width": 24
+  },
+  {
+   "a": 6,
+   "axis": "z",
+   "b": 8,
+   "kind": "door",
+   "pos": [
+    224,
+    0,
+    -563
+   ],
+   "width": 24
+  },
+  {
+   "a": 7,
+   "axis": "z",
+   "b": 9,
+   "kind": "door",
+   "pos": [
+    305,
+    0,
+    -719
+   ],
+   "width": 24
+  },
+  {
+   "a": 4,
+   "axis": "x",
+   "b": 10,
+   "kind": "door",
+   "pos": [
+    741,
+    0,
+    -332
+   ],
+   "width": 24
+  },
+  {
+   "a": 10,
+   "axis": "z",
+   "b": 11,
+   "kind": "door",
+   "pos": [
+    814,
+    0,
+    -349
+   ],
+   "width": 24
+  },
+  {
+   "a": 7,
+   "axis": "z",
+   "b": 12,
+   "kind": "door",
+   "pos": [
+    495,
+    0,
+    -727
+   ],
+   "width": 24
+  },
+  {
+   "a": 0,
+   "axis": "x",
+   "b": 13,
+   "kind": "climb",
+   "pos": [
+    -28,
+    0,
+    100
+   ],
+   "width": 24
+  }
+ ],
+ "greenery": [
+  {
+   "kind": "grass",
+   "pos": [
+    217,
+    0,
+    -29
+   ],
+   "room": 0,
+   "scale": 5
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    -217,
+    0,
+    -16
+   ],
+   "room": 0,
+   "scale": 12
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    205,
+    0,
+    97
+   ],
+   "room": 0,
+   "scale": 11
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    414,
+    0,
+    28
+   ],
+   "room": 1,
+   "scale": 11
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    223,
+    0,
+    -122
+   ],
+   "room": 1,
+   "scale": 9
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    331,
+    0,
+    -156
+   ],
+   "room": 1,
+   "scale": 7
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    275,
+    0,
+    28
+   ],
+   "room": 1,
+   "scale": 8
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    487,
+    0,
+    -135
+   ],
+   "room": 1,
+   "scale": 6
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    304,
+    0,
+    28
+   ],
+   "room": 1,
+   "scale": 13
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    487,
+    0,
+    -90
+   ],
+   "room": 1,
+   "scale": 13
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    487,
+    0,
+    5
+   ],
+   "room": 1,
+   "scale": 13
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    223,
+    0,
+    -19
+   ],
+   "room": 1,
+   "scale": 6
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    487,
+    0,
+    5
+   ],
+   "room": 1,
+   "scale": 9
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    645,
+    0,
+    -178
+   ],
+   "room": 2,
+   "scale": 6
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    645,
+    0,
+    -210
+   ],
+   "room": 2,
+   "scale": 5
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    645,
+    0,
+    -276
+   ],
+   "room": 2,
+   "scale": 5
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    594,
+    0,
+    -162
+   ],
+   "room": 2,
+   "scale": 10
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    408,
+    0,
+    -396
+   ],
+   "room": 3,
+   "scale": 6
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    449,
+    0,
+    -282
+   ],
+   "room": 3,
+   "scale": 6
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    538,
+    0,
+    -355
+   ],
+   "room": 3,
+   "scale": 12
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    731,
+    0,
+    -205
+   ],
+   "room": 4,
+   "scale": 10
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    755,
+    0,
+    -297
+   ],
+   "room": 4,
+   "scale": 9
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    653,
+    0,
+    -205
+   ],
+   "room": 4,
+   "scale": 7
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    651,
+    0,
+    -295
+   ],
+   "room": 4,
+   "scale": 11
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    651,
+    0,
+    -234
+   ],
+   "room": 4,
+   "scale": 8
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    755,
+    0,
+    -321
+   ],
+   "room": 4,
+   "scale": 5
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    755,
+    0,
+    -324
+   ],
+   "room": 4,
+   "scale": 11
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    755,
+    0,
+    -303
+   ],
+   "room": 4,
+   "scale": 9
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    651,
+    0,
+    -209
+   ],
+   "room": 4,
+   "scale": 10
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    651,
+    0,
+    -220
+   ],
+   "room": 4,
+   "scale": 10
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    326,
+    0,
+    -354
+   ],
+   "room": 5,
+   "scale": 6
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    244,
+    0,
+    -393
+   ],
+   "room": 5,
+   "scale": 9
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    324,
+    0,
+    -354
+   ],
+   "room": 5,
+   "scale": 13
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    398,
+    0,
+    -422
+   ],
+   "room": 5,
+   "scale": 8
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    274,
+    0,
+    -498
+   ],
+   "room": 5,
+   "scale": 13
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    363,
+    0,
+    -498
+   ],
+   "room": 5,
+   "scale": 6
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    309,
+    0,
+    -354
+   ],
+   "room": 5,
+   "scale": 6
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    330,
+    0,
+    -628
+   ],
+   "room": 6,
+   "scale": 9
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    356,
+    0,
+    -628
+   ],
+   "room": 6,
+   "scale": 11
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    227,
+    0,
+    -582
+   ],
+   "room": 6,
+   "scale": 6
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    337,
+    0,
+    -628
+   ],
+   "room": 6,
+   "scale": 5
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    471,
+    0,
+    -627
+   ],
+   "room": 6,
+   "scale": 10
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    405,
+    0,
+    -504
+   ],
+   "room": 6,
+   "scale": 9
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    267,
+    0,
+    -628
+   ],
+   "room": 6,
+   "scale": 7
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    227,
+    0,
+    -624
+   ],
+   "room": 6,
+   "scale": 7
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    227,
+    0,
+    -554
+   ],
+   "room": 6,
+   "scale": 6
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    471,
+    0,
+    -599
+   ],
+   "room": 6,
+   "scale": 11
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    233,
+    0,
+    -628
+   ],
+   "room": 6,
+   "scale": 5
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    471,
+    0,
+    -628
+   ],
+   "room": 6,
+   "scale": 7
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    308,
+    0,
+    -667
+   ],
+   "room": 7,
+   "scale": 10
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    492,
+    0,
+    -689
+   ],
+   "room": 7,
+   "scale": 10
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    420,
+    0,
+    -788
+   ],
+   "room": 7,
+   "scale": 10
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    365,
+    0,
+    -634
+   ],
+   "room": 7,
+   "scale": 7
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    308,
+    0,
+    -716
+   ],
+   "room": 7,
+   "scale": 12
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    434,
+    0,
+    -634
+   ],
+   "room": 7,
+   "scale": 9
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    308,
+    0,
+    -722
+   ],
+   "room": 7,
+   "scale": 11
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    492,
+    0,
+    -768
+   ],
+   "room": 7,
+   "scale": 5
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    77,
+    0,
+    -502
+   ],
+   "room": 8,
+   "scale": 9
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    98,
+    0,
+    -499
+   ],
+   "room": 8,
+   "scale": 10
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    221,
+    0,
+    -537
+   ],
+   "room": 8,
+   "scale": 12
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    190,
+    0,
+    -623
+   ],
+   "room": 8,
+   "scale": 11
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    77,
+    0,
+    -592
+   ],
+   "room": 8,
+   "scale": 5
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    77,
+    0,
+    -604
+   ],
+   "room": 8,
+   "scale": 11
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    174,
+    0,
+    -499
+   ],
+   "room": 8,
+   "scale": 5
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    221,
+    0,
+    -550
+   ],
+   "room": 8,
+   "scale": 11
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    99,
+    0,
+    -499
+   ],
+   "room": 8,
+   "scale": 12
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    196,
+    0,
+    -623
+   ],
+   "room": 8,
+   "scale": 5
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    259,
+    0,
+    -786
+   ],
+   "room": 9,
+   "scale": 13
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    302,
+    0,
+    -778
+   ],
+   "room": 9,
+   "scale": 5
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    208,
+    0,
+    -652
+   ],
+   "room": 9,
+   "scale": 6
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    811,
+    0,
+    -374
+   ],
+   "room": 10,
+   "scale": 9
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    727,
+    0,
+    -360
+   ],
+   "room": 10,
+   "scale": 7
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    768,
+    0,
+    -335
+   ],
+   "room": 10,
+   "scale": 10
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    953,
+    0,
+    -364
+   ],
+   "room": 11,
+   "scale": 12
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    817,
+    0,
+    -251
+   ],
+   "room": 11,
+   "scale": 11
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    961,
+    0,
+    -277
+   ],
+   "room": 11,
+   "scale": 6
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    957,
+    0,
+    -364
+   ],
+   "room": 11,
+   "scale": 11
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    914,
+    0,
+    -364
+   ],
+   "room": 11,
+   "scale": 6
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    961,
+    0,
+    -250
+   ],
+   "room": 11,
+   "scale": 5
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    922,
+    0,
+    -250
+   ],
+   "room": 11,
+   "scale": 6
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    941,
+    0,
+    -250
+   ],
+   "room": 11,
+   "scale": 5
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    882,
+    0,
+    -364
+   ],
+   "room": 11,
+   "scale": 10
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    961,
+    0,
+    -268
+   ],
+   "room": 11,
+   "scale": 8
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    817,
+    0,
+    -359
+   ],
+   "room": 11,
+   "scale": 6
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    622,
+    0,
+    -748
+   ],
+   "room": 12,
+   "scale": 6
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    501,
+    0,
+    -790
+   ],
+   "room": 12,
+   "scale": 9
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    572,
+    0,
+    -666
+   ],
+   "room": 12,
+   "scale": 9
+  },
+  {
+   "kind": "moss",
+   "pos": [
+    550,
+    0,
+    -666
+   ],
+   "room": 12,
+   "scale": 10
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    498,
+    0,
+    -700
+   ],
+   "room": 12,
+   "scale": 8
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    277,
+    0,
+    140
+   ],
+   "room": 13,
+   "scale": 5
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    223,
+    0,
+    134
+   ],
+   "room": 13,
+   "scale": 5
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    327,
+    0,
+    171
+   ],
+   "room": 13,
+   "scale": 5
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    97,
+    0,
+    194
+   ],
+   "room": 13,
+   "scale": 8
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    308,
+    0,
+    160
+   ],
+   "room": 13,
+   "scale": 5
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    -13,
+    0,
+    163
+   ],
+   "room": 13,
+   "scale": 9
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    230,
+    0,
+    131
+   ],
+   "room": 13,
+   "scale": 8
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    100,
+    0,
+    180
+   ],
+   "room": 13,
+   "scale": 5
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    86,
+    0,
+    167
+   ],
+   "room": 13,
+   "scale": 5
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    -101,
+    0,
+    151
+   ],
+   "room": 13,
+   "scale": 5
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    253,
+    0,
+    164
+   ],
+   "room": 13,
+   "scale": 10
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    159,
+    0,
+    138
+   ],
+   "room": 13,
+   "scale": 13
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    -30,
+    0,
+    184
+   ],
+   "room": 13,
+   "scale": 8
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    80,
+    0,
+    194
+   ],
+   "room": 13,
+   "scale": 9
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    -195,
+    0,
+    127
+   ],
+   "room": 13,
+   "scale": 11
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    3,
+    0,
+    179
+   ],
+   "room": 13,
+   "scale": 12
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    -101,
+    0,
+    150
+   ],
+   "room": 13,
+   "scale": 6
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    -153,
+    0,
+    184
+   ],
+   "room": 13,
+   "scale": 9
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    -119,
+    0,
+    110
+   ],
+   "room": 13,
+   "scale": 12
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    -92,
+    0,
+    136
+   ],
+   "room": 13,
+   "scale": 10
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    -35,
+    0,
+    161
+   ],
+   "room": 13,
+   "scale": 10
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    213,
+    0,
+    152
+   ],
+   "room": 13,
+   "scale": 5
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    226,
+    0,
+    149
+   ],
+   "room": 13,
+   "scale": 7
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    -118,
+    0,
+    110
+   ],
+   "room": 13,
+   "scale": 11
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    -13,
+    0,
+    194
+   ],
+   "room": 13,
+   "scale": 12
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    -116,
+    0,
+    161
+   ],
+   "room": 13,
+   "scale": 6
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    64,
+    0,
+    191
+   ],
+   "room": 13,
+   "scale": 5
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    26,
+    0,
+    112
+   ],
+   "room": 13,
+   "scale": 7
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    107,
+    0,
+    112
+   ],
+   "room": 13,
+   "scale": 6
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    257,
+    0,
+    150
+   ],
+   "room": 13,
+   "scale": 10
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    -48,
+    0,
+    126
+   ],
+   "room": 13,
+   "scale": 10
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    -20,
+    0,
+    197
+   ],
+   "room": 13,
+   "scale": 9
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    70,
+    0,
+    118
+   ],
+   "room": 13,
+   "scale": 10
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    38,
+    0,
+    195
+   ],
+   "room": 13,
+   "scale": 9
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    18,
+    0,
+    183
+   ],
+   "room": 13,
+   "scale": 11
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    238,
+    0,
+    134
+   ],
+   "room": 13,
+   "scale": 10
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    151,
+    0,
+    181
+   ],
+   "room": 13,
+   "scale": 13
+  },
+  {
+   "kind": "fern",
+   "pos": [
+    67,
+    0,
+    156
+   ],
+   "room": 13,
+   "scale": 5
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    221,
+    0,
+    195
+   ],
+   "room": 13,
+   "scale": 5
+  },
+  {
+   "kind": "grass",
+   "pos": [
+    113,
+    0,
+    112
+   ],
+   "room": 13,
+   "scale": 9
+  }
+ ],
+ "items": [
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "70c77d11544705a07601bacd75decc61e0cde114d9deca88d0841f7bdf52165a",
+   "id": "r00.i00",
+   "kind": "crate",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    185,
+    0,
+    -28
+   ],
+   "room": 0,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "18dad7c3adc6fc2469c6ffa5f15e81d23b8a715636ebebe1d5c3908c236a79b5",
+   "id": "r00.i01",
+   "kind": "crate",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    -37,
+    0,
+    -23
+   ],
+   "room": 0,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "red",
+   "explorable": true,
+   "hash": "169f11875a36fcb02b9ae884b4194bad9e206885a771ba642b3ad0b6882f30e0",
+   "id": "r00.i02",
+   "kind": "barrel",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    -74,
+    0,
+    -57
+   ],
+   "room": 0,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "a80db2b4d239ed6f8abb96163844f3843c52cc4d1e612a955a2039621d21defa",
+   "id": "r00.i03",
+   "kind": "barrel",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    -53,
+    0,
+    63
+   ],
+   "room": 0,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "6408fdeb8a4e09ee73bab166a9e2dddd52d8140f3b183494e22d764e31aee648",
+   "id": "r00.i04",
+   "kind": "handcart",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    -84,
+    0,
+    68
+   ],
+   "room": 0,
+   "size": [
+    15,
+    10,
+    9
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "e0a3c769d99c3555ca2d2dc481d9787471958a6b6271b0e56a18112ca3601c14",
+   "id": "r00.i05",
+   "kind": "mould_rack",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    135,
+    0,
+    62
+   ],
+   "room": 0,
+   "size": [
+    22,
+    18,
+    8
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "green",
+   "explorable": true,
+   "hash": "d4a162dcc61350b1c181a164828aee13e8ed81a1840109444210a93fc42ba550",
+   "id": "r00.i06",
+   "kind": "mould_rack",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    8,
+    0,
+    35
+   ],
+   "room": 0,
+   "size": [
+    22,
+    18,
+    8
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "b387dfc9bc1d21fa66dfa95ac40990f6ef4c2696657fbd2ea3756969f04f8d49",
+   "id": "r00.i07",
+   "kind": "crate",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    215,
+    0,
+    55
+   ],
+   "room": 0,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "a07b8a0d21eda0f8217d2818b3f69cf51d407dfe603d522e44f3196200432708",
+   "id": "r00.i08",
+   "kind": "crate",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    -150,
+    0,
+    -95
+   ],
+   "room": 0,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "69275916fa34e86c50a6e1082a1dea74675401300be58b473079199aa743c50d",
+   "id": "r00.i09",
+   "kind": "crate",
+   "mark": "arrow",
+   "on": "r00.i08",
+   "pos": [
+    -150,
+    6,
+    -95
+   ],
+   "room": 0,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "fe1b8bf4ed32f38067fa996609fe84bd95ba10ce98fb28504ebd0c76a1313cf7",
+   "id": "r00.i10",
+   "kind": "crate",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    198,
+    0,
+    -95
+   ],
+   "room": 0,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "red",
+   "explorable": true,
+   "hash": "c5c16065d5d74556f96e1fe6a84a540178ed24ad8e4c7cb29584a90bd0e4017c",
+   "id": "r00.i11",
+   "kind": "crate",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    -30,
+    0,
+    -95
+   ],
+   "room": 0,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "f9bdbb9ba32d92fef1b8e1aef898f8b73475cf739469942efbf2390b456ad922",
+   "id": "r00.i12",
+   "kind": "crate",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    -52,
+    0,
+    95
+   ],
+   "room": 0,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "black",
+   "explorable": true,
+   "hash": "f43488f103823942e0fbd8a54e079fefe3cff8b854dd97d6c866049d415f1f9c",
+   "id": "r00.i13",
+   "kind": "shelf",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    100,
+    0,
+    -96
+   ],
+   "room": 0,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "b58f35efa6a15b675010497455e9a68c70538512ca8ced1020647e0597a1faa7",
+   "id": "r00.i14",
+   "kind": "shelf",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    189,
+    0,
+    96
+   ],
+   "room": 0,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "c26828b07336d254606df16292363f75d82d7d01e7d33bf9364f5d7dbc02c26e",
+   "id": "r00.i15",
+   "kind": "workbench",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    57,
+    0,
+    94
+   ],
+   "room": 0,
+   "size": [
+    24,
+    9,
+    9
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "ec870c9c3357a4fc884e6fba193ccd3fc0da7064fb6ca070d240469f960af39c",
+   "id": "r00.i16",
+   "kind": "barrel",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    -87,
+    0,
+    96
+   ],
+   "room": 0,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "30b1b29de2973cf14e80e320076e6f3d2036e79aaeb630593bc7af7ce865783e",
+   "id": "r00.i17",
+   "kind": "barrel",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    -138,
+    0,
+    96
+   ],
+   "room": 0,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "ef7074b750c5ac5005052e0df7787124efe6633f452032dcb0b435cb248b88a9",
+   "id": "r00.i18",
+   "kind": "locker",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    116,
+    0,
+    96
+   ],
+   "room": 0,
+   "size": [
+    9,
+    19,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "d64b51604443717d514da33625dec44125dcb1e2cc3107a2a03f3d8e05517fbd",
+   "id": "r00.i19",
+   "kind": "locker",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    216,
+    0,
+    -57
+   ],
+   "room": 0,
+   "size": [
+    9,
+    19,
+    6
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "03ea6ad803d353087b9cf28b522835f1f522bc31efa83640521a4fee42eda371",
+   "id": "r01.i00",
+   "kind": "crate",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    452,
+    0,
+    -25
+   ],
+   "room": 1,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "f3bbe130645a270d5103ac5a9ab6cb06ba0799416d3092505b35a7fc367a6d88",
+   "id": "r01.i01",
+   "kind": "crate",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    363,
+    0,
+    -110
+   ],
+   "room": 1,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "21543b835190a4c51a00a8ceb4ee1e2c11a9e32bb55f210f4589746a815f1473",
+   "id": "r01.i02",
+   "kind": "crate",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    413,
+    0,
+    -18
+   ],
+   "room": 1,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "71f0fb0416cb8a8be3206c0cb4307827ed7ea8c68adb9c9ef7f405c5fd5fc939",
+   "id": "r01.i03",
+   "kind": "crate",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    374,
+    0,
+    -13
+   ],
+   "room": 1,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "red",
+   "explorable": true,
+   "hash": "982bf40637cf499a8c041fa8d7c41b53ec80f4e0b38f14ec76eb07c6a8d87888",
+   "id": "r01.i04",
+   "kind": "crate",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    417,
+    0,
+    -120
+   ],
+   "room": 1,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "e037f433deb00cf74f25eb6ea543e5a0a2cd60446ebec5d3f34d85a93e41aeae",
+   "id": "r01.i05",
+   "kind": "crate",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    286,
+    0,
+    -94
+   ],
+   "room": 1,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "375640bef644dd2102c2d77eae1277d97ccf5a892314b5d5c116b23d5d52f064",
+   "id": "r01.i06",
+   "kind": "crate",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    439,
+    0,
+    7
+   ],
+   "room": 1,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "f5ffbee0672a99966850a8fa4988f8e8f1e7a203ab6ff3a3db21a7216232c448",
+   "id": "r01.i07",
+   "kind": "crate",
+   "mark": "circle",
+   "on": "r01.i06",
+   "pos": [
+    439,
+    6,
+    7
+   ],
+   "room": 1,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "4b1ed6d73c33b5492be99a611160b03c866f3b89b12667a88c0feb30927a39d8",
+   "id": "r01.i08",
+   "kind": "crate",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    251,
+    0,
+    -65
+   ],
+   "room": 1,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "1a4a442a1c155d1474d1c1ed7a330a584486df800c760bcfc8bdf370d5128620",
+   "id": "r01.i09",
+   "kind": "crate",
+   "mark": "arrow",
+   "on": "r01.i08",
+   "pos": [
+    251,
+    6,
+    -65
+   ],
+   "room": 1,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "ad022706d3d4ead74809748865a6328175cbc28a3757ac0cc5008cdb0856a7c3",
+   "id": "r01.i10",
+   "kind": "crate",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    314,
+    0,
+    -13
+   ],
+   "room": 1,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "533fa9c528bcd8b34187eb54c113bf873d4d75dad8d1449984b07a03f07d5851",
+   "id": "r01.i11",
+   "kind": "crate",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    297,
+    0,
+    -123
+   ],
+   "room": 1,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "red",
+   "explorable": true,
+   "hash": "1e1e3de9f78b6f0d935a6736eb5710a504a54f57caa12fac648092f73a300700",
+   "id": "r01.i12",
+   "kind": "crate",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    331,
+    0,
+    -70
+   ],
+   "room": 1,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "22fa07910df26c16d17e86f53837a34de9ea2d011494da0fa7c8596159621672",
+   "id": "r01.i13",
+   "kind": "crate",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    313,
+    0,
+    -35
+   ],
+   "room": 1,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "0bab3e69ec4e4eda701a6f033cc6876970b65b1c76f3fb14aa36fd84d60a80e6",
+   "id": "r01.i14",
+   "kind": "barrel",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    397,
+    0,
+    9
+   ],
+   "room": 1,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "red",
+   "explorable": true,
+   "hash": "3b010aaf9f2d96727ed34cdc0a332a81f68c645a15b571c01c5f6d26d113a6b7",
+   "id": "r01.i15",
+   "kind": "barrel",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    255,
+    0,
+    -41
+   ],
+   "room": 1,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "8a12b88c032f36fece5e39261958e8cd7a6eb11fb828411857b27879bcab8512",
+   "id": "r01.i16",
+   "kind": "barrel",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    381,
+    0,
+    -143
+   ],
+   "room": 1,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "a81f8a7f155fbe93fd578574c370e3a776ded5e4a4b0731f5a4f9f61c1d8044b",
+   "id": "r01.i17",
+   "kind": "pallet_stack",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    281,
+    0,
+    -45
+   ],
+   "room": 1,
+   "size": [
+    12,
+    8,
+    10
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "d66ae936cd107b438d344f715a6ad0c9bdda4b522bf452839d55afe5fca004e2",
+   "id": "r01.i18",
+   "kind": "pallet_stack",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    274,
+    0,
+    -9
+   ],
+   "room": 1,
+   "size": [
+    12,
+    8,
+    10
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "a7a64a5997afc83fe7f5c4128c3868f6d0ca08a6b86587cf6718a9ad953e35ff",
+   "id": "r01.i19",
+   "kind": "pallet_stack",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    417,
+    0,
+    -49
+   ],
+   "room": 1,
+   "size": [
+    12,
+    8,
+    10
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "30767fa59ac3a60f42db1915c251056da5e6c65c662f0d9d3c577d96c77111f5",
+   "id": "r01.i20",
+   "kind": "pallet_stack",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    342,
+    0,
+    -115
+   ],
+   "room": 1,
+   "size": [
+    12,
+    8,
+    10
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "42c2687fdb7991355417491219f5535567afdb4902b75cbb035ec98b79f2a624",
+   "id": "r01.i21",
+   "kind": "pallet_stack",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    468,
+    0,
+    -63
+   ],
+   "room": 1,
+   "size": [
+    12,
+    8,
+    10
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "f65f93fd1c904c92e1cd7c30ebd17008b8e456ad9fe86b2d58186be192d36515",
+   "id": "r01.i22",
+   "kind": "handcart",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    468,
+    0,
+    14
+   ],
+   "room": 1,
+   "size": [
+    15,
+    10,
+    9
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "d55e29488ac2696dbe61fd01aee943ed8fd0b3a80b3cf1027adfff453ac2d635",
+   "id": "r01.i23",
+   "kind": "shelf",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    431,
+    0,
+    -155
+   ],
+   "room": 1,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "1c6847763198b408c0249e6b817d45cd23fdbcdb41a27115dbcd4b356747bd5b",
+   "id": "r01.i24",
+   "kind": "shelf",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    278,
+    0,
+    -155
+   ],
+   "room": 1,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "8e52d5d350544d32552201f4d83abf28d9efde3fa0ebde82d893fce6ee303c9d",
+   "id": "r01.i25",
+   "kind": "shelf",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    423,
+    0,
+    27
+   ],
+   "room": 1,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "green",
+   "explorable": true,
+   "hash": "03ed62ea52c93f521f0d7980313ffbe0ae5f80ce518a0d5028c6a1c3ad589dfe",
+   "id": "r01.i26",
+   "kind": "shelf",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    235,
+    0,
+    -155
+   ],
+   "room": 1,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "black",
+   "explorable": true,
+   "hash": "3b7ec3f838d25d75b21818e00b89193a4372f3ed2ba3f7197b8973bc9ece5f0a",
+   "id": "r01.i27",
+   "kind": "shelf",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    329,
+    0,
+    -155
+   ],
+   "room": 1,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "2120ad61ed31f88cfc39b0c17cb9279e1a0f12a5fa7a1c72e2ab2e5d4ac90b24",
+   "id": "r01.i28",
+   "kind": "shelf",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    387,
+    0,
+    27
+   ],
+   "room": 1,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "fab478b201c62d00004538322883c950f328723241bce4f82d9b37de10084679",
+   "id": "r01.i29",
+   "kind": "pallet_stack",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    256,
+    0,
+    25
+   ],
+   "room": 1,
+   "size": [
+    12,
+    8,
+    10
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "8e13c3db5c2382e48dda662791514985a3c8355aa6d121c5b2c493032ade5057",
+   "id": "r01.i30",
+   "kind": "pallet_stack",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    226,
+    0,
+    -57
+   ],
+   "room": 1,
+   "size": [
+    12,
+    8,
+    10
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "c5e6f90a0fad0de8b2112364b7d23cde3e6fe054ae04a9716d87211f83f38c6b",
+   "id": "r01.i31",
+   "kind": "pallet_stack",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    284,
+    0,
+    25
+   ],
+   "room": 1,
+   "size": [
+    12,
+    8,
+    10
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "red",
+   "explorable": true,
+   "hash": "2545acae01a17a3f38a60850344ce5c0011fb5078377569383e210e793f1b0b9",
+   "id": "r02.i00",
+   "kind": "table",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    581,
+    0,
+    -251
+   ],
+   "room": 2,
+   "size": [
+    18,
+    8,
+    10
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "259a3637219920f0ca196513f224f78f0a14aac594a1dacbba398704959af4ec",
+   "id": "r02.i01",
+   "kind": "table",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    523,
+    0,
+    -199
+   ],
+   "room": 2,
+   "size": [
+    18,
+    8,
+    10
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "87142cb6cef7172b125e429af7e0499dbc3458ee8289ea5a122a83623b477d77",
+   "id": "r02.i02",
+   "kind": "table",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    614,
+    0,
+    -202
+   ],
+   "room": 2,
+   "size": [
+    18,
+    8,
+    10
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "e6ef6f439eace197d1b0a6dcaed17d072287c1bf14ad15672a68d4840452fbbb",
+   "id": "r02.i03",
+   "kind": "table",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    538,
+    0,
+    -224
+   ],
+   "room": 2,
+   "size": [
+    18,
+    8,
+    10
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "98c63bc34c055a78cf5ba2c014312b67d3752cf60247963e122f8ccb67f7700f",
+   "id": "r02.i04",
+   "kind": "table",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    510,
+    0,
+    -244
+   ],
+   "room": 2,
+   "size": [
+    18,
+    8,
+    10
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "1512d7c3084cd9f449f7d1af88e4073f0671b10a4dba4ffadabd8ac0aee6e8c0",
+   "id": "r02.i05",
+   "kind": "chair",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    586,
+    0,
+    -182
+   ],
+   "room": 2,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "0d85078fff69cb454291cbedd85f52e15134dc53f6cb996d96aa6f98616757f0",
+   "id": "r02.i06",
+   "kind": "chair",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    544,
+    0,
+    -261
+   ],
+   "room": 2,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "5917da3a2e0f25bd91d511debc597d4ac79d2d14eeea78e328c301ca38222202",
+   "id": "r02.i07",
+   "kind": "chair",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    478,
+    0,
+    -232
+   ],
+   "room": 2,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "b3ad455f21f3f9542f7b641606dce28d80f61ef718a3a96a7dd4843769761e6c",
+   "id": "r02.i08",
+   "kind": "chair",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    553,
+    0,
+    -189
+   ],
+   "room": 2,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "c85e1a188b131ffc01c1e4316170cbfa6dc54e9714dce1b1580d124d41077672",
+   "id": "r02.i09",
+   "kind": "chair",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    498,
+    0,
+    -187
+   ],
+   "room": 2,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "green",
+   "explorable": true,
+   "hash": "a10f68663136ada6ab3430c0577b66fbe9cb1e7d9a0e7ecd19298b0819aa0542",
+   "id": "r02.i10",
+   "kind": "chair",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    609,
+    0,
+    -265
+   ],
+   "room": 2,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "03bff854e692dfdd93ae8e99fad9c81ad7d7396ada4303bf369145567dd6c9fe",
+   "id": "r02.i11",
+   "kind": "stove",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    462,
+    0,
+    -195
+   ],
+   "room": 2,
+   "size": [
+    8,
+    10,
+    7
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "0d51b90e41d3bfeba27c4acc4aa6454b88bb92065eb5eee4d80978a800cc8982",
+   "id": "r02.i12",
+   "kind": "stove",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    643,
+    0,
+    -167
+   ],
+   "room": 2,
+   "size": [
+    8,
+    10,
+    7
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "aeb74c7c492c4c35b64f67fad84291385fd49e631720d032e17c5da03e96aec9",
+   "id": "r02.i13",
+   "kind": "shelf",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    644,
+    0,
+    -213
+   ],
+   "room": 2,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "58a47444150131a6e731b1a912f5f9757938b244369146eec1627d4e501cfaba",
+   "id": "r02.i14",
+   "kind": "shelf",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    583,
+    0,
+    -275
+   ],
+   "room": 2,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "44c7c6b26dbd4d64cdd7a1390bda13dcb484b3a2c01d0ef73f1393ee738f30b6",
+   "id": "r03.i00",
+   "kind": "boiler",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    431,
+    0,
+    -349
+   ],
+   "room": 3,
+   "size": [
+    30,
+    26,
+    18
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "e2926accc53bc9f703196c9bf012d146d393ee0aa3275edd4548e0e3a3f62e66",
+   "id": "r03.i01",
+   "kind": "boiler",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    468,
+    0,
+    -343
+   ],
+   "room": 3,
+   "size": [
+    30,
+    26,
+    18
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "3771de8840f260c29b6cf16b7ffd06262f6954da690e968b103492a32bd4c629",
+   "id": "r03.i02",
+   "kind": "barrel",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    419,
+    0,
+    -309
+   ],
+   "room": 3,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "3dde44f3bbac56dfbecfdc28e54ebf651e3f40f3466734658de19b55f11e2b9e",
+   "id": "r03.i03",
+   "kind": "barrel",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    448,
+    0,
+    -300
+   ],
+   "room": 3,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "f2110c10b3603c8fd82fdece762179675cba9a4086eba583ecc66cb016d038fe",
+   "id": "r03.i04",
+   "kind": "barrel",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    519,
+    0,
+    -348
+   ],
+   "room": 3,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "b0068387bb62967af119a395ce1c48f0b99f04c17e88b53edf01d49b638ca467",
+   "id": "r03.i05",
+   "kind": "handcart",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    496,
+    0,
+    -373
+   ],
+   "room": 3,
+   "size": [
+    15,
+    10,
+    9
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "035bf33e0fcb118484c07ee2d6541471dd0729f67a09916625d81c0e6f906cee",
+   "id": "r03.i06",
+   "kind": "gas_cylinder",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    538,
+    0,
+    -347
+   ],
+   "room": 3,
+   "size": [
+    4,
+    14,
+    4
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "7259b937993235f4020cc355914daa2358c9512c12f40a6847c942f3a20705e2",
+   "id": "r03.i07",
+   "kind": "gas_cylinder",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    404,
+    0,
+    -302
+   ],
+   "room": 3,
+   "size": [
+    4,
+    14,
+    4
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "eb0ad38610fccab25bb6231ed8490f2010560f4d3f0e7e10ce9c1d0a021f60c0",
+   "id": "r03.i08",
+   "kind": "workbench",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    433,
+    0,
+    -394
+   ],
+   "room": 3,
+   "size": [
+    24,
+    9,
+    9
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "8a1bac0f13be5e2c8fe1da2d093eee493b20b049cb8f61d7b6886ff1b478d8f7",
+   "id": "r04.i00",
+   "kind": "table",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    701,
+    0,
+    -301
+   ],
+   "room": 4,
+   "size": [
+    18,
+    8,
+    10
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "8a36c299e6ecec3739448be5f0600c04cb83c2e3c6c617d88fd4aa918c477ac2",
+   "id": "r04.i01",
+   "kind": "chair",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    739,
+    0,
+    -217
+   ],
+   "room": 4,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "c7d79ffa1e77d67b9123530ef92ca04503314bd8febdfa90a6cf37ce5a7db062",
+   "id": "r04.i02",
+   "kind": "chair",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    691,
+    0,
+    -220
+   ],
+   "room": 4,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "5993440482b1f9ac5ed4e902acb4d1c4e3d3f0602aa1a2dad1772a9d474a2b42",
+   "id": "r04.i03",
+   "kind": "chair",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    664,
+    0,
+    -266
+   ],
+   "room": 4,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "82acff5f899e5a2f892d4e4c9fb1c2b620ce4f025c3edc0c34625b2b1ea706cf",
+   "id": "r04.i04",
+   "kind": "chair",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    730,
+    0,
+    -302
+   ],
+   "room": 4,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "627459b8bfeab413be7360b88ff784e9705eda632e457f19ae7b73f7994beb1b",
+   "id": "r04.i05",
+   "kind": "chair",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    729,
+    0,
+    -262
+   ],
+   "room": 4,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "46287c3f73441180fd19e4ab39d7b34d37846cc17d33174d57aadab68867734c",
+   "id": "r04.i06",
+   "kind": "crate",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    709,
+    0,
+    -249
+   ],
+   "room": 4,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "3e389115bc501929521717723c44b7c89f207d92be8eacdf5b452d9d26a8b9f3",
+   "id": "r04.i07",
+   "kind": "crate",
+   "mark": "circle",
+   "on": "r04.i06",
+   "pos": [
+    709,
+    6,
+    -249
+   ],
+   "room": 4,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "2c09dd629d04d9f46004f5fa1bbdf80daeb4822c40674bc06a190e97a6b218bc",
+   "id": "r04.i08",
+   "kind": "locker",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    719,
+    0,
+    -328
+   ],
+   "room": 4,
+   "size": [
+    9,
+    19,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "green",
+   "explorable": true,
+   "hash": "d68094ddd1fb817a3413e557dc83b764d06359623150d596120a248381e345df",
+   "id": "r04.i09",
+   "kind": "locker",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    754,
+    0,
+    -249
+   ],
+   "room": 4,
+   "size": [
+    9,
+    19,
+    6
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "42fa2675eca2e3e1571aa7c89de68c516bc348a4eef98368381fab33167abf04",
+   "id": "r04.i10",
+   "kind": "locker",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    652,
+    0,
+    -216
+   ],
+   "room": 4,
+   "size": [
+    9,
+    19,
+    6
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "7e6f1c8dc8887d1e4b1d0d7775697bb849fbecf3d61608d4ab80d7638fa3000d",
+   "id": "r04.i11",
+   "kind": "locker",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    652,
+    0,
+    -290
+   ],
+   "room": 4,
+   "size": [
+    9,
+    19,
+    6
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "4b17589c380ab2c76529859fc3e1b175201e2af10c5b48af2ffdf9b110f2670f",
+   "id": "r04.i12",
+   "kind": "locker",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    688,
+    0,
+    -328
+   ],
+   "room": 4,
+   "size": [
+    9,
+    19,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "green",
+   "explorable": true,
+   "hash": "3df3053dcec804e33590f30f733107498d637be8b6acd1f1f65442cfda53a0e9",
+   "id": "r04.i13",
+   "kind": "locker",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    652,
+    0,
+    -323
+   ],
+   "room": 4,
+   "size": [
+    9,
+    19,
+    6
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "7f1ff352c6db5759f4fa084867732c40c13ab19aaeda66b00263ca4ad7f68f74",
+   "id": "r04.i14",
+   "kind": "locker",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    715,
+    0,
+    -206
+   ],
+   "room": 4,
+   "size": [
+    9,
+    19,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "d2af2f880b9950f737d7abb9594f9ca8bc1811e723ffc6b7220bf33e5aa4adb6",
+   "id": "r04.i15",
+   "kind": "locker",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    669,
+    0,
+    -328
+   ],
+   "room": 4,
+   "size": [
+    9,
+    19,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "green",
+   "explorable": true,
+   "hash": "b2f3a15a680f08a41755fc2239f3937539a963970f5de53a5328857758e1b923",
+   "id": "r04.i16",
+   "kind": "locker",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    754,
+    0,
+    -277
+   ],
+   "room": 4,
+   "size": [
+    9,
+    19,
+    6
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "a5816276d8117e053bc2983239b71996a93d35c1c75170b9d0f2b610362826c5",
+   "id": "r04.i17",
+   "kind": "locker",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    754,
+    0,
+    -297
+   ],
+   "room": 4,
+   "size": [
+    9,
+    19,
+    6
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "a4e096410215fb7085f05943c1c7f1ade5e2a682aa5835781f5143a8d811e6fd",
+   "id": "r04.i18",
+   "kind": "locker",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    674,
+    0,
+    -206
+   ],
+   "room": 4,
+   "size": [
+    9,
+    19,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "e41c1deddac887e7d2b28a3c676400446283a3f89c2805c910618b0516961174",
+   "id": "r05.i00",
+   "kind": "mixer",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    269,
+    0,
+    -418
+   ],
+   "room": 5,
+   "size": [
+    20,
+    14,
+    16
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "red",
+   "explorable": true,
+   "hash": "fe20cc03de60f2a8e4ac089834f28c2c17009de80bd787bee78722c614cf0a9c",
+   "id": "r05.i01",
+   "kind": "mixer",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    349,
+    0,
+    -402
+   ],
+   "room": 5,
+   "size": [
+    20,
+    14,
+    16
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "aaadced33c1b5768dbb67410e5f7d2d666efb78043c7e7cbe2cd6132c4313826",
+   "id": "r05.i02",
+   "kind": "mixer",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    362,
+    0,
+    -436
+   ],
+   "room": 5,
+   "size": [
+    20,
+    14,
+    16
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "43fce00d237074e43760bafb50dc1690d3aa0b9afdb886102cd4adfc0e48593f",
+   "id": "r05.i03",
+   "kind": "handcart",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    264,
+    0,
+    -452
+   ],
+   "room": 5,
+   "size": [
+    15,
+    10,
+    9
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "273c5e98795b1567bebab88d4267b21ccc982d2257d71c0f35b08ad46d32693c",
+   "id": "r05.i04",
+   "kind": "handcart",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    350,
+    0,
+    -477
+   ],
+   "room": 5,
+   "size": [
+    15,
+    10,
+    9
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "21da8119110019d7649c3a64585a23f9686c33da01b19a6a3206256bb43a72be",
+   "id": "r05.i05",
+   "kind": "sack_pile",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    322,
+    0,
+    -432
+   ],
+   "room": 5,
+   "size": [
+    14,
+    7,
+    10
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "bc03c659634777b9224c4fc511ea9b139bf7f267ef27fe8bdecc907ebe7418bb",
+   "id": "r05.i06",
+   "kind": "sack_pile",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    267,
+    0,
+    -472
+   ],
+   "room": 5,
+   "size": [
+    14,
+    7,
+    10
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "red",
+   "explorable": true,
+   "hash": "f0e6e1e6da4acb2f9c0a40218ac1cc945ea79835281ac124831cad556a7a3495",
+   "id": "r05.i07",
+   "kind": "barrel",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    303,
+    0,
+    -451
+   ],
+   "room": 5,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "b40204c5d057331918b0f3084b50df41abd8a3a09ca67a0f2f8793130465b39a",
+   "id": "r05.i08",
+   "kind": "barrel",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    294,
+    0,
+    -475
+   ],
+   "room": 5,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "red",
+   "explorable": true,
+   "hash": "53c31e6e9339b542aa5394822f7ff4c450a0ef8a781da47bbc9803dede8c4fef",
+   "id": "r05.i09",
+   "kind": "barrel",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    276,
+    0,
+    -385
+   ],
+   "room": 5,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "aa998a2b6dc1457c88902883e33006124ab08cdeffbf0b10919fa30d5b9b2694",
+   "id": "r05.i10",
+   "kind": "sack_pile",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    353,
+    0,
+    -357
+   ],
+   "room": 5,
+   "size": [
+    14,
+    7,
+    10
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "0045293ffe3c05cfba1c36dc2de411a65074a9dae6032f01ebbd25e2ca5c25b7",
+   "id": "r05.i11",
+   "kind": "sack_pile",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    310,
+    0,
+    -357
+   ],
+   "room": 5,
+   "size": [
+    14,
+    7,
+    10
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "ca87db176bd6b7c4ee591c484cb79873a1ad00e1843b5a747b9cb9d65cbcac1c",
+   "id": "r05.i12",
+   "kind": "sack_pile",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    268,
+    0,
+    -495
+   ],
+   "room": 5,
+   "size": [
+    14,
+    7,
+    10
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "f57d603cc66c3fdf9f29a7ee37f76604d77a28ef7ea9a1a5e56536c3c71045c7",
+   "id": "r05.i13",
+   "kind": "shelf",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    376,
+    0,
+    -497
+   ],
+   "room": 5,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "7d11d2712f2ffc2a281bee85a7bf4ba24af8155157d6f08cb0e4808867bebc15",
+   "id": "r05.i14",
+   "kind": "hopper",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    391,
+    0,
+    -428
+   ],
+   "room": 5,
+   "size": [
+    18,
+    28,
+    18
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "ffbbc6912aee0acacf3cb8e8aa9bf79b09dc80e0666ad7156f1765d40d4b26c2",
+   "id": "r05.i15",
+   "kind": "hopper",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    391,
+    0,
+    -460
+   ],
+   "room": 5,
+   "size": [
+    18,
+    28,
+    18
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "3623d802e3882077c9f309c6dd530962ad95f50f5334e6656e0104fb5f157c61",
+   "id": "r06.i00",
+   "kind": "lehr",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    308,
+    0,
+    -566
+   ],
+   "room": 6,
+   "size": [
+    40,
+    16,
+    16
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "d362a808dcdb83d1680354957eed96036abdbdab6b1a1405f154e5f77d4aec21",
+   "id": "r06.i01",
+   "kind": "lehr",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    434,
+    0,
+    -537
+   ],
+   "room": 6,
+   "size": [
+    40,
+    16,
+    16
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "0324e51b8292e1df9fe1ea64e219344c868d1158d45172b28871cbfdcca3efb3",
+   "id": "r06.i02",
+   "kind": "handcart",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    363,
+    0,
+    -552
+   ],
+   "room": 6,
+   "size": [
+    15,
+    10,
+    9
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "red",
+   "explorable": true,
+   "hash": "e72ffc06bd3b97edfe500a6889532cf2cb690986adadc5e3cc1b136b2431cba6",
+   "id": "r06.i03",
+   "kind": "handcart",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    266,
+    0,
+    -558
+   ],
+   "room": 6,
+   "size": [
+    15,
+    10,
+    9
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "red",
+   "explorable": true,
+   "hash": "7f74eb38c8c4676a4cbd18b23fbc81b893f9694b04a9c8ed9168dc372f465db0",
+   "id": "r06.i04",
+   "kind": "handcart",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    265,
+    0,
+    -534
+   ],
+   "room": 6,
+   "size": [
+    15,
+    10,
+    9
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "black",
+   "explorable": true,
+   "hash": "f8618565e6745b964f76da8d1cb50bc4e5c048763c2df0bb124fce6f9f0829fc",
+   "id": "r06.i05",
+   "kind": "shelf",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    373,
+    0,
+    -505
+   ],
+   "room": 6,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "6690052216efe1835ee85ff3938357ddf73fb1bd1d0de734e42db2bbf2533c44",
+   "id": "r06.i06",
+   "kind": "shelf",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    444,
+    0,
+    -627
+   ],
+   "room": 6,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "e718631c182a2ad6ddbe42bbc554bf92641a15b6f0358d1f243795d8eec18a26",
+   "id": "r06.i07",
+   "kind": "shelf",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    470,
+    0,
+    -535
+   ],
+   "room": 6,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "89b3c39dae80c9fc428b4a116ef5db3c125fae258fb9a396fa564b0ca85a4c7f",
+   "id": "r06.i08",
+   "kind": "gas_cylinder",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    471,
+    0,
+    -605
+   ],
+   "room": 6,
+   "size": [
+    4,
+    14,
+    4
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "6be18f9d281dbe52e7e2edca6a0869d5c2752048b58bf875707422a00c1cb07c",
+   "id": "r06.i09",
+   "kind": "gas_cylinder",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    415,
+    0,
+    -628
+   ],
+   "room": 6,
+   "size": [
+    4,
+    14,
+    4
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "black",
+   "explorable": true,
+   "hash": "2f19cf12bd436e516580f6e6379cd1afb73b928145fe2530e58415bfd1875373",
+   "id": "r07.i00",
+   "kind": "cutting_wheel",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    425,
+    0,
+    -764
+   ],
+   "room": 7,
+   "size": [
+    12,
+    13,
+    9
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "green",
+   "explorable": true,
+   "hash": "e2d6f788afd589a2e635705c4a107d3257fcb05b8168d27f306c83cf94c6e061",
+   "id": "r07.i01",
+   "kind": "cutting_wheel",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    376,
+    0,
+    -765
+   ],
+   "room": 7,
+   "size": [
+    12,
+    13,
+    9
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "green",
+   "explorable": true,
+   "hash": "029389ce541d0ebadc9938252cc486a9954cb83fe2d4b8d279c4799747fbdd55",
+   "id": "r07.i02",
+   "kind": "cutting_wheel",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    439,
+    0,
+    -728
+   ],
+   "room": 7,
+   "size": [
+    12,
+    13,
+    9
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "green",
+   "explorable": true,
+   "hash": "3f68d8c760bac04540ceb3746414d23e038cbd5883b7abfddeb96cf7f5a1dae9",
+   "id": "r07.i03",
+   "kind": "cutting_wheel",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    466,
+    0,
+    -685
+   ],
+   "room": 7,
+   "size": [
+    12,
+    13,
+    9
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "green",
+   "explorable": true,
+   "hash": "44bd7fc1da95b019d3fa852a1cfb6be95c8f96100e31cece7be9d7ae575b2618",
+   "id": "r07.i04",
+   "kind": "cutting_wheel",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    376,
+    0,
+    -705
+   ],
+   "room": 7,
+   "size": [
+    12,
+    13,
+    9
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "green",
+   "explorable": true,
+   "hash": "28bc0319d51f7119b60bc36c2b08372ac0637d0b60e3f754b861110dee0aeb18",
+   "id": "r07.i05",
+   "kind": "cutting_wheel",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    478,
+    0,
+    -753
+   ],
+   "room": 7,
+   "size": [
+    12,
+    13,
+    9
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "d9d4fd107f92d2bb5a38b2665474c9a1438d743afdfc23ef6a6a9675221121e6",
+   "id": "r07.i06",
+   "kind": "barrel",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    364,
+    0,
+    -730
+   ],
+   "room": 7,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "a5b2fa20fb1be6920bd97a1481a24d9f0f4733aa4a62a6d8ed7a40e3110f6ad6",
+   "id": "r07.i07",
+   "kind": "barrel",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    419,
+    0,
+    -715
+   ],
+   "room": 7,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "green",
+   "explorable": true,
+   "hash": "380b564c1f550e7844efff14d4bac8a952baa2db6fa2875313554f530f9c545d",
+   "id": "r07.i08",
+   "kind": "chair",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    427,
+    0,
+    -665
+   ],
+   "room": 7,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "fde44e483b085f7c591bb3ae3eecde1cd83901b37eb446561f7cbe948cda7a98",
+   "id": "r07.i09",
+   "kind": "chair",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    328,
+    0,
+    -659
+   ],
+   "room": 7,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "0f5abf4d0864673f2a84fee848d91d4d4d399b7a8fc1238d69a2b3098d531cf9",
+   "id": "r07.i10",
+   "kind": "workbench",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    462,
+    0,
+    -786
+   ],
+   "room": 7,
+   "size": [
+    24,
+    9,
+    9
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "3cc5cc1727d9cd6b2a2ab2ecf433e649992dd05dd17c374af2daefdd98cf6edc",
+   "id": "r07.i11",
+   "kind": "workbench",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    346,
+    0,
+    -786
+   ],
+   "room": 7,
+   "size": [
+    24,
+    9,
+    9
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "f8d0e2b6ac167dfa202166d534a403d73b524c5e1a5dda7fe72df7da8cebe9ee",
+   "id": "r07.i12",
+   "kind": "workbench",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    410,
+    0,
+    -786
+   ],
+   "room": 7,
+   "size": [
+    24,
+    9,
+    9
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "2e174aee05ab510aea9a48d35270b6bd57267670a5de43dd1cbd88e362686f72",
+   "id": "r07.i13",
+   "kind": "workbench",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    489,
+    0,
+    -658
+   ],
+   "room": 7,
+   "size": [
+    24,
+    9,
+    9
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "0b4acb2233a69616ed23c3d7530c83f006eb554c2e09d6435f0df4b809dfc3ba",
+   "id": "r07.i14",
+   "kind": "shelf",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    309,
+    0,
+    -771
+   ],
+   "room": 7,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "green",
+   "explorable": true,
+   "hash": "5f26e27dbdf37b44171723ee46286e04e9f8898ae94a7b8583e00ac54e45ed57",
+   "id": "r07.i15",
+   "kind": "shelf",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    309,
+    0,
+    -693
+   ],
+   "room": 7,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "955d65e1a6707b74a63f9a57a8a7f50b0159dabee52a9f5395826f540c4a91e0",
+   "id": "r08.i00",
+   "kind": "barrel",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    131,
+    0,
+    -577
+   ],
+   "room": 8,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "fb9900a94599fb2039331ad8bd5307931a9baa0f7f61dc1ef40d6b7af3525ad2",
+   "id": "r08.i01",
+   "kind": "barrel",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    103,
+    0,
+    -562
+   ],
+   "room": 8,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "d28e98ca14384235cbaf69052c1d6f04dd44266b0d66a4059857fbcb5a0254c1",
+   "id": "r08.i02",
+   "kind": "gas_cylinder",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    99,
+    0,
+    -520
+   ],
+   "room": 8,
+   "size": [
+    4,
+    14,
+    4
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "68dae6c9d6778df7480bd8c8cda6a4fe9c296a4ff732e52028d8e2636376ca91",
+   "id": "r08.i03",
+   "kind": "crate",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    92,
+    0,
+    -596
+   ],
+   "room": 8,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "fb3e5bc7459435d6401e111dc50215fc4466d1f3aac01835282b8caa8349293b",
+   "id": "r08.i04",
+   "kind": "chair",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    192,
+    0,
+    -576
+   ],
+   "room": 8,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "green",
+   "explorable": true,
+   "hash": "742b930e648daec1e636cdcd8dd4e6e10aebdc8b95e8b0ae3d81b625ce1e0ad2",
+   "id": "r08.i05",
+   "kind": "chair",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    209,
+    0,
+    -603
+   ],
+   "room": 8,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "82550e7c119afe0b9c39b0ec496a4e35558475120a770d39a6f8f0e1ba7c72aa",
+   "id": "r08.i06",
+   "kind": "workbench",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    96,
+    0,
+    -502
+   ],
+   "room": 8,
+   "size": [
+    24,
+    9,
+    9
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "312ed63fa14dd682f4dd7c50f75632a9c57ca7060a3a2ee1ea0454b2d863d2a4",
+   "id": "r08.i07",
+   "kind": "workbench",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    159,
+    0,
+    -621
+   ],
+   "room": 8,
+   "size": [
+    24,
+    9,
+    9
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "ee83ff96818db324b377a818fee2a6df9cde8ea9f5376f515720dbae0c75131b",
+   "id": "r08.i08",
+   "kind": "workbench",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    149,
+    0,
+    -502
+   ],
+   "room": 8,
+   "size": [
+    24,
+    9,
+    9
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "4c09de4057ba52d4c630b029e149cb02711ebcb9af78e4da8a5bf281e9af6016",
+   "id": "r08.i09",
+   "kind": "workbench",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    218,
+    0,
+    -533
+   ],
+   "room": 8,
+   "size": [
+    24,
+    9,
+    9
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "black",
+   "explorable": true,
+   "hash": "e3c28b381def526c44b8e688d46581ded1b57061656fe0c2d1015870525e0c60",
+   "id": "r08.i10",
+   "kind": "shelf",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    102,
+    0,
+    -622
+   ],
+   "room": 8,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "3131a71f20b162e13483f8caafb93277d4af0acea803e504a977449354b76101",
+   "id": "r08.i11",
+   "kind": "shelf",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    78,
+    0,
+    -556
+   ],
+   "room": 8,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "476385d412f7bd35ecdd3c3136ca20ee37f1a00f25f74eed6251bc2f65a66dde",
+   "id": "r08.i12",
+   "kind": "shelf",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    207,
+    0,
+    -500
+   ],
+   "room": 8,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "39c9d50898c530140e6de87c95af6ddebbb16058bfba74645a60b1f9f65f916c",
+   "id": "r08.i13",
+   "kind": "locker",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    78,
+    0,
+    -525
+   ],
+   "room": 8,
+   "size": [
+    9,
+    19,
+    6
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "685872d8164d05ee24c8216a761721d69680d23b5933b7eb9e1717ed79758028",
+   "id": "r08.i14",
+   "kind": "locker",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    129,
+    0,
+    -622
+   ],
+   "room": 8,
+   "size": [
+    9,
+    19,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "0ec83bf3fe18d882f1f1fbbce3e78dd079dd79a8e5fc5e2e880bfb86367d6435",
+   "id": "r09.i00",
+   "kind": "crate",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    160,
+    0,
+    -683
+   ],
+   "room": 9,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "8e917217e0c493309cc83e17c3d934a6d21632675c171be234bd0d5d1481ae1a",
+   "id": "r09.i01",
+   "kind": "crate",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    182,
+    0,
+    -701
+   ],
+   "room": 9,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "57bd11605aa07ac36dceb590bbcead8a8283362678c181727e4eb9e40557bdfd",
+   "id": "r09.i02",
+   "kind": "crate",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    275,
+    0,
+    -703
+   ],
+   "room": 9,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "28522a1065ca9251703cac371edef8ab5b3429cb828492e685c4ec817205f2f3",
+   "id": "r09.i03",
+   "kind": "crate",
+   "mark": "circle",
+   "on": "r09.i02",
+   "pos": [
+    275,
+    6,
+    -703
+   ],
+   "room": 9,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "36af04cbd746061291954eff0dc2b9d89c7b70b1dbe7a8ed6be3b46f91157276",
+   "id": "r09.i04",
+   "kind": "crate",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    243,
+    0,
+    -685
+   ],
+   "room": 9,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "eb83be48f8adbb4f1076b5b519207d1d304735d4510e319d47c7c024eec7855c",
+   "id": "r09.i05",
+   "kind": "crate",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    187,
+    0,
+    -772
+   ],
+   "room": 9,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "69f99bfebc0c8b13910d81fc29e8d689ae2b1b98838259b5be24b907099971c8",
+   "id": "r09.i06",
+   "kind": "crate",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    189,
+    0,
+    -747
+   ],
+   "room": 9,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "fff0629fe609e8ce788493dcd04f73a15c3856491d8069151604276bef9c3c64",
+   "id": "r09.i07",
+   "kind": "crate",
+   "mark": "eye",
+   "on": "r09.i06",
+   "pos": [
+    189,
+    6,
+    -747
+   ],
+   "room": 9,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "e0b8a6b2b64efdd178dd57cd1c823b85ad53cde98adc6c3912db4d8ac1d5098f",
+   "id": "r09.i08",
+   "kind": "crate",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    133,
+    0,
+    -734
+   ],
+   "room": 9,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "3adcc88c856b28c21539febe809770f115cc37d7d1d129da0c6d48eaa6f18b26",
+   "id": "r09.i09",
+   "kind": "crate",
+   "mark": "cross",
+   "on": "r09.i08",
+   "pos": [
+    133,
+    6,
+    -734
+   ],
+   "room": 9,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "0c2a5a73456a6d628de72869de719b820e9095fba85d95dcb918e9ef580129fa",
+   "id": "r09.i10",
+   "kind": "handcart",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    278,
+    0,
+    -764
+   ],
+   "room": 9,
+   "size": [
+    15,
+    10,
+    9
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "b154cb71684cc4aef963c92f9d7b31b5a3187e20a6e7f51be9e5fd918e02a5cb",
+   "id": "r09.i11",
+   "kind": "handcart",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    214,
+    0,
+    -714
+   ],
+   "room": 9,
+   "size": [
+    15,
+    10,
+    9
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "e62e9144b6d0f8ce31a054182f0f6eb853dae5c2c718f6a9496f898eaffa5b5a",
+   "id": "r09.i12",
+   "kind": "handcart",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    167,
+    0,
+    -737
+   ],
+   "room": 9,
+   "size": [
+    15,
+    10,
+    9
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "8ab221b50a869f6d51153d343411da73197a0c5d51668b8dd8218967e15690df",
+   "id": "r09.i13",
+   "kind": "pallet_stack",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    221,
+    0,
+    -744
+   ],
+   "room": 9,
+   "size": [
+    12,
+    8,
+    10
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "aafe4ba0e159134811750bee6553067e1572f35bd16782281a350a9d51795ebf",
+   "id": "r09.i14",
+   "kind": "shelf",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    245,
+    0,
+    -653
+   ],
+   "room": 9,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "79513bc3fdc12829ee44247f87356acd6153fc8dc01dba8268e801f4f780d96e",
+   "id": "r09.i15",
+   "kind": "shelf",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    301,
+    0,
+    -763
+   ],
+   "room": 9,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "black",
+   "explorable": true,
+   "hash": "99b2507bd442150362af071900595263870ef5180c7cd01cce61adf0d9a934be",
+   "id": "r09.i16",
+   "kind": "shelf",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    133,
+    0,
+    -785
+   ],
+   "room": 9,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "92d0d8d8bc39c38742bedc365163bb6cc01fa8126ae8605d74752c33d74d38d2",
+   "id": "r09.i17",
+   "kind": "pallet_stack",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    299,
+    0,
+    -682
+   ],
+   "room": 9,
+   "size": [
+    12,
+    8,
+    10
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "9d29c724ab96f6fb839871a7db7a84164e758b3ca4671664e3c489639015ab21",
+   "id": "r09.i18",
+   "kind": "pallet_stack",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    210,
+    0,
+    -655
+   ],
+   "room": 9,
+   "size": [
+    12,
+    8,
+    10
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "fba046db84f00c3f85d29531feec40b1ba7d5a6a33cc64bc99413f5a7e2a56ae",
+   "id": "r09.i19",
+   "kind": "workbench",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    118,
+    0,
+    -655
+   ],
+   "room": 9,
+   "size": [
+    24,
+    9,
+    9
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "1428e775d106d1a0523480c55181aa3d8c89b7b6f09f78d6276d02ef402a5917",
+   "id": "r09.i20",
+   "kind": "workbench",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    257,
+    0,
+    -784
+   ],
+   "room": 9,
+   "size": [
+    24,
+    9,
+    9
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "f487b2bb44f3a236b802724fde2b79fd5d1bffdcbcd74a5c3054b2d5e3eae4d1",
+   "id": "r10.i00",
+   "kind": "desk",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    766,
+    0,
+    -365
+   ],
+   "room": 10,
+   "size": [
+    14,
+    8,
+    8
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "3cad0053207e8f1f5ec3e33a9bddd19480104baaaeef6fdb0b64c6569f9538c6",
+   "id": "r10.i01",
+   "kind": "desk",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    744,
+    0,
+    -369
+   ],
+   "room": 10,
+   "size": [
+    14,
+    8,
+    8
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "black",
+   "explorable": true,
+   "hash": "e91dce20afa01b5b39de807200031c6b1cb30084b2cd53fa1e8660cca3436dff",
+   "id": "r10.i02",
+   "kind": "chair",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    749,
+    0,
+    -389
+   ],
+   "room": 10,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "green",
+   "explorable": true,
+   "hash": "74d143cc19efd4ffdf3d0e48b408b32d6c4789edd9eafbecac8c2e27badc678f",
+   "id": "r10.i03",
+   "kind": "chair",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    746,
+    0,
+    -407
+   ],
+   "room": 10,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "c0d983767d4103f30b75364d402266749161d8a6a5806d0295c60d4b92036621",
+   "id": "r10.i04",
+   "kind": "filing_cabinet",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    728,
+    0,
+    -418
+   ],
+   "room": 10,
+   "size": [
+    6,
+    13,
+    7
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "467daadf52824a0cfc669c349bfe05a6cb9381c6ffb1152f836d88f7da7c272c",
+   "id": "r10.i05",
+   "kind": "filing_cabinet",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    809,
+    0,
+    -408
+   ],
+   "room": 10,
+   "size": [
+    6,
+    13,
+    7
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "35410f881a8f28b8494745f4806929d67dcc3ad81abe49154ed3e322698e03f4",
+   "id": "r10.i06",
+   "kind": "filing_cabinet",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    766,
+    0,
+    -418
+   ],
+   "room": 10,
+   "size": [
+    6,
+    13,
+    7
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "a4f7d22b3d33c731e73bae02244d07a75f04a08d26ebeb4abaec64a46a2274e4",
+   "id": "r10.i07",
+   "kind": "shelf",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    810,
+    0,
+    -381
+   ],
+   "room": 10,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "3fdacd2bd2ce026594d64eb94f4ad417e0c99db55a2ecea3009c82ab70bbf0b9",
+   "id": "r10.i08",
+   "kind": "shelf",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    776,
+    0,
+    -336
+   ],
+   "room": 10,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "666235937623efb5776fe29cc789c6974577ac99bd7b0ff35527ba387a8153a6",
+   "id": "r11.i00",
+   "kind": "display_case",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    852,
+    0,
+    -312
+   ],
+   "room": 11,
+   "size": [
+    16,
+    15,
+    7
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "3d39e01bac9005edd49394dad9deedf7b0c5c5c9fb2c9e4fd6e5ddb9892dbdc2",
+   "id": "r11.i01",
+   "kind": "display_case",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    939,
+    0,
+    -281
+   ],
+   "room": 11,
+   "size": [
+    16,
+    15,
+    7
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "228fe74d5ff457a345aca86034926da0daafbecae5800c79b6854aede50fb607",
+   "id": "r11.i02",
+   "kind": "table",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    893,
+    0,
+    -302
+   ],
+   "room": 11,
+   "size": [
+    18,
+    8,
+    10
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "1e147e84b9b46ce552c7e2c59c8e0a5e149f2128f9b73fb3e433971dbd39bcc4",
+   "id": "r11.i03",
+   "kind": "chair",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    862,
+    0,
+    -352
+   ],
+   "room": 11,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "3a0d38df86c0138f58f94f8273a276703f61d9a3722596aa9542604eb4d9bb0f",
+   "id": "r11.i04",
+   "kind": "chair",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    835,
+    0,
+    -288
+   ],
+   "room": 11,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "dfbb426dc5e9570170265ae9348552561be4f4063285152a6f314e1b556232f9",
+   "id": "r11.i05",
+   "kind": "chair",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    916,
+    0,
+    -288
+   ],
+   "room": 11,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "e6449292d4500bd658cbcdac09fa34c60c0efba4c7d86c56fd690b79de795ae6",
+   "id": "r11.i06",
+   "kind": "display_case",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    818,
+    0,
+    -260
+   ],
+   "room": 11,
+   "size": [
+    16,
+    15,
+    7
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "bd9bac988f36a54a357d961067ab5fb5410f9da9d91b20426c988b5640e7dbea",
+   "id": "r11.i07",
+   "kind": "display_case",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    937,
+    0,
+    -363
+   ],
+   "room": 11,
+   "size": [
+    16,
+    15,
+    7
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "9a4693b4280d1b567cfc268c1d426c15eb4f8a9d53e90886c34ce9227ff03c6a",
+   "id": "r11.i08",
+   "kind": "display_case",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    939,
+    0,
+    -252
+   ],
+   "room": 11,
+   "size": [
+    16,
+    15,
+    7
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "7e7e8548982efa9cec34a53dd1a1b883479f6d52f5050eb64584f6e5b4725bf0",
+   "id": "r11.i09",
+   "kind": "display_case",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    818,
+    0,
+    -297
+   ],
+   "room": 11,
+   "size": [
+    16,
+    15,
+    7
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": false,
+   "colour": "black",
+   "explorable": true,
+   "hash": "f646b8913c73bf6ab9e381b13179a322760a09cc303485ae8b5fed377fb5a4ba",
+   "id": "r11.i10",
+   "kind": "display_case",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    884,
+    0,
+    -252
+   ],
+   "room": 11,
+   "size": [
+    16,
+    15,
+    7
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "11433e47dc156d52ece5c802b2798d773f1fb57f7169829b9f8a683c2a03db45",
+   "id": "r11.i11",
+   "kind": "display_case",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    959,
+    0,
+    -341
+   ],
+   "room": 11,
+   "size": [
+    16,
+    15,
+    7
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "3fa2e95ac1171329a452628673809b88ad976b47c0d1ed57695e651c74e88127",
+   "id": "r12.i00",
+   "kind": "cutting_wheel",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    567,
+    0,
+    -744
+   ],
+   "room": 12,
+   "size": [
+    12,
+    13,
+    9
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "66f563020e3bc4693a1695a96f7a0068426093618c89dcd35915c60fdb9cf688",
+   "id": "r12.i01",
+   "kind": "chair",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    518,
+    0,
+    -752
+   ],
+   "room": 12,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "c33a1a993720ecc4ac28123c2ce7eeb7c19c818aab8bc4ec10ff828e15f2d2a5",
+   "id": "r12.i02",
+   "kind": "chair",
+   "mark": "star",
+   "on": "",
+   "pos": [
+    581,
+    0,
+    -686
+   ],
+   "room": 12,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "5e7632adf5e509f2e71e81e1b15c1f0ec8af1db71579651694ac1d3f27d72fcc",
+   "id": "r12.i03",
+   "kind": "chair",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    550,
+    0,
+    -765
+   ],
+   "room": 12,
+   "size": [
+    5,
+    9,
+    5
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "e6036fb7e84aad560293b86dd3a02ba3f3e16ac70375d6976a2f29f7b6ed29c2",
+   "id": "r12.i04",
+   "kind": "table",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    570,
+    0,
+    -710
+   ],
+   "room": 12,
+   "size": [
+    18,
+    8,
+    10
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "1c2cb6aa3f3f3188a1b86f8ee20f71e546b69315af1b7d7dea535f3ecd740b2d",
+   "id": "r12.i05",
+   "kind": "workbench",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    593,
+    0,
+    -788
+   ],
+   "room": 12,
+   "size": [
+    24,
+    9,
+    9
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "green",
+   "explorable": true,
+   "hash": "ca7fa4ec5ba01881ee9733d6d3be12111fe11759066d05be2fb037ab1cfbeacc",
+   "id": "r12.i06",
+   "kind": "workbench",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    619,
+    0,
+    -762
+   ],
+   "room": 12,
+   "size": [
+    24,
+    9,
+    9
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "red",
+   "explorable": true,
+   "hash": "f0c5f0717695ebb90885e96b609d5999327ddef9d53da9d08c98b15fb8aaf23c",
+   "id": "r12.i07",
+   "kind": "workbench",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    619,
+    0,
+    -700
+   ],
+   "room": 12,
+   "size": [
+    24,
+    9,
+    9
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": false,
+   "colour": "rust",
+   "explorable": true,
+   "hash": "6dfb5c1f8d39336af8a78ef1b7fe31df406ee57a9564e657e0d86a8e67df6933",
+   "id": "r12.i08",
+   "kind": "display_case",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    515,
+    0,
+    -668
+   ],
+   "room": 12,
+   "size": [
+    16,
+    15,
+    7
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "5339cc8b8ce11977a1662623e29a50d1a6333e76d5e8c7886c14d4e60e79745b",
+   "id": "r12.i09",
+   "kind": "display_case",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    553,
+    0,
+    -668
+   ],
+   "room": 12,
+   "size": [
+    16,
+    15,
+    7
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "0c73f0c942506fa659a13e8d3a1c477e5f8a0d760775f38e4b2fc1befc3e10f2",
+   "id": "r12.i10",
+   "kind": "shelf",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    508,
+    0,
+    -789
+   ],
+   "room": 12,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "59a52826d9f2e60d163a2fdf391e01d5ab1667db5cc1f1a6a67366ea0d85d3db",
+   "id": "r12.i11",
+   "kind": "shelf",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    545,
+    0,
+    -789
+   ],
+   "room": 12,
+   "size": [
+    24,
+    22,
+    6
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "2205f062ef10f259aaf8af1e41c397802251e8caa9dead1f5ea68ac5ce955caf",
+   "id": "r13.i00",
+   "kind": "crate",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    167,
+    0,
+    133
+   ],
+   "room": 13,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "white",
+   "explorable": true,
+   "hash": "b97dad07f4d075caa896f394e5f483a7bb3fc296800fcab052bfe536be30a3ad",
+   "id": "r13.i01",
+   "kind": "crate",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    -23,
+    0,
+    167
+   ],
+   "room": 13,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "red",
+   "explorable": true,
+   "hash": "93c220c9aa4c6396ad1bb4afb498f1fbb7157c2e9a511558857b1676f708a446",
+   "id": "r13.i02",
+   "kind": "crate",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    174,
+    0,
+    169
+   ],
+   "room": 13,
+   "size": [
+    11,
+    6,
+    8
+   ],
+   "yaw": 3
+  },
+  {
+   "climbable": true,
+   "colour": "blue",
+   "explorable": true,
+   "hash": "3b8571386dcef4b031c4e03bf29a089e67301e9551811dc0409950632efd85b4",
+   "id": "r13.i03",
+   "kind": "barrel",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    -116,
+    0,
+    174
+   ],
+   "room": 13,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "e6eed1628da80d43f4c5749747c649ff05c2f1595a917a3b7d7e7cf6b42bc07a",
+   "id": "r13.i04",
+   "kind": "barrel",
+   "mark": "circle",
+   "on": "",
+   "pos": [
+    -73,
+    0,
+    173
+   ],
+   "room": 13,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "b26fc3b31498c26d0526dff9e83c5b99d24d954ebaa90993b2a9a1a107dd5136",
+   "id": "r13.i05",
+   "kind": "barrel",
+   "mark": "wave",
+   "on": "",
+   "pos": [
+    311,
+    0,
+    143
+   ],
+   "room": 13,
+   "size": [
+    6,
+    9,
+    6
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": true,
+   "colour": "yellow",
+   "explorable": true,
+   "hash": "d48d156100c78ef1e6abe5d43fb56b1f129e90212fe6a61b178c0b13cb647006",
+   "id": "r13.i06",
+   "kind": "pallet_stack",
+   "mark": "cross",
+   "on": "",
+   "pos": [
+    -182,
+    0,
+    166
+   ],
+   "room": 13,
+   "size": [
+    12,
+    8,
+    10
+   ],
+   "yaw": 0
+  },
+  {
+   "climbable": true,
+   "colour": "black",
+   "explorable": true,
+   "hash": "a5b0ff8100b18b7a565be389b5268823010f7d892b9cca5ffdf9a24e704db1e1",
+   "id": "r13.i07",
+   "kind": "pallet_stack",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    212,
+    0,
+    156
+   ],
+   "room": 13,
+   "size": [
+    12,
+    8,
+    10
+   ],
+   "yaw": 1
+  },
+  {
+   "climbable": true,
+   "colour": "red",
+   "explorable": true,
+   "hash": "139b4806611a285d0d69de46e97866297ff0dd6867194013df653db97adebfe9",
+   "id": "r13.i08",
+   "kind": "handcart",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    113,
+    0,
+    166
+   ],
+   "room": 13,
+   "size": [
+    15,
+    10,
+    9
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "white",
+   "explorable": true,
+   "hash": "53c2f8a446d093595ad9a646106b5df527916deaa6eafda87e685bcd96052c89",
+   "id": "r13.i09",
+   "kind": "gas_cylinder",
+   "mark": "eye",
+   "on": "",
+   "pos": [
+    111,
+    0,
+    126
+   ],
+   "room": 13,
+   "size": [
+    4,
+    14,
+    4
+   ],
+   "yaw": 2
+  },
+  {
+   "climbable": false,
+   "colour": "red",
+   "explorable": true,
+   "hash": "fcd8dd0e1ffabb4d43d21e7c7437d61bb558715bfdc0287a800b0fff3ce5d9c3",
+   "id": "r13.i10",
+   "kind": "gas_cylinder",
+   "mark": "arrow",
+   "on": "",
+   "pos": [
+    -53,
+    0,
+    154
+   ],
+   "room": 13,
+   "size": [
+    4,
+    14,
+    4
+   ],
+   "yaw": 3
+  }
+ ],
+ "pow_iterations": 40000000,
+ "rooms": [
+  {
+   "height": 90,
+   "id": 0,
+   "name": "Furnace Hall",
+   "outdoor": false,
+   "rect": [
+    -220,
+    -100,
+    220,
+    100
+   ],
+   "type": "furnace_hall"
+  },
+  {
+   "height": 90,
+   "id": 1,
+   "name": "Warehouse",
+   "outdoor": false,
+   "rect": [
+    220,
+    -159,
+    490,
+    31
+   ],
+   "type": "warehouse"
+  },
+  {
+   "height": 50,
+   "id": 2,
+   "name": "Canteen",
+   "outdoor": false,
+   "rect": [
+    458,
+    -279,
+    648,
+    -159
+   ],
+   "type": "canteen"
+  },
+  {
+   "height": 70,
+   "id": 3,
+   "name": "Boiler Room",
+   "outdoor": false,
+   "rect": [
+    401,
+    -399,
+    541,
+    -279
+   ],
+   "type": "boiler_room"
+  },
+  {
+   "height": 40,
+   "id": 4,
+   "name": "Locker Room",
+   "outdoor": false,
+   "rect": [
+    648,
+    -332,
+    758,
+    -202
+   ],
+   "type": "locker_room"
+  },
+  {
+   "height": 80,
+   "id": 5,
+   "name": "Batch House",
+   "outdoor": false,
+   "rect": [
+    241,
+    -501,
+    401,
+    -351
+   ],
+   "type": "batch_house"
+  },
+  {
+   "height": 60,
+   "id": 6,
+   "name": "Annealing Gallery",
+   "outdoor": false,
+   "rect": [
+    224,
+    -631,
+    474,
+    -501
+   ],
+   "type": "annealing_gallery"
+  },
+  {
+   "height": 60,
+   "id": 7,
+   "name": "Cutting Shop",
+   "outdoor": false,
+   "rect": [
+    305,
+    -791,
+    495,
+    -631
+   ],
+   "type": "cutting_shop"
+  },
+  {
+   "height": 55,
+   "id": 8,
+   "name": "Workshop",
+   "outdoor": false,
+   "rect": [
+    74,
+    -626,
+    224,
+    -496
+   ],
+   "type": "workshop"
+  },
+  {
+   "height": 60,
+   "id": 9,
+   "name": "Packing Room",
+   "outdoor": false,
+   "rect": [
+    105,
+    -789,
+    305,
+    -649
+   ],
+   "type": "packing_room"
+  },
+  {
+   "height": 40,
+   "id": 10,
+   "name": "Foreman's Office",
+   "outdoor": false,
+   "rect": [
+    724,
+    -422,
+    814,
+    -332
+   ],
+   "type": "foreman_office"
+  },
+  {
+   "height": 50,
+   "id": 11,
+   "name": "Showroom",
+   "outdoor": false,
+   "rect": [
+    814,
+    -367,
+    964,
+    -247
+   ],
+   "type": "showroom"
+  },
+  {
+   "height": 45,
+   "id": 12,
+   "name": "Engraving Studio",
+   "outdoor": false,
+   "rect": [
+    495,
+    -793,
+    625,
+    -663
+   ],
+   "type": "engraving_studio"
+  },
+  {
+   "height": 0,
+   "id": 13,
+   "name": "Yard",
+   "outdoor": true,
+   "rect": [
+    -200,
+    106,
+    340,
+    200
+   ],
+   "type": "yard"
+  }
+ ],
+ "seed": "glassworks-1",
+ "spots": [
+  {
+   "id": "r00.s0",
+   "kind": "tag",
+   "pos": [
+    -167,
+    14,
+    -100
+   ],
+   "room": 0,
+   "yaw": 0
+  },
+  {
+   "id": "r00.s1",
+   "kind": "graffiti",
+   "pos": [
+    80,
+    14,
+    100
+   ],
+   "room": 0,
+   "yaw": 2
+  },
+  {
+   "id": "r00.s2",
+   "kind": "note",
+   "pos": [
+    -95,
+    14,
+    -100
+   ],
+   "room": 0,
+   "yaw": 0
+  },
+  {
+   "id": "r01.s0",
+   "kind": "note",
+   "pos": [
+    472,
+    14,
+    31
+   ],
+   "room": 1,
+   "yaw": 2
+  },
+  {
+   "id": "r01.s1",
+   "kind": "tag",
+   "pos": [
+    490,
+    14,
+    -48
+   ],
+   "room": 1,
+   "yaw": 3
+  },
+  {
+   "id": "r02.s0",
+   "kind": "note",
+   "pos": [
+    648,
+    14,
+    -264
+   ],
+   "room": 2,
+   "yaw": 3
+  },
+  {
+   "id": "r02.s1",
+   "kind": "note",
+   "pos": [
+    547,
+    14,
+    -159
+   ],
+   "room": 2,
+   "yaw": 2
+  },
+  {
+   "id": "r03.s0",
+   "kind": "tag",
+   "pos": [
+    541,
+    14,
+    -321
+   ],
+   "room": 3,
+   "yaw": 3
+  },
+  {
+   "id": "r03.s1",
+   "kind": "graffiti",
+   "pos": [
+    541,
+    14,
+    -294
+   ],
+   "room": 3,
+   "yaw": 3
+  },
+  {
+   "id": "r04.s0",
+   "kind": "graffiti",
+   "pos": [
+    739,
+    14,
+    -202
+   ],
+   "room": 4,
+   "yaw": 2
+  },
+  {
+   "id": "r04.s1",
+   "kind": "graffiti",
+   "pos": [
+    648,
+    14,
+    -305
+   ],
+   "room": 4,
+   "yaw": 1
+  },
+  {
+   "id": "r05.s0",
+   "kind": "tag",
+   "pos": [
+    331,
+    14,
+    -351
+   ],
+   "room": 5,
+   "yaw": 2
+  },
+  {
+   "id": "r05.s1",
+   "kind": "tag",
+   "pos": [
+    289,
+    14,
+    -501
+   ],
+   "room": 5,
+   "yaw": 0
+  },
+  {
+   "id": "r06.s0",
+   "kind": "graffiti",
+   "pos": [
+    224,
+    14,
+    -524
+   ],
+   "room": 6,
+   "yaw": 1
+  },
+  {
+   "id": "r06.s1",
+   "kind": "note",
+   "pos": [
+    474,
+    14,
+    -589
+   ],
+   "room": 6,
+   "yaw": 3
+  },
+  {
+   "id": "r07.s0",
+   "kind": "note",
+   "pos": [
+    495,
+    14,
+    -777
+   ],
+   "room": 7,
+   "yaw": 3
+  },
+  {
+   "id": "r07.s1",
+   "kind": "tag",
+   "pos": [
+    440,
+    14,
+    -791
+   ],
+   "room": 7,
+   "yaw": 0
+  },
+  {
+   "id": "r08.s0",
+   "kind": "note",
+   "pos": [
+    224,
+    14,
+    -601
+   ],
+   "room": 8,
+   "yaw": 3
+  },
+  {
+   "id": "r08.s1",
+   "kind": "graffiti",
+   "pos": [
+    194,
+    14,
+    -626
+   ],
+   "room": 8,
+   "yaw": 0
+  },
+  {
+   "id": "r09.s0",
+   "kind": "note",
+   "pos": [
+    164,
+    14,
+    -789
+   ],
+   "room": 9,
+   "yaw": 0
+  },
+  {
+   "id": "r09.s1",
+   "kind": "tag",
+   "pos": [
+    105,
+    14,
+    -752
+   ],
+   "room": 9,
+   "yaw": 1
+  },
+  {
+   "id": "r10.s0",
+   "kind": "tag",
+   "pos": [
+    724,
+    14,
+    -395
+   ],
+   "room": 10,
+   "yaw": 1
+  },
+  {
+   "id": "r10.s1",
+   "kind": "note",
+   "pos": [
+    724,
+    14,
+    -372
+   ],
+   "room": 10,
+   "yaw": 1
+  },
+  {
+   "id": "r11.s0",
+   "kind": "tag",
+   "pos": [
+    866,
+    14,
+    -247
+   ],
+   "room": 11,
+   "yaw": 2
+  },
+  {
+   "id": "r11.s1",
+   "kind": "tag",
+   "pos": [
+    902,
+    14,
+    -247
+   ],
+   "room": 11,
+   "yaw": 2
+  },
+  {
+   "id": "r12.s0",
+   "kind": "tag",
+   "pos": [
+    495,
+    14,
+    -685
+   ],
+   "room": 12,
+   "yaw": 1
+  },
+  {
+   "id": "r12.s1",
+   "kind": "tag",
+   "pos": [
+    602,
+    14,
+    -663
+   ],
+   "room": 12,
+   "yaw": 2
+  },
+  {
+   "id": "r13.s0",
+   "kind": "graffiti",
+   "pos": [
+    50,
+    0,
+    171
+   ],
+   "room": 13,
+   "yaw": 0
+  },
+  {
+   "id": "r13.s1",
+   "kind": "graffiti",
+   "pos": [
+    -142,
+    0,
+    119
+   ],
+   "room": 13,
+   "yaw": 1
+  },
+  {
+   "id": "r13.s2",
+   "kind": "tag",
+   "pos": [
+    49,
+    0,
+    143
+   ],
+   "room": 13,
+   "yaw": 1
+  }
+ ],
+ "version": 1
+}

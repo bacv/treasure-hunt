@@ -10,8 +10,11 @@ TILE = {
     "floor": 4.0, "concrete": 3.0, "cement": 4.0, "brick": 2.0, "plaster": 3.2, "ceiling": 3.6,
     "rust": 1.6, "teal": 2.2, "yellow": 1.6, "blue": 1.8, "steel": 1.8, "dark": 1.6,
     "corrugated": 2.0, "wood": 1.4, "crate": 0.9, "board": 1.8, "bark": 1.6,
-    "ground": 3.0, "gravel": 2.2, "dirt": 3.0, "moss": 1.2,
+    "ground": 3.0, "gravel": 2.2, "dirt": 3.0, "moss": 1.2, "tiles": 1.8, "checker": 2.4, "paint": 2.0, "timber": 1.0, "parquet": 1.6, "sand": 1.5, "burlap": .5,
 }
+
+
+TINT_SCALE = 2.0
 
 
 class Part:
@@ -135,7 +138,7 @@ class Kit:
             uv.data.foreach_set("uv", np.array(p.uv, "f").ravel())
             col = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
             c = np.ones((len(p.c), 4), "f")
-            c[:, :3] = p.c
+            c[:, :3] = np.clip(np.array(p.c, "f") / TINT_SCALE, 0, 1)
             col.data.foreach_set("color", c.ravel())
             me.validate()
             me.update()
@@ -145,7 +148,7 @@ class Kit:
         return out
 
 
-CUT = {"leaves", "ivy", "grass", "fern", "drips", "litter", "decals"}
+CUT = {"leaves", "ivy", "grass", "fern", "drips", "litter", "decals", "marks", "murals"}
 
 
 def make_materials(texdir):
@@ -169,7 +172,11 @@ def make_materials(texdir):
         mul = t.nodes.new("ShaderNodeVectorMath")
         mul.operation = "MULTIPLY"
         t.links.new(img.outputs[0], mul.inputs[0])
-        t.links.new(col.outputs[0], mul.inputs[1])
+        full = t.nodes.new("ShaderNodeVectorMath")
+        full.operation = "SCALE"
+        full.inputs["Scale"].default_value = TINT_SCALE
+        t.links.new(col.outputs[0], full.inputs[0])
+        t.links.new(full.outputs[0], mul.inputs[1])
         dif = t.nodes.new("ShaderNodeBsdfDiffuse")
         t.links.new(mul.outputs[0], dif.inputs[0])
         last = dif

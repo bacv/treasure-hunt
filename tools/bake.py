@@ -1,4 +1,6 @@
+import json
 import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -10,7 +12,10 @@ from mathutils.bvhtree import BVHTree
 
 WORK, SIZE, SPP = Path(sys.argv[-3]), int(sys.argv[-2]), int(sys.argv[-1])
 SUN_DIR = Vector((0.36, 0.74, -0.52)).normalized()
-LO, DIM = Vector((-26, -34, 0)), (68, 48, 10)
+layout = json.loads((WORK / "layout.json").read_text())
+boxes = [q["room"] for q in layout if q["room"]]
+LO = Vector((min(b[0] for b in boxes) - 6, min(b[1] for b in boxes) - 16, 0))
+DIM = tuple(math.ceil(v) for v in (max(b[2] for b in boxes) + 6 - LO.x, max(b[3] for b in boxes) + 4 - LO.y, 12))
 FINE = 4
 
 bpy.ops.wm.open_mainfile(filepath=str(WORK / "world.blend"))
@@ -28,7 +33,7 @@ sc.render.threads_mode = "AUTO"
 
 lamp = bpy.data.lights.new("sun", "SUN")
 lamp.energy = math.pi
-lamp.angle = math.radians(0.9)
+lamp.angle = math.radians(0.55)
 sun = bpy.data.objects.new("sun", lamp)
 sun.rotation_euler = SUN_DIR.to_track_quat("-Z", "Y").to_euler()
 sc.collection.objects.link(sun)
@@ -51,23 +56,27 @@ nt.links.new(rampn.outputs[0], bg.inputs[0])
 e = rampn.color_ramp.elements
 e[0].position, e[0].color = 0.0, (1.0, 0.93, 0.80, 1)
 e[1].position, e[1].color = 0.6, (0.52, 0.68, 0.95, 1)
-cy.sample_map_resolution = 256
+for holder in (cy, sc.world.cycles):
+    if hasattr(holder, "sample_map_resolution"):
+        holder.sample_map_resolution = 256
 
 
-def portal(c, w, h, rot):
-    li = bpy.data.lights.new("p", "AREA")
-    li.shape, li.size, li.size_y = "RECTANGLE", w, h
-    li.cycles.is_portal = True
-    ob = bpy.data.objects.new("p", li)
-    ob.location, ob.rotation_euler = c, rot
-    sc.collection.objects.link(ob)
+TURN = {"S": (math.pi / 2, 0, 0), "N": (-math.pi / 2, 0, 0), "T": (0, 0, 0), "E": (0, math.pi / 2, 0), "W": (0, -math.pi / 2, 0)}
+gates = []
 
 
-portal((0, -10.6, 4.4), 44, 6.8, (math.pi / 2, 0, 0))
-portal((0, 10.6, 6.8), 44, 2.4, (-math.pi / 2, 0, 0))
-portal((13.75, 1.25, 9.7), 6, 8, (0, 0, 0))
-portal((22.8, 0, 3.5), 7, 15, (0, math.pi / 2, 0))
-portal((-22.8, 0, 6), 3.6, 15, (0, -math.pi / 2, 0))
+def portals(part):
+    while gates:
+        bpy.data.objects.remove(gates.pop())
+    for at, w, h, side in part["portals"]:
+        li = bpy.data.lights.new("p", "AREA")
+        li.shape = "RECTANGLE"
+        li.size, li.size_y = (h, w) if side in "EW" else (w, h)
+        li.cycles.is_portal = True
+        ob = bpy.data.objects.new("p", li)
+        ob.location, ob.rotation_euler = at, TURN[side]
+        sc.collection.objects.link(ob)
+        gates.append(ob)
 
 
 def light(sun_on, sky_on):
@@ -116,19 +125,23 @@ def bake(ob, kind, w, h, spp, margin, **kw):
 
 
 def lightmaps():
-    for name in ("shell", "props", "outside"):
+    for part in layout:
+        name = part["group"]
         ob = bpy.data.objects[name]
         ob.data.uv_layers.active = ob.data.uv_layers["Lightmap"]
-        s = SIZE
-        q = s * (2 if name == "shell" else 1)
+        big = 2 if name == "ground" else 1
+        w, h = SIZE * big, SIZE * big // (2 if name == "floor" else 1)
+        a, b = (w // 2, h // 2) if name != "ground" else (SIZE // 2, SIZE // 2)
+        portals(part)
         light(True, False)
-        d = bake(ob, "DIFFUSE", q, q, max(16, SPP // 4), 0, pass_filter={"DIRECT"})
-        i = bake(ob, "DIFFUSE", s, s, SPP, 0, pass_filter={"INDIRECT"})
+        d = bake(ob, "DIFFUSE", w, h, max(12, SPP // 8), 0, pass_filter={"DIRECT"})
+        i = bake(ob, "DIFFUSE", a, b, SPP, 0, pass_filter={"INDIRECT"})
         light(False, True)
-        k = bake(ob, "DIFFUSE", s, s, SPP, 0, pass_filter={"DIRECT", "INDIRECT"})
-        n = bake(ob, "NORMAL", s, s, 1, 0, normal_space="OBJECT")
-        p = bake(ob, "POSITION", s, s, 1, 0)
-        np.savez(WORK / f"lm_{name}.npz", sun=d[..., :3].astype("f2"), bounce=i[..., :3].astype("f2"), sky=k[..., :3].astype("f2"),
+        k = bake(ob, "DIFFUSE", a, b, SPP, 0, pass_filter={"DIRECT", "INDIRECT"})
+        n = bake(ob, "NORMAL", a, b, 1, 0, normal_space="OBJECT")
+        p = bake(ob, "POSITION", a, b, 1, 0)
+        cover = d[..., 3] > .5
+        np.savez(WORK / f"lm_{name}.npz", sun=d[..., :3].mean(-1).astype("f2"), cover=cover, bounce=i[..., :3].astype("f2"), sky=k[..., :3].astype("f2"),
                  normal=n[..., :3].astype("f2"), pos=p[..., :3].astype("f4"), mask=p[..., 3] > 0.5)
 
 
@@ -152,6 +165,8 @@ def probes():
     me = bpy.data.meshes.new("probes")
     me.from_pydata(v, [], f)
     W = 512
+    while W * W < len(f):
+        W *= 2
     uv = me.uv_layers.new(name="UVMap")
     k = np.arange(len(f))
     px, py = k % W, k // W
@@ -202,8 +217,8 @@ def volume():
     global PANE
     PANE = np.array([[float((1 - a[j * c:(j + 1) * c, i * c:(i + 1) * c, 3]).mean()) for i in range(4)] for j in range(4)])
     print("pane transmission", PANE.round(2).tolist())
-    solid, _ = tree(("shell", "props", "outside"))
-    thin, trans = tree(("glass", "foliage"))
+    solid, _ = tree([q["group"] for q in layout])
+    thin, trans = tree([o.name for o in bpy.data.objects if o.type == "MESH" and o.name.endswith(("_glass", "_leaf"))])
     back = -SUN_DIR
     nx, ny, nz = (d * FINE for d in DIM)
     out = np.zeros((nz, ny, nx), "f")
@@ -211,14 +226,14 @@ def volume():
     rng = np.random.default_rng(3)
     t0 = time.time()
     SUB = 3
-    J = rng.random((nz * ny * nx, SUB, 3))
-    n = 0
     for z in range(nz):
+        J = rng.random((ny * nx, SUB, 3)).tolist()
+        n = 0
         for y in range(ny):
             for x in range(nx):
                 acc = 0.0
                 for s in range(SUB):
-                    j = J[n, s]
+                    j = J[n][s]
                     p = LO + Vector(((x + j[0]) / FINE, (y + j[1]) / FINE, (z + j[2]) / FINE))
                     if solid.ray_cast(p, back, 90)[0] is not None:
                         continue
@@ -244,11 +259,18 @@ def volume():
                         hits += 1
                 inside[z, y, x] = hits >= 3
     print(f"VOLUME {nx}x{ny}x{nz} x{SUB} rays: {time.time() - t0:.1f}s, probes inside solids {int(inside.sum())}")
-    np.savez(WORK / "volume.npz", sun=out, solid=inside)
+    np.savez(WORK / "volume.npz", sun=out, solid=inside, lo=np.array(LO))
 
 
 t = time.time()
-volume()
-probes()
-lightmaps()
+steps = os.environ.get("STEPS", "volume,probes,lightmaps").split(",")
+only = os.environ.get("ONLY")
+if only:
+    layout_all, layout = layout, [q for q in layout if q["group"] in only.split(",")]
+if "volume" in steps:
+    volume()
+if "probes" in steps:
+    probes()
+if "lightmaps" in steps:
+    lightmaps()
 print(f"TOTAL {time.time() - t:.0f}s")

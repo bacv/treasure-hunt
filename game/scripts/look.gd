@@ -1,0 +1,249 @@
+class_name Look
+extends Node3D
+
+const SUN_DIRECTION := Vector3(0.36, -0.52, -0.74)
+const SUN_COLOR := Vector3(7.0, 5.5, 3.7)
+const LEAVES := ["leaves", "ivy", "grass", "fern", "drips", "litter", "decals", "marks", "murals"]
+const SWAY := {"leaves": 1.0, "grass": 1.2, "fern": 0.8, "ivy": 0.5}
+const GLOSS := {"floor": 0.35, "steel": 0.5, "teal": 0.4, "yellow": 0.4, "blue": 0.35, "dark": 0.4, "cement": 0.15, "tiles": 0.55, "checker": 0.6, "parquet": 0.35, "paint": 0.25}
+const WET := {"floor": 1.0, "cement": 0.8, "checker": 0.7, "tiles": 0.5, "concrete": 0.4}
+const DAMP_GROUPS := ["floor", "outside"]
+
+const INSIDE := 2.1
+const OUTSIDE := 0.8
+
+static var mode := "baked"
+static var known := {}
+
+var slots: Dictionary
+var rooms: Array = []
+var materials := {}
+var faces := {}
+var gate: Array = []
+var air: ShaderMaterial
+var sun: DirectionalLight3D
+var environment: Environment
+var exposure := INSIDE
+var ambient: PackedFloat32Array
+var ambient_dims: Vector3i
+
+
+static func volume(path: String, dims: Array, format: Image.Format, bytes: int) -> ImageTexture3D:
+	var raw := FileAccess.get_file_as_bytes(path)
+	var stride: int = int(dims[0]) * int(dims[1]) * bytes
+	var slices: Array[Image] = []
+	for z in int(dims[2]):
+		slices.append(Image.create_from_data(int(dims[0]), int(dims[1]), false, format, raw.slice(z * stride, (z + 1) * stride)))
+	var texture := ImageTexture3D.new()
+	texture.create(format, int(dims[0]), int(dims[1]), int(dims[2]), false, slices)
+	return texture
+
+
+static func set_global(name: String, type: RenderingServer.GlobalShaderParameterType, value: Variant) -> void:
+	if name in known:
+		RenderingServer.global_shader_parameter_set(name, value)
+	else:
+		known[name] = true
+		RenderingServer.global_shader_parameter_add(name, type, value)
+
+
+static func bind_globals() -> void:
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://light/volume.json"))
+	set_global("sun_volume", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER3D, volume("res://light/sun.bin", info.sun, Image.FORMAT_R8, 1))
+	set_global("amb_volume", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER3D, volume("res://light/amb.bin", info.amb, Image.FORMAT_RGBAH, 8))
+	set_global("dir_volume", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER3D, volume("res://light/dir.bin", info.amb, Image.FORMAT_RGBAH, 8))
+	set_global("volume_origin", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(info.origin[0], info.origin[1], info.origin[2]))
+	set_global("volume_size", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(info.amb[0], info.amb[1], info.amb[2]))
+	set_global("sun_color", RenderingServer.GLOBAL_VAR_TYPE_VEC3, SUN_COLOR)
+	set_global("sun_direction", RenderingServer.GLOBAL_VAR_TYPE_VEC3, SUN_DIRECTION.normalized())
+	set_global("focus_low", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
+	set_global("focus_high", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
+	set_global("ps1", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0 if mode == "ps1" else 0.0)
+	set_global("time_of_play", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
+
+
+func _enter_tree() -> void:
+	bind_globals()
+
+
+func _ready() -> void:
+	var world: Node3D = load("res://world/world.glb").instantiate()
+	add_child(world)
+	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/slots.json"))
+	slots = map.parts
+	gate = map.gate
+	for part: String in slots:
+		var r: Variant = slots[part].room
+		if r != null and not rooms.has(r):
+			rooms.append(r)
+	for node: MeshInstance3D in world.find_children("*", "MeshInstance3D", true, false):
+		dress(node)
+	add_sun()
+	add_environment()
+	if mode != "realtime":
+		add_air()
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://light/volume.json"))
+	ambient_dims = Vector3i(info.amb[0], info.amb[1], info.amb[2])
+
+
+func dress(node: MeshInstance3D) -> void:
+	var part := String(node.name)
+	var solid: bool = slots[part].lit
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if mode == "realtime" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if part.ends_with("_glass"):
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in node.mesh.get_surface_count():
+		var kind: String = slots[part].materials[i]
+		node.set_surface_override_material(i, realtime_material(kind) if mode == "realtime" else baked_material(part, kind))
+	if solid:
+		var ends: PackedInt32Array = []
+		var total := 0
+		for i in node.mesh.get_surface_count():
+			total += node.mesh.surface_get_array_index_len(i) / 3
+			ends.append(total)
+		faces[part] = ends
+		node.create_trimesh_collision()
+
+
+func baked_material(part: String, kind: String) -> ShaderMaterial:
+	if not slots[part].lit:
+		if not materials.has(kind):
+			materials[kind] = make_material(part, kind)
+		return materials[kind]
+	return make_material(part, kind)
+
+
+func make_material(part: String, kind: String) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	var texture: Texture2D = load("res://textures/%s.png" % kind)
+	if kind == "panes":
+		material.shader = load("res://shaders/pane.gdshader")
+	elif kind in LEAVES:
+		material.shader = load("res://shaders/leaf.gdshader")
+		material.set_shader_parameter("translucency", 0.65 if kind in SWAY else 0.0)
+		material.set_shader_parameter("sway", SWAY.get(kind, 0.0))
+	else:
+		material.shader = load("res://shaders/solid.gdshader")
+		material.set_shader_parameter("sun_map", load("res://light/%s_sun.png" % part))
+		material.set_shader_parameter("indirect_map", load("res://light/%s_ind.hdr" % part))
+		material.set_shader_parameter("gloss", GLOSS.get(kind, 0.0))
+		material.set_shader_parameter("wet", WET.get(kind, 0.0))
+		var room: Variant = slots[part].room
+		material.set_shader_parameter("indoors", 0.0 if room == null else 1.0)
+		if room != null:
+			material.set_shader_parameter("room_low", Vector3(room[0], 0.0, -room[3]))
+			material.set_shader_parameter("room_high", Vector3(room[2], room[4], -room[1]))
+	material.set_shader_parameter("albedo_map", texture)
+	return material
+
+
+func realtime_material(kind: String) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = load("res://textures/%s.png" % kind)
+	material.vertex_color_use_as_albedo = true
+	material.albedo_color = Color(2, 2, 2)
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.roughness = 0.55 if kind in GLOSS else 0.95
+	if kind in LEAVES:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		material.backlight_enabled = kind in SWAY
+		material.backlight = Color(0.5, 0.5, 0.4)
+	elif kind == "panes":
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.backlight_enabled = true
+		material.backlight = Color(0.8, 0.8, 0.7)
+	return material
+
+
+func add_sun() -> void:
+	sun = DirectionalLight3D.new()
+	sun.look_at_from_position(Vector3.ZERO, SUN_DIRECTION)
+	sun.light_color = Color(1.0, 0.8, 0.55)
+	sun.light_energy = 7.0
+	sun.shadow_enabled = true
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 1.0
+	sun.light_angular_distance = 0.0
+	if mode == "realtime":
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.directional_shadow_max_distance = 60.0
+		sun.light_volumetric_fog_energy = 1.4
+	else:
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.directional_shadow_max_distance = 24.0
+	add_child(sun)
+
+
+func add_environment() -> void:
+	environment = Environment.new()
+	var sky := Sky.new()
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/sky.gdshader")
+	sky.sky_material = material
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	environment.tonemap_exposure = exposure
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.55
+	environment.glow_strength = 1.0
+	environment.glow_bloom = 0.03
+	environment.glow_hdr_threshold = 0.9
+	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	if mode == "realtime":
+		environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		environment.ambient_light_sky_contribution = 1.0
+		environment.sdfgi_enabled = true
+		environment.sdfgi_use_occlusion = true
+		environment.sdfgi_min_cell_size = 0.2
+		environment.ssao_enabled = true
+		environment.volumetric_fog_enabled = true
+		environment.volumetric_fog_density = 0.02
+		environment.volumetric_fog_anisotropy = 0.5
+		environment.volumetric_fog_length = 50.0
+	var node := WorldEnvironment.new()
+	node.environment = environment
+	add_child(node)
+
+
+func add_air() -> void:
+	var quad := MeshInstance3D.new()
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(2, 2)
+	quad.mesh = mesh
+	quad.extra_cull_margin = 16384.0
+	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/air.gdshader")
+	material.render_priority = 100
+	material.set_shader_parameter("blue_noise", load("res://textures/bluenoise.png"))
+	air = material
+	quad.material_override = material
+	add_child(quad)
+
+
+func surface_kind(part: String, face: int) -> String:
+	var ends: PackedInt32Array = faces.get(part, PackedInt32Array())
+	for i in ends.size():
+		if face < ends[i]:
+			return slots[part].materials[i]
+	return ""
+
+
+func indoors(p: Vector3) -> bool:
+	for r: Array in rooms:
+		if p.x > r[0] and p.x < r[2] and -p.z > r[1] and -p.z < r[3] and p.y < r[4]:
+			return true
+	return false
+
+
+func adapt(eye: Vector3, delta: float) -> void:
+	var target := INSIDE if indoors(eye) else OUTSIDE
+	exposure = lerpf(exposure, target, 1.0 - exp(-delta * 1.6))
+	environment.tonemap_exposure = exposure
+
+
+func _process(_delta: float) -> void:
+	RenderingServer.global_shader_parameter_set("time_of_play", Time.get_ticks_msec() / 1000.0)

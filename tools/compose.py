@@ -53,17 +53,18 @@ def write_hdr(path, a):
         f.write(px.tobytes())
 
 
-for name in ("shell", "props", "outside"):
+layout = json.loads((WORK / "layout.json").read_text())
+for part in layout:
+    name = part["group"]
     z = np.load(WORK / f"lm_{name}.npz")
     mask, pos, nrm = z["mask"], z["pos"], z["normal"]
     ind = denoise(z["sky"].astype("f4"), pos, nrm, mask) * SKY + denoise(z["bounce"].astype("f4"), pos, nrm, mask) * SUN
     write_hdr(OUT / f"{name}_ind.hdr", dilate(ind, mask)[::-1])
-    sun = z["sun"].astype("f4")
-    big = np.repeat(np.repeat(mask, sun.shape[0] // mask.shape[0], 0), sun.shape[1] // mask.shape[1], 1)
-    big = nd.binary_erosion(big, iterations=1) if big.shape != mask.shape else mask
-    sun = dilate(sun, big)[::-1]
+    sun, cover = z["sun"].astype("f4"), z["cover"]
+    inner = nd.binary_erosion(cover, iterations=1)
+    sun = dilate(sun, inner | (cover & ~nd.binary_dilation(inner, iterations=2)))[::-1]
     Image.fromarray((np.clip(sun, 0, 1) ** (1 / 2.2) * 255 + .5).astype(np.uint8)).save(OUT / f"{name}_sun.png")
-    print(name, "indirect mean", ind[mask].mean(0).round(3), "sunlit", float((sun.max(-1) > .1).mean().round(3)))
+    print(name, "indirect mean", ind[mask].mean(0).round(3), "sunlit", float((sun > .1).mean().round(3)), flush=True)
 
 v = np.load(WORK / "volume.npz")
 sun = v["sun"]
@@ -77,8 +78,13 @@ lum = amb @ np.array([.3, .59, .11])
 d = np.stack([lum[..., 0] - lum[..., 1], lum[..., 2] - lum[..., 3], lum[..., 4] - lum[..., 5]], -1) / np.maximum(lum.mean(-1, keepdims=True), 1e-4) * .5
 d = np.stack([d[..., 0], d[..., 2], -d[..., 1]], -1)
 (OUT / "sun.bin").write_bytes((np.clip(sun, 0, 1) * 255 + .5).astype(np.uint8).tobytes())
-rgba = lambda a: np.concatenate([a, np.ones(a.shape[:-1] + (1,))], -1).astype("<f2").tobytes()
+lo, (nz, ny, nx) = v["lo"], avg.shape[:3]
+gz, gy, gx = np.meshgrid(np.arange(nz) + .5, np.arange(ny) + .5 + lo[1], np.arange(nx) + .5 + lo[0], indexing="ij")
+indoors = np.zeros(avg.shape[:3])
+for x0, y0, x1, y1, h in {tuple(q["room"]) for q in layout if q["room"]}:
+    indoors[(gx > x0) & (gx < x1) & (gy > y0) & (gy < y1) & (gz < h + .6)] = 1
+rgba = lambda a: np.concatenate([a, indoors[..., None]], -1).astype("<f2").tobytes()
 (OUT / "amb.bin").write_bytes(rgba(avg))
 (OUT / "dir.bin").write_bytes(rgba(np.clip(d, -1, 1)))
-(OUT / "volume.json").write_text(json.dumps({"sun": sun.shape[::-1], "amb": avg.shape[:3][::-1]}))
-print("ambient inside mean", avg[1:7, 26:42, 6:46].mean((0, 1, 2)).round(3), "outside", avg[1:4, 4:18, 10:60].mean((0, 1, 2)).round(3))
+(OUT / "volume.json").write_text(json.dumps({"sun": sun.shape[::-1], "amb": avg.shape[:3][::-1], "origin": lo.tolist()}))
+print("ambient inside mean", avg[indoors > 0].mean(0).round(3), "outside", avg[:4][indoors[:4] == 0].mean(0).round(3))

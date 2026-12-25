@@ -1,0 +1,82 @@
+use glassworks_net::game::Game;
+use glassworks_net::session::{self, Session};
+use glassworks_net::wire::{self, Body};
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::mpsc::channel;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+type Failure = Box<dyn std::error::Error>;
+
+const USAGE: &str = "usage: glassworks-local <hunt.json> <store-dir> <name,name,..> [organiser-seed-hex | -] <game-command>...
+  {name} in the game command is replaced by the player's name";
+
+fn main() -> Result<(), Failure> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let [hunt, store, names, seed, command @ ..] = args.as_slice() else {
+        return Err(USAGE.into());
+    };
+    let (hunt, organiser) = session::open_hunt(&std::fs::read_to_string(hunt)?)
+        .ok_or("the hunt file is not signed by its organiser")?;
+    let judge = match seed.as_str() {
+        "-" => None,
+        seed => {
+            let seed: [u8; 32] = hex::decode(seed)?
+                .try_into()
+                .map_err(|_| "a seed is 32 bytes")?;
+            Some(ed25519_dalek::SigningKey::from_bytes(&seed))
+        }
+    };
+    let bus: Arc<Mutex<Vec<Arc<Session>>>> = Arc::default();
+    let mut games = Vec::new();
+    for name in names.split(',') {
+        let (network, packets) = channel();
+        let dir = PathBuf::from(store).join(name);
+        let session = Session::start(hunt.clone(), organiser.clone(), name, &dir, network)?;
+        session.link("local");
+        bus.lock().unwrap().push(Arc::clone(&session));
+        let (bus, judge, hunt) = (Arc::clone(&bus), judge.clone(), hunt.clone());
+        std::thread::spawn(move || {
+            let mut place = 0;
+            for packet in packets {
+                let mut out = vec![packet];
+                if let Some((key, claim)) = judge.as_ref().zip(hunt.judge(&out[0].bytes)) {
+                    place += 1;
+                    let body = Body::Verdict {
+                        world: hunt.world.clone(),
+                        player: claim.player,
+                        key: claim.key,
+                        found: claim.found,
+                        place,
+                    };
+                    out.push(session::Packet {
+                        topic: wire::topic(&hunt.world, "board"),
+                        bytes: wire::seal(key, &body),
+                    });
+                }
+                let everyone = bus.lock().unwrap().clone();
+                for packet in out {
+                    for one in &everyone {
+                        one.from_network(&packet.topic, &packet.bytes, true);
+                    }
+                }
+            }
+        });
+        let mut run = Command::new(&command[0]);
+        run.args(command[1..].iter().map(|a| a.replace("{name}", name)));
+        games.push(Game::launch(run, session)?);
+    }
+    let mut results = vec![None; games.len()];
+    while results.iter().any(Option::is_none) {
+        for (game, result) in games.iter_mut().zip(&mut results) {
+            *result = result.or_else(|| game.exit());
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    if results.iter().all(|r| *r == Some(true)) {
+        Ok(())
+    } else {
+        Err("a game ended with an error".into())
+    }
+}

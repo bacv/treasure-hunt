@@ -10,6 +10,13 @@ Rectangle {
     readonly property var backend: logos.module("glassworks")
     property bool ready: false
     property string status: ""
+    property string network: ""
+
+    function show(value) {
+        const state = JSON.parse(value);
+        root.status = state.game;
+        root.network = state.hunt ? `Network ${state.hunt.link}, ${state.hunt.peers} other players, ${state.hunt.worked} items worked` : "";
+    }
 
     color: Theme.palette.background
 
@@ -26,7 +33,7 @@ Rectangle {
         interval: 1000
         repeat: true
         running: root.ready
-        onTriggered: logos.watch(root.backend.refresh(), value => root.status = value, error => root.status = error)
+        onTriggered: logos.watch(root.backend.refresh(), root.show, error => root.status = error)
     }
 
     ColumnLayout {
@@ -50,6 +57,11 @@ Rectangle {
             objectName: "status"
             Layout.alignment: Qt.AlignHCenter
             text: root.status
+        }
+        LogosText {
+            objectName: "network"
+            Layout.alignment: Qt.AlignHCenter
+            text: root.network
         }
     }
 }
