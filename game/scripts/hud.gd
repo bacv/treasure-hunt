@@ -226,6 +226,7 @@ func build_menu() -> void:
 	quality.item_selected.connect(func(index: int) -> void: settings.put("quality", index))
 	setting(grid, "quality", "Quality", quality)
 	setting(grid, "volume", "Volume", slider("volume", 0.0, 1.0))
+	setting(grid, "speech", "Read chat aloud", switch("speech"))
 	setting(grid, "mouse", "Mouse speed", slider("mouse", 0.3, 2.5))
 	setting(grid, "fullscreen", "Full screen (F11)", switch("fullscreen"))
 	setting(grid, "ps1", "Old console look", switch("ps1"))
@@ -311,7 +312,7 @@ func build_chat() -> void:
 	holder.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	log_box = column(holder, 2)
 	entry = LineEdit.new()
-	entry.placeholder_text = "Say something to everyone in the factory"
+	entry.placeholder_text = "Say something: people near you hear it, everyone can read it"
 	entry.max_length = 240
 	entry.custom_minimum_size = Vector2(420, 0)
 	entry.visible = false

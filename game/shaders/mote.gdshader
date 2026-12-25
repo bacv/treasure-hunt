@@ -33,5 +33,5 @@ void vertex() {
 
 void fragment() {
 	float r = dot(at, at);
-	ALBEDO = glow * max(1.0 - r, 0.0);
+	ALBEDO = shown(glow * max(1.0 - r, 0.0));
 }

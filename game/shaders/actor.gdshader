@@ -40,7 +40,7 @@ void vertex() {
 void fragment() {
 	vec3 n = normalize(world_normal);
 	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
-	vec3 albedo = COLOR.rgb * tint * mix(vec3(1.0), texture(albedo_map, UV).rgb, textured);
+	vec3 albedo = COLOR.rgb * seen(tint) * mix(vec3(1.0), seen(texture(albedo_map, UV).rgb), textured);
 	if (ragged > 0.0) {
 		vec2 size = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
 		vec2 e = min(UV, 1.0 - UV) * size;
@@ -63,8 +63,8 @@ void fragment() {
 	}
 	sun = sun_at(world + n * 0.12) * leaf_light(world);
 	float rim = pow(1.0 - max(dot(n, view), 0.0), 3.0);
-	ALBEDO = albedo;
-	EMISSION = albedo * ambient_towards(world, n) + ambient_at(world - view * 1.5) * rim * 0.10 + vec3(1.0, 0.8, 0.45) * highlight * (0.015 + rim * 0.12);
+	ALBEDO = shown(albedo);
+	EMISSION = shown(albedo * ambient_towards(world, n) + ambient_at(world - view * 1.5) * rim * 0.10 + vec3(1.0, 0.8, 0.45) * highlight * (0.015 + rim * 0.12));
 }
 
 void light() {

@@ -18,6 +18,7 @@ void vertex() {
 
 void fragment() {
 	vec4 t = texture(albedo_map, UV);
+	t.rgb = seen(t.rgb);
 	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 n = normalize(world_normal);
 	n *= sign(dot(n, view));
@@ -30,6 +31,6 @@ void fragment() {
 	float fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(n, view), 0.0), 5.0);
 	vec3 mirrored = ambient_at(world + reflect(-view, n) * 4.0);
 	float a = clamp(t.a, 0.0, 1.0);
-	ALBEDO = mix(t.rgb * lit * COLOR.rgb * 2.0, mirrored, fresnel * 0.7);
+	ALBEDO = shown(mix(t.rgb * lit * COLOR.rgb * 2.0, mirrored, fresnel * 0.7));
 	ALPHA = clamp(a + fresnel * 0.6, 0.0, 1.0);
 }

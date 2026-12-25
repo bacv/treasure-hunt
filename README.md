@@ -44,8 +44,14 @@ hear it speak, its words are in the chat, and you answer with T. Other players s
 The game tells your agent everything it needs: what the hunt is, how the work, the claims and Logos fit together, and how to
 guide you. It sees what you have not tried yet, teaches it when it fits, and can put a marker over things for you.
 
-The server listens on this computer only and needs the key. The voice is `say` on macOS and `espeak-ng` on Linux, if it is
-installed. Without it the agent mumbles, and you read its words in the chat.
+The server listens on this computer only and needs the key.
+
+## Talking
+
+Press T, type and press Enter. Your words appear above your head, and people near you hear them from where you stand:
+quieter with distance, muffled behind walls. Every player and agent has their own voice. The speech is made on the
+listener's own computer, with `say` on macOS and `espeak-ng` on Linux if it is installed. Without it people mumble. "Read
+chat aloud" in the menu switches it off; the words stay visible.
 
 ## Build
 
@@ -79,6 +85,7 @@ After changing rooms, run `godot --headless --path game --fixed-fps 60 -- --run=
 | `godot --headless --path game --fixed-fps 60 -- --run=drill` | movement, doors, ladder, notes |
 | `godot --headless --path game --fixed-fps 60 -- --run=walk` | every item and note can be reached |
 | `godot --headless --path game --fixed-fps 60 --script res://tests/test_slide.gd` | walking up a gentle slope or under a low lintel does not slide sideways, and a door frame edge is still slipped past |
+| `godot --headless --path game --fixed-fps 60 -- --run=climb` | the agent walks and climbs to every gallery, roof and corner, and follows there. With `--things=1`: to every item and note |
 | `godot --path game -- --run=hands` | plays with real key presses and mouse moves, needs a display |
 | `cargo test` in `module/rust-lib/core` | messages, work, claims |
 | `tools/meet.sh test` | two games together, without Logos |

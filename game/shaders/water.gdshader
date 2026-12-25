@@ -51,7 +51,7 @@ void fragment() {
 	}
 	deep = max(world.y - bottom.y, 0.0);
 	float path = min(distance(bottom, world), 4.0);
-	vec3 bed = textureLod(screen, bent, 0.0).rgb;
+	vec3 bed = seen(textureLod(screen, bent, 0.0).rgb);
 
 	float sun = sun_at(world + vec3(0.0, 0.3, 0.0)) * leaf_light(world);
 	vec3 ambient = ambient_at(world + vec3(0.0, 0.8, 0.0));
@@ -81,7 +81,7 @@ void fragment() {
 		float here = distance(p, CAMERA_POSITION_WORLD);
 		if (there < here && here - there < width * 2.0 + 0.6) {
 			vec2 rim = smoothstep(vec2(0.0), vec2(0.08), uv) * smoothstep(vec2(0.0), vec2(0.08), 1.0 - uv);
-			mirrored = mix(mirrored, min(textureLod(screen, uv, 1.0).rgb, vec3(1.5)), rim.x * rim.y);
+			mirrored = mix(mirrored, min(seen(textureLod(screen, uv, 1.0).rgb), vec3(1.5)), rim.x * rim.y);
 			break;
 		}
 		width *= 1.22;
@@ -90,5 +90,5 @@ void fragment() {
 	float fresnel = 0.03 + 0.80 * pow(1.0 - max(dot(n, -ray), 0.0), 4.0);
 	float spark = pow(max(dot(r, -sun_direction), 0.0), 420.0) * 7.0 * sun;
 	float cover = smoothstep(0.01, 0.10, deep);
-	ALBEDO = mix(bed, under * (1.0 - fresnel) + mirrored * fresnel + sun_color * spark, cover);
+	ALBEDO = shown(mix(bed, under * (1.0 - fresnel) + mirrored * fresnel + sun_color * spark, cover));
 }

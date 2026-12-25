@@ -25,7 +25,7 @@ THE WORK. Before a thing can be claimed, the player's computer must work on it: 
 
 THE CLAIMS. A claim says: I think this is the treasure. The player chooses which worked things to claim: some, all or none. Every claim costs gas, the fee for writing on the blockchain. Someone who claims everything can lose more than they win, so the clues are worth money. Only after a claim is on the channel does the organiser's answer come: the treasure, or not. The organiser has fixed the answer before the hunt, sealed, so it cannot be changed later. Nobody can copy another player's claim.
 
-LOGOS. The game starts from Logos Basecamp, an app that runs small programs called modules on your own computer. There is no game server. Positions, chat and claims travel between the players through Logos messaging. Claims are written to a channel on the Logos blockchain, where everyone can check them. In this early version that last step is still being built, and claims cost nothing yet.
+LOGOS. The game starts from Logos Basecamp, an app that runs small programs called modules on your own computer. There is no game server. Positions, chat and claims travel between the players through Logos messaging. Claims are written to a channel on the Logos blockchain, where everyone can check them. The player pays the fee for each claim from their own Logos wallet.
 
 THE PLACE. The Furnace Hall is in the west, twelve more rooms are to the east and north, and a yard with rails and a creek is to the south. Workers left a table by the creek. Someone has put up a tent in the far north-west corner. The forest beyond the fence is dark, and nothing of the hunt is hidden there."""
 

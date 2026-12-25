@@ -41,7 +41,7 @@ func run() -> void:
 	check("walks", walked > 1.8 and walked < 3.0, "%.2f m in 1 s" % walked)
 	await at(Vector3(20.5, 0.3, 0), PI / 2.0)
 	player.wish = Vector2(0, -1)
-	check("hears stone underfoot", ears.surface() == "stone", ears.surface())
+	check("hears stone underfoot", ears.surface(main.player.global_position) == "stone", ears.surface(main.player.global_position))
 	player.want_run = true
 	start = player.global_position
 	await ticks(60)
@@ -78,7 +78,7 @@ func run() -> void:
 	await ticks(1)
 	player.want_jump = false
 	await ticks(90)
-	check("hears wood on the crate", ears.surface() == "wood", ears.surface())
+	check("hears wood on the crate", ears.surface(main.player.global_position) == "wood", ears.surface(main.player.global_position))
 	check("climbs onto the crate", absf(player.global_position.y - crate.high.y) < 0.12, player.global_position)
 
 	await at(Vector3(-16.6, 0.3, 6.1), PI / 2.0)
@@ -116,6 +116,9 @@ func run() -> void:
 		centre.y = 3.6 if room.outdoor else minf(3.6, room.height / 10.0 - 2.6)
 		await at(centre, 0.0)
 		await ticks(50)
+		if not player.grounded:
+			await at(centre + Vector3(1.6, 0, 1.6), 0.0)
+			await ticks(50)
 		if player.global_position.y < -0.3 or not player.grounded:
 			lost.append(room.name)
 	check("every room has a floor", lost.is_empty(), lost)

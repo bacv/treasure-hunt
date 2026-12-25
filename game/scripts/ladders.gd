@@ -9,6 +9,14 @@ static func all() -> Array:
 	return known
 
 
+static func foot(ladder: Dictionary) -> Vector3:
+	return Vector3(ladder.x + ladder.nx * 0.35, ladder.base, ladder.z + ladder.nz * 0.35)
+
+
+static func head(ladder: Dictionary) -> Vector3:
+	return Vector3(ladder.ex, ladder.top, ladder.ez)
+
+
 static func grab(player: CharacterBody3D, direction: Vector3) -> Dictionary:
 	if direction.length() < 0.5:
 		return {}

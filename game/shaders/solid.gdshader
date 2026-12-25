@@ -50,7 +50,7 @@ vec3 seen_in_water(vec3 p, vec3 r) {
 }
 
 void fragment() {
-	vec3 albedo = texture(albedo_map, UV).rgb * COLOR.rgb * 2.0;
+	vec3 albedo = seen(texture(albedo_map, UV).rgb) * COLOR.rgb * 2.0;
 	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 n = normalize(world_normal);
 	if (dot(n, view) < 0.0) {
@@ -99,7 +99,7 @@ void fragment() {
 	vec3 r = reflect(-view, n);
 	float fresnel = 0.03 + 0.30 * pow(1.0 - max(dot(n, view), 0.12), 5.0);
 	vec3 mirrored = ambient_at(kept_inside(world + r * 8.0)) * 0.6 + ambient_at(kept_inside(world + r * 3.0)) * 0.4;
-	baked_sun = texture(sun_map, UV2).r;
+	baked_sun = seen(texture(sun_map, UV2).rrr).r;
 	shine = g * fresnel * 6.0;
 	vec3 indirect = lifted(texture(indirect_map, UV2).rgb);
 	if (indoors < 0.5) {
@@ -120,6 +120,8 @@ void fragment() {
 		float edge = pow(1.0 - max(dot(n, view), 0.0), 2.0);
 		EMISSION += (albedo + 0.05) * vec3(1.0, 0.72, 0.36) * (0.10 + 0.05 * sin(time_of_play * 3.0) + 0.25 * edge);
 	}
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 }
 

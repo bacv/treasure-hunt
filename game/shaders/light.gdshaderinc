@@ -11,6 +11,26 @@ global uniform vec3 focus_high;
 
 global uniform vec4 site;
 
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+vec3 seen(vec3 colour) {
+	return colour * (colour * (colour * 0.305306011 + 0.682171111) + 0.012522878);
+}
+
+vec3 shown(vec3 light) {
+	light = max(light, vec3(0.0));
+	vec3 x = max(1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, light * 12.0 * step(light, vec3(0.002)));
+	return x - (seen(x) - light) / (x * (x * 0.915918033 + 1.364342222) + 0.012522878);
+}
+#else
+vec3 seen(vec3 colour) {
+	return colour;
+}
+
+vec3 shown(vec3 light) {
+	return light;
+}
+#endif
+
 float forest_noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);

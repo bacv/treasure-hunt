@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-25 09:20 EST. Second run until 13:16 EST.
+Updated 2026-12-25 12:25 EST. The second run ends at 13:16 EST.
 
 Work is on `master`. `world` is the same commit.
 
@@ -19,8 +19,10 @@ Work is on `master`. `world` is the same commit.
   a row of panes where the room is bright, not the real windows.
 
 ## Doing
-- Milestone 5 is done: great hall, sheet hall, kiln shed and rooftops, `reports/milestone-5.md`.
-- Milestone 6, polishing: `reports/milestone-6.md`. Frame rates on a graphics card are missing.
+- Milestones 5 (great halls, rooftops) and 6 (polishing) are done, `reports/milestone-5.md` and `reports/milestone-6.md`.
+- Missing: frame times on a graphics card since the new halls, the judge of this version on a real node, a person playing.
+- For the user to decide: items and notes in the new halls (needs a new signed hunt), and whether claims should take two
+  steps so nobody can copy them (probably a second fee).
 
 ## Next
 - The game and the judge in one run with the newest claim format, on a local chain. The claim fixes were merged before

@@ -27,7 +27,7 @@ func run() -> void:
 	var had: int = main.stones.pocket
 	main.stones.pick_up()
 	print("%s  picks up a stone (%d)" % ["PASS" if main.stones.pocket == had + 1 else "FAIL", main.stones.pocket])
-	player.place(Vector3(3.6, 0.1, 6.6), PI)
+	player.place(Vector3(6.6, 0.1, 6.6), PI)
 	player.pitch = 0.12
 	for i in 50:
 		await get_tree().physics_frame

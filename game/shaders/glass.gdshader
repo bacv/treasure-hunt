@@ -24,9 +24,9 @@ void fragment() {
 	vec3 tint = COLOR.rgb * 2.0;
 	tint /= max(max(tint.r, tint.g), max(tint.b, 0.05));
 	float thick = 1.0 + 1.8 * pow(1.0 - facing, 1.5);
-	vec3 through = pow(max(tint, vec3(0.03)), vec3(thick)) * mix(0.80, 1.0, texture(albedo_map, UV).r);
+	vec3 through = pow(max(tint, vec3(0.03)), vec3(thick)) * mix(0.80, 1.0, seen(texture(albedo_map, UV).rrr).r);
 	vec2 bend = (VIEW_MATRIX * vec4(n, 0.0)).xy * vec2(-0.045, 0.045);
-	vec3 behind = textureLod(screen, clamp(SCREEN_UV + bend, 0.002, 0.998), 1.2).rgb;
+	vec3 behind = seen(textureLod(screen, clamp(SCREEN_UV + bend, 0.002, 0.998), 1.2).rgb);
 	vec3 inside = refract(-view, n, 0.75);
 	float sun = sun_at(world + n * 0.12);
 	float focus = pow(max(dot(inside, -sun_direction), 0.0), 3.0);
@@ -39,4 +39,5 @@ void fragment() {
 	if (all(greaterThan(world, focus_low)) && all(lessThan(world, focus_high))) {
 		ALBEDO += tint * vec3(1.0, 0.72, 0.36) * 0.05;
 	}
+	ALBEDO = shown(ALBEDO);
 }
