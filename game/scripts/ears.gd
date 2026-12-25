@@ -5,6 +5,7 @@ const METAL := ["steel", "rust", "teal", "yellow", "blue", "dark", "corrugated",
 const WOOD := ["wood", "board", "crate", "timber", "parquet", "burlap"]
 const SOFT := ["ground", "dirt", "moss", "sand"]
 const CLEAR := 14000.0
+const REACH := 70.0
 
 var main: Node3D
 var beds := {}
@@ -61,6 +62,25 @@ static func behind_wall(node: Node3D, place: Vector3) -> bool:
 	var back := (camera.global_position - place).normalized() * 0.35
 	var ray := PhysicsRayQueryParameters3D.create(camera.global_position, place + back, 1)
 	return not node.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+static func space(node: Node3D, place: Vector3) -> Dictionary:
+	var state := node.get_world_3d().direct_space_state
+	var walls: Array[float] = []
+	var rays := 0
+	for lift: float in [-0.15, 0.35, 0.9]:
+		for turn in 8:
+			var way := Vector3(cos(turn * TAU / 8.0), lift * 1.4, sin(turn * TAU / 8.0)).normalized()
+			rays += 1
+			var hit := state.intersect_ray(PhysicsRayQueryParameters3D.create(place, place + way * REACH, 1))
+			if not hit.is_empty():
+				walls.append(place.distance_to(hit.position))
+	walls.sort()
+	var far := walls.slice(walls.size() / 2)
+	var sum := 0.0
+	for one in far:
+		sum += one
+	return {"size": sum / maxi(far.size(), 1), "closed": float(walls.size()) / rays}
 
 
 func crash(called: String, place: Vector3, db: float) -> void:

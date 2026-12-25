@@ -5,6 +5,7 @@ signal made(stream: AudioStreamWAV)
 signal began(text: String, seconds: float)
 
 const MANY := 3
+const ROOMS := 6
 const WAITING := 4
 const MUFFLED := 900.0
 const CLEAR := 12000.0
@@ -13,6 +14,7 @@ const LINUX := ["en-gb+m1", "en-us+f2", "en-gb+m3", "en-gb+f4", "en-us+m7", "en-
 
 static var on := true
 static var working := 0
+static var turn := 0
 
 var speaker: AudioStreamPlayer3D
 var queue: Array[Dictionary] = []
@@ -25,6 +27,8 @@ var pitch := 1.0
 var words := ""
 var look_again := 0.0
 var behind := false
+var echo: AudioEffectReverb
+var measure_in := 0.0
 
 
 func _init() -> void:
@@ -111,9 +115,44 @@ func play(stream: AudioStreamWAV) -> void:
 	spoke += 1
 	speaker.stream = stream
 	speaker.pitch_scale = pitch
+	enter_room()
 	hear_walls()
 	speaker.play()
 	rest(stream.get_length() / pitch)
+
+
+func enter_room() -> void:
+	turn = (turn + 1) % ROOMS
+	var called := "Voice%d" % turn
+	var bus := AudioServer.get_bus_index(called)
+	if bus < 0:
+		AudioServer.add_bus()
+		bus = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bus, called)
+		AudioServer.set_bus_send(bus, &"Master")
+		AudioServer.add_bus_effect(bus, AudioEffectReverb.new())
+	echo = AudioServer.get_bus_effect(bus, 0)
+	speaker.bus = called
+	fit_echo()
+
+
+func fit_echo() -> void:
+	measure_in = 0.5
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or echo == null:
+		return
+	var space := Ears.space(self, global_position)
+	var size := clampf((space.size - 2.5) / 26.0, 0.0, 1.0)
+	var shut := clampf((space.closed - 0.45) / 0.5, 0.0, 1.0)
+	var away := clampf(camera.global_position.distance_to(global_position) / 25.0, 0.0, 1.0)
+	echo.room_size = lerpf(0.2, 0.9, sqrt(size))
+	echo.damping = lerpf(0.65, 0.3, size)
+	echo.spread = 1.0
+	echo.hipass = 0.12
+	echo.predelay_msec = clampf(space.size * 4.0, 15.0, 110.0)
+	echo.predelay_feedback = 0.15
+	echo.wet = shut * lerpf(0.12, 0.34, sqrt(size)) * lerpf(0.8, 1.5, away)
+	echo.dry = lerpf(1.0, 0.75, shut * away)
 
 
 func rest(seconds: float) -> void:
@@ -127,6 +166,9 @@ func _physics_process(delta: float) -> void:
 	look_again -= delta
 	if speaker.playing and look_again < 0.0:
 		hear_walls()
+	measure_in -= delta
+	if speaker.playing and measure_in < 0.0:
+		fit_echo()
 
 
 func hear_walls() -> void:

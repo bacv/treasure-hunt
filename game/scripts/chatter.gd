@@ -87,6 +87,17 @@ func run() -> void:
 	await get_tree().create_timer(1.5).timeout
 	check("a voice behind walls is muffled", Ears.behind_wall(main.ears, people.id1.body.global_position + Vector3(0, 1.6, 0)) and not Ears.behind_wall(main.ears, people.id0.body.global_position + Vector3(0, 1.6, 0)), people.id1.body.global_position)
 	keep()
+	var rooms := {}
+	for one: Array in [["office", Vector3(77.0, 0.1, -39.0)], ["hall", Vector3(3.0, 0.1, 3.0)], ["great hall", Vector3(-18.0, 0.2, -62.0)], ["great hall floor", Vector3(-20.0, 0.2, -54.0)], ["sheet hall", Vector3(-6.0, 0.2, -25.0)], ["meadow", Vector3(110.0, 0.1, -30.0)]]:
+		player.place(one[1], 0.0)
+		await get_tree().create_timer(0.4).timeout
+		var mine: Voice = player.body.get_node("Speech").voice
+		mine.enter_room()
+		rooms[one[0]] = [snappedf(mine.echo.room_size, 0.01), snappedf(mine.echo.wet, 0.001), Ears.space(mine, mine.global_position)]
+	check("a hall echoes more than an office, the great hall most, the meadow hardly", rooms["office"][0] < rooms["hall"][0] and rooms["hall"][0] < rooms["great hall floor"][0] and rooms["office"][1] > 0.03 and rooms["office"][1] < rooms["great hall floor"][1] and rooms["meadow"][1] < 0.02, rooms)
+	check("each voice has its own room", AudioServer.get_bus_index(player.body.get_node("Speech").voice.speaker.bus) > 0 and AudioServer.bus_count <= 8, AudioServer.bus_count)
+	player.place(Vector3(3.0, 0.1, 3.0), 0.0)
+	await get_tree().create_timer(0.4).timeout
 	var before: int = main.ears.steps_of_others
 	for i in 25:
 		stand("id2", "Clara", Vector3(4.6 - i * 0.4, 0.1, -0.6))
