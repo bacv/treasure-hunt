@@ -205,7 +205,7 @@ func look_around(turn: float, tilt: float) -> PackedByteArray:
 	eye.global_position = body.global_position + Vector3(0, 1.62, 0) + body.global_basis.z * 0.35
 	eye.rotation = Vector3(deg_to_rad(tilt), body.rotation.y + PI - deg_to_rad(turn), 0)
 	var world_look: Environment = main.look.environment.duplicate()
-	world_look.tonemap_exposure = main.look.fitting(eye.global_position, -eye.global_basis.z) * Moods.at(main.hunt.world, eye.global_position).light
+	world_look.tonemap_exposure = main.look.fitting(eye.global_position)
 	eye.environment = world_look
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw

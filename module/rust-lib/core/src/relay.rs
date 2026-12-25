@@ -1,4 +1,4 @@
-use crate::hunt::{Claim, Hunt};
+use crate::hunt::{Answer, Claim, Hunt};
 use crate::room::Budget;
 use crate::wire::{self, Body};
 use ed25519_dalek::SigningKey;
@@ -15,6 +15,7 @@ type Id = (String, String);
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
     pub claim: Claim,
+    pub found: bool,
     pub place: u32,
 }
 
@@ -27,13 +28,13 @@ pub struct Board {
 }
 
 impl Board {
-    pub fn add(&mut self, claim: Claim) -> Option<&Entry> {
+    pub fn add(&mut self, claim: Claim, found: bool) -> Option<&Entry> {
         let id = id(&claim);
         if self.index.contains_key(&id) {
             return None;
         }
         self.index.insert(id, self.entries.len());
-        let place = if claim.found {
+        let place = if found {
             self.finders += 1;
             self.finders
         } else {
@@ -41,7 +42,11 @@ impl Board {
             self.entries.len() + 1
         };
         let place = u32::try_from(place).unwrap_or(u32::MAX);
-        self.entries.push(Entry { claim, place });
+        self.entries.push(Entry {
+            claim,
+            found,
+            place,
+        });
         self.entries.last()
     }
 
@@ -105,6 +110,7 @@ impl Post {
 
 pub struct Relay {
     hunt: Hunt,
+    answer: Answer,
     organiser: SigningKey,
     limits: Limits,
     board: Board,
@@ -129,9 +135,10 @@ fn id(claim: &Claim) -> Id {
 }
 
 impl Relay {
-    pub fn new(hunt: Hunt, organiser: SigningKey, limits: Limits) -> Self {
+    pub fn new(hunt: Hunt, answer: Answer, organiser: SigningKey, limits: Limits) -> Self {
         Self {
             hunt,
+            answer,
             organiser,
             budget: Budget::new(limits.posts_per_hour, 3600, limits.burst),
             limits,
@@ -182,7 +189,7 @@ impl Relay {
         if self.ahead.contains_key(&id) || self.finders.iter().any(|(held, _)| *held == id) {
             return Heard::Known;
         }
-        if claim.found {
+        if self.answer.wins(&claim) {
             let ahead = self.ahead.values().filter(|h| h.found).count();
             if self.board.finders + ahead + self.finders.len() >= self.limits.finders {
                 return Heard::Refused("too many finders");
@@ -284,7 +291,7 @@ impl Relay {
             Post::Announcement(_) => self.announcing = true,
             Post::Claim(id, bytes) => {
                 self.forget(&id);
-                let found = id.1 == self.hunt.treasure;
+                let found = id.1 == self.answer.key;
                 if !found {
                     self.paid = false;
                     self.turn.clone_from(&id.0);
@@ -298,26 +305,30 @@ impl Relay {
         Hunt::open(bytes, &wire::public_hex(&self.organiser)).as_ref() == Some(&self.hunt)
     }
 
-    pub fn finalized(&mut self, bytes: &[u8]) -> Result<Option<&Entry>, &'static str> {
-        if !self.announced {
-            if !self.is_announcement(bytes) {
-                return Err("the channel does not start with the announcement of this hunt");
-            }
+    pub fn repeat(&mut self, bytes: &[u8]) {
+        if let Some(n) = self
+            .hunt
+            .judge(bytes)
+            .and_then(|claim| self.board.index.get(&id(&claim)).copied())
+        {
+            self.retell(n);
+        }
+    }
+
+    pub fn finalized(&mut self, bytes: &[u8]) -> Option<&Entry> {
+        if self.is_announcement(bytes) {
             self.announced = true;
-            return Ok(None);
+            return None;
         }
-        let Some(claim) = self.hunt.judge(bytes) else {
-            return Ok(None);
-        };
+        let claim = self.hunt.judge(bytes).filter(|_| wire::is_compact(bytes))?;
         self.forget(&id(&claim));
-        if self.board.add(claim).is_none() {
-            return Ok(None);
-        }
+        let found = self.answer.wins(&claim);
+        self.board.add(claim, found)?;
         let n = self.board.entries.len() - 1;
         if n < self.recheck && n + RECHECK >= self.recheck {
             self.retell(n);
         }
-        Ok(self.board.entries.last())
+        self.board.entries.last()
     }
 
     pub fn view<'a>(&mut self, unfinalized: impl IntoIterator<Item = &'a [u8]>) {
@@ -333,7 +344,7 @@ impl Relay {
                     before.remove(&id);
                     self.forget(&id);
                     let held = Held {
-                        found: claim.found,
+                        found: self.answer.wins(&claim),
                         bytes: bytes.to_vec(),
                     };
                     self.ahead.insert(id, held);
@@ -361,13 +372,22 @@ impl Relay {
         } else {
             return None;
         };
-        let Entry { claim, place } = &self.board.entries[n];
+        let Entry {
+            claim,
+            found,
+            place,
+        } = &self.board.entries[n];
         let body = Body::Verdict {
             world: self.hunt.world.clone(),
             player: claim.player.clone(),
             key: claim.key.clone(),
-            found: claim.found,
+            found: *found,
             place: *place,
+            salt: if *found {
+                self.answer.salt.clone()
+            } else {
+                String::new()
+            },
         };
         Some((n, wire::seal(&self.organiser, &body)))
     }
@@ -439,6 +459,13 @@ mod tests {
         result
     }
 
+    fn answer() -> Answer {
+        Answer {
+            salt: "5a".repeat(32),
+            key: wire::public_hex(&hunt::item_key(&TREASURE)),
+        }
+    }
+
     fn hunt() -> Hunt {
         Hunt {
             world: "w".into(),
@@ -447,7 +474,7 @@ mod tests {
                 mem_kib: 64,
                 steps: 1,
             },
-            treasure: wire::public_hex(&hunt::item_key(&TREASURE)),
+            treasure: answer().commitment(),
             hints: vec![],
         }
     }
@@ -461,8 +488,8 @@ mod tests {
     }
 
     fn relay(limits: Limits) -> Relay {
-        let mut relay = Relay::new(hunt(), key(0), limits);
-        relay.finalized(&hunt().seal(&key(0))).unwrap();
+        let mut relay = Relay::new(hunt(), answer(), key(0), limits);
+        assert!(relay.finalized(&hunt().seal(&key(0))).is_none());
         relay
     }
 
@@ -501,7 +528,7 @@ mod tests {
 
     #[test]
     fn the_announcement_is_posted_once_and_before_any_claim() {
-        let mut relay = Relay::new(hunt(), key(0), Limits::default());
+        let mut relay = Relay::new(hunt(), answer(), key(0), Limits::default());
         relay.hear(&right(1));
         let first = relay.next(0).unwrap();
         assert_eq!(first, Post::Announcement(hunt().seal(&key(0))));
@@ -511,18 +538,47 @@ mod tests {
         assert_eq!(relay.next(0), Some(first.clone()));
         relay.view([first.bytes()]);
         assert_eq!(relay.next(0), None);
-        relay.finalized(first.bytes()).unwrap();
+        relay.finalized(first.bytes());
         assert_eq!(drain(&mut relay, 0), [right(1)]);
     }
 
     #[test]
-    fn a_channel_of_another_hunt_is_refused() {
-        let mut other = hunt();
-        other.seed = "t".into();
-        for bytes in [other.seal(&key(0)), hunt().seal(&key(5)), right(1)] {
-            let mut relay = Relay::new(hunt(), key(0), Limits::default());
-            assert!(relay.finalized(&bytes).is_err());
+    fn only_claims_of_this_hunt_count_and_the_announcement_is_not_posted_twice() {
+        let mut relay = Relay::new(hunt(), answer(), key(0), Limits::default());
+        for bytes in [
+            b"noise".to_vec(),
+            hunt().seal(&key(5)),
+            hunt::claim("v", &key(1), &TREASURE),
+        ] {
+            assert!(relay.finalized(&bytes).is_none());
         }
+        assert!(relay.board().entries().is_empty());
+        assert!(matches!(relay.next(0), Some(Post::Announcement(_))));
+        relay.finalized(&hunt().seal(&key(0)));
+        assert_eq!(relay.next(0), None);
+    }
+
+    #[test]
+    fn only_a_winning_verdict_carries_the_salt_and_repeat_never_queues() {
+        let mut relay = relay(Limits::default());
+        relay.repeat(&wrong(1, 1));
+        assert_eq!(relay.waiting(), 0);
+        relay.finalized(&wrong(1, 1));
+        relay.finalized(&right(2));
+        let salts: Vec<_> = (0..2)
+            .map(|_| {
+                let (n, bytes) = relay.verdict(0).unwrap();
+                relay.told(n, 0);
+                match wire::open(&bytes).unwrap().1 {
+                    Body::Verdict { found, salt, .. } => (found, salt),
+                    other => panic!("{other:?}"),
+                }
+            })
+            .collect();
+        assert_eq!(salts, [(false, String::new()), (true, answer().salt)]);
+        assert_eq!(relay.verdict(10_000), None);
+        relay.repeat(&right(2));
+        assert_eq!(relay.verdict(10_000).unwrap().0, 1);
     }
 
     #[test]
@@ -533,7 +589,7 @@ mod tests {
         assert_eq!(drain(&mut relay, 0), [wrong(1, 1)]);
         relay.view([wrong(1, 1).as_slice()]);
         assert_eq!(relay.verdict(0), None);
-        relay.finalized(&wrong(1, 1)).unwrap();
+        relay.finalized(&wrong(1, 1));
         assert_eq!(verdicts(&mut relay, 0), [(name(1), false, 1)]);
         assert_eq!(relay.hear(&wrong(1, 1)), Heard::Known);
         assert_eq!(drain(&mut relay, 0), Vec::<Vec<u8>>::new());
@@ -545,7 +601,7 @@ mod tests {
         relay.hear(&right(1));
         relay.hear(&right(2));
         for bytes in [wrong(3, 1), right(2), right(2), wrong(3, 2), right(1)] {
-            relay.finalized(&bytes).unwrap();
+            relay.finalized(&bytes);
         }
         assert_eq!(
             verdicts(&mut relay, 0),
@@ -685,17 +741,17 @@ mod tests {
             old.hear(&bytes);
         }
         let sent = drain(&mut old, 0);
-        old.finalized(&sent[0]).unwrap();
+        old.finalized(&sent[0]);
         assert_eq!(verdicts(&mut old, 0).len(), 1);
-        old.finalized(&sent[1]).unwrap();
+        old.finalized(&sent[1]);
         old.hear(&wrong(5, 5));
         let saved = serde_json::from_str(&old.save().to_string()).unwrap();
 
-        let mut new = Relay::new(hunt(), key(0), Limits::default());
+        let mut new = Relay::new(hunt(), answer(), key(0), Limits::default());
         new.restore(&saved).unwrap();
-        new.finalized(&hunt().seal(&key(0))).unwrap();
+        new.finalized(&hunt().seal(&key(0)));
         for bytes in &sent[..3] {
-            new.finalized(bytes).unwrap();
+            new.finalized(bytes);
         }
         new.view([sent[3].as_slice()]);
         assert_eq!(verdicts(&mut new, 0).len(), 3);
@@ -707,7 +763,7 @@ mod tests {
     fn asking_again_repeats_a_verdict_at_a_limited_pace() {
         let mut relay = relay(Limits::default());
         for item in 0..3 {
-            relay.finalized(&wrong(1, item)).unwrap();
+            relay.finalized(&wrong(1, item));
         }
         assert_eq!(verdicts(&mut relay, 0).len(), 3);
         for _ in 0..5 {
@@ -722,12 +778,12 @@ mod tests {
 
     #[test]
     fn a_lost_chain_does_not_silence_new_verdicts() {
-        let mut relay = Relay::new(hunt(), key(0), Limits::default());
+        let mut relay = Relay::new(hunt(), answer(), key(0), Limits::default());
         let saved = json!({"treasure": hunt().treasure, "told": 50, "waiting": []});
         relay.restore(&saved).unwrap();
-        relay.finalized(&hunt().seal(&key(0))).unwrap();
+        assert!(relay.finalized(&hunt().seal(&key(0))).is_none());
         relay.view([]);
-        relay.finalized(&right(1)).unwrap();
+        relay.finalized(&right(1));
         assert_eq!(verdicts(&mut relay, 0), [(name(1), true, 1)]);
     }
 

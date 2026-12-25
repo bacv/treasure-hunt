@@ -31,7 +31,8 @@ func _ready() -> void:
 		player.max_distance = 40.0
 		add_child(player)
 		steps.append(player)
-	main.hunt.worked.connect(func(_item: Dictionary, treasure: bool) -> void: once("found" if treasure else "empty", -6.0))
+	main.hunt.worked.connect(func(_item: Dictionary) -> void: once("empty", -6.0))
+	main.hunt.judged.connect(func(_item: Dictionary, treasure: bool) -> void: once("found" if treasure else "empty", -6.0))
 	main.hunt.learned.connect(func(_text: String) -> void: once("paper", -8.0))
 
 

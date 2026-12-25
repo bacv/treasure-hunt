@@ -27,7 +27,7 @@ func run() -> void:
 	var had: int = main.stones.pocket
 	main.stones.pick_up()
 	print("%s  picks up a stone (%d)" % ["PASS" if main.stones.pocket == had + 1 else "FAIL", main.stones.pocket])
-	player.place(Vector3(-1.5, 0.1, 7.4), PI)
+	player.place(Vector3(3.6, 0.1, 6.6), PI)
 	player.pitch = 0.12
 	for i in 50:
 		await get_tree().physics_frame
@@ -44,5 +44,5 @@ func run() -> void:
 	for i in 90:
 		await get_tree().physics_frame
 	await shot("after")
-	print("%s  breaks windows (%d broken, %d shards)" % ["PASS" if main.glass.broken.size() >= 2 else "FAIL", main.glass.broken.size(), main.glass.flying.size()])
-	get_tree().quit(0 if main.glass.broken.size() >= 2 else 1)
+	print("%s  breaks windows (%d broken, %d shards)" % ["PASS" if main.glass.broken.size() >= 3 else "FAIL", main.glass.broken.size(), main.glass.flying.size()])
+	get_tree().quit(0 if main.glass.broken.size() >= 3 else 1)

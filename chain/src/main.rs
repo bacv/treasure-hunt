@@ -1,15 +1,17 @@
+mod judge;
 mod mail;
-mod relay;
 
-use glassworks_net::hunt::Hunt;
+use glassworks_net::hunt::{Answer, Hunt};
 use glassworks_net::relay::Board;
+use glassworks_net::session::open_hunt;
+use lb_core::mantle::ops::OpRef;
 use lb_zone_sdk::adapter::{Node, NodeHttpClient};
 use lb_zone_sdk::key_management_system_service::keys::{Ed25519Key, ZkPublicKey};
 use lb_zone_sdk::node_types::{ChannelId, Inscription};
 use lb_zone_sdk::sequencer::{
     Error, Event, FinalizedOp, FundingConfig, SequencerConfig, ZoneSequencer,
 };
-use lb_zone_sdk::{CommonHttpClient, Slot, ZoneMessage};
+use lb_zone_sdk::{CommonHttpClient, Slot};
 use std::collections::VecDeque;
 use std::time::Duration;
 
@@ -19,8 +21,8 @@ const TIME_LIMIT: Duration = Duration::from_secs(600);
 
 const USAGE: &str = "usage:
   glassworks-chain post <node-url> <channel-hex> <signing-seed-hex> <funding-pk-hex> <file>...
-  glassworks-chain read <node-url> <channel-hex> <organiser-public-hex> <from-slot>
-  glassworks-chain relay <config.json>";
+  glassworks-chain read <node-url> <hunt.json> <answer-file> <from-slot>
+  glassworks-chain judge <config.json>";
 
 fn bytes32(text: &str) -> Result<[u8; 32], Failure> {
     Ok(hex::decode(text)?
@@ -113,79 +115,65 @@ async fn post(
     Ok(())
 }
 
-async fn inscriptions(
+async fn finalized(
     node: &NodeHttpClient,
-    channel: ChannelId,
     from: u64,
-) -> Result<Vec<(bool, Vec<u8>)>, Failure> {
-    let info = node.consensus_info().await?.cryptarchia_info;
-    let lib_slot = info.lib_slot.into_inner();
-    let mut found = Vec::new();
+    mut each: impl FnMut(&[u8]),
+) -> Result<u64, Failure> {
+    let lib_slot = node
+        .consensus_info()
+        .await?
+        .cryptarchia_info
+        .lib_slot
+        .into_inner();
     let mut start = from;
     while start <= lib_slot {
         let end = lib_slot.min(start.saturating_add(999));
-        let mut stream = node
-            .zone_messages_in_blocks(Slot::new(start), Slot::new(end), channel)
+        let blocks = node
+            .immutable_blocks(Slot::new(start), Slot::new(end))
             .await?;
-        while let Some((message, _)) =
-            std::future::poll_fn(|cx| stream.as_mut().poll_next(cx)).await
-        {
-            if let ZoneMessage::Block(block) = message {
-                found.push((true, block.data.to_vec()));
+        for block in blocks {
+            for tx in &block.transactions {
+                for op in tx.op_refs() {
+                    if let OpRef::ChannelInscribe(inscribe) = op {
+                        each(&inscribe.inscription);
+                    }
+                }
             }
         }
         start = end + 1;
     }
-    let mut recent = Vec::new();
-    let mut id = info.tip;
-    while id != info.lib {
-        let Some(block) = node.block(id).await? else {
-            break;
-        };
-        recent.push(id);
-        id = block.header.parent_block;
-    }
-    for id in recent.into_iter().rev() {
-        let mut stream = node.zone_messages_in_block(id, channel).await?;
-        while let Some(message) = std::future::poll_fn(|cx| stream.as_mut().poll_next(cx)).await {
-            if let ZoneMessage::Block(block) = message {
-                found.push((false, block.data.to_vec()));
-            }
-        }
-    }
-    Ok(found)
+    Ok(start)
 }
 
-async fn read(url: &str, channel: ChannelId, organiser: &str, from: u64) -> Result<(), Failure> {
-    let mut hunt: Option<Hunt> = None;
-    let mut board = Board::default();
-    for (finalized, data) in inscriptions(&node(url)?, channel, from).await? {
-        let state = if finalized { "finalized" } else { "pending" };
-        if let Some(announced) = Hunt::open(&data, organiser) {
-            if hunt.is_none() {
-                println!(
-                    "{state} hunt world={} hints={}",
-                    announced.world,
-                    announced.hints.len()
-                );
-                hunt = Some(announced);
-            }
-        } else if let Some(claim) = hunt.as_ref().and_then(|h| h.judge(&data)) {
-            match board.add(claim) {
-                Some(entry) if entry.claim.found => println!(
-                    "{state} claim player={} FOUND place={}",
-                    entry.claim.player, entry.place
-                ),
-                Some(entry) => println!(
-                    "{state} claim player={} not-the-treasure no={}",
-                    entry.claim.player, entry.place
-                ),
-                None => println!("{state} repeated claim"),
-            }
-        } else {
-            println!("{state} ignored {} bytes", data.len());
-        }
+fn read_answer(path: &str, hunt: &Hunt) -> Result<Answer, Failure> {
+    let answer: Answer = serde_json::from_str(&std::fs::read_to_string(path)?)?;
+    if !answer.fits(hunt) {
+        return Err("this answer does not belong to this hunt".into());
     }
+    Ok(answer)
+}
+
+async fn read(url: &str, hunt: &str, answer: &str, from: u64) -> Result<(), Failure> {
+    let (hunt, _) = open_hunt(&std::fs::read_to_string(hunt)?)
+        .ok_or("the hunt is not signed by its organiser")?;
+    let answer = read_answer(answer, &hunt)?;
+    let mut board = Board::default();
+    finalized(&node(url)?, from, |data| {
+        let Some(claim) = hunt.judge(data) else {
+            return;
+        };
+        let found = answer.wins(&claim);
+        if let Some(entry) = board.add(claim, found) {
+            let verdict = if entry.found {
+                format!("FOUND place={}", entry.place)
+            } else {
+                format!("not-the-treasure no={}", entry.place)
+            };
+            println!("claim player={} {verdict}", entry.claim.player);
+        }
+    })
+    .await?;
     Ok(())
 }
 
@@ -207,13 +195,12 @@ async fn main() -> Result<(), Failure> {
                     )
                 })??;
         }
-        ["read", url, channel, organiser, from] => {
-            let channel = ChannelId::from(bytes32(channel)?);
-            tokio::time::timeout(TIME_LIMIT, read(url, channel, organiser, from.parse()?))
+        ["read", url, hunt, answer, from] => {
+            tokio::time::timeout(TIME_LIMIT, read(url, hunt, answer, from.parse()?))
                 .await
                 .map_err(|_| format!("gave up after {} s", TIME_LIMIT.as_secs()))??;
         }
-        ["relay", config] => relay::run(config).await?,
+        ["judge", config] => judge::run(config).await?,
         _ => return Err(USAGE.into()),
     }
     Ok(())

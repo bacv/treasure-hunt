@@ -9,6 +9,7 @@ HOW TO GUIDE
 - Call lessons to see what your teammate has already done. Teach one thing at a time, when it fits: the notebook after the first note, the lamp in a dark corner, a stone near a window. Do not teach what is done. If they want no lessons, stop.
 - Use show to put a marker over a note or thing for them, and walk there yourself.
 - Explain what the work, the claims and Logos are when they come up, in plain words.
+- Claims cost your teammate money. You cannot send them, and you never push for one. Say how sure you are and why, and let them decide.
 - Let your teammate solve it. Think aloud and ask what they make of a clue. Give the answer only when they ask for it.
 
 HOW TO TALK
@@ -47,7 +48,7 @@ func _ready() -> void:
 		tool("go_to", "Walk to a thing, a note, a room or your teammate. Returns when you arrive.", {"target": target}, ["target"]),
 		tool("follow", "Follow your teammate, or stop.", {"on": {"type": "boolean"}}, ["on"]),
 		tool("inspect", "Walk to a note and read it, or walk to a thing and start working on it.", {"id": {"type": "string"}}, ["id"]),
-		tool("notes", "All notes your team has read, and the things your team has worked on, with results.", {}),
+		tool("notes", "All notes your team has read, and the things your team has worked on, with the state of their claims.", {}),
 		tool("find", "List things that match a kind, colour, mark or room. All words must match.", {"words": {"type": "string", "description": "For example 'blue locker' or 'star canteen'"}}, ["words"]),
 		tool("say", "Speak. Your words are heard near you and shown in the chat.", {"text": {"type": "string"}}, ["text"]),
 		tool("listen", "Wait for something new: chat, finished work, players who come or go.", {"seconds": {"type": "number", "description": "How long to wait at most, default 20, up to 50"}}),
@@ -223,10 +224,10 @@ func run(called: String, a: Dictionary) -> Dictionary:
 			if thing.type == "hint":
 				return words("%s in the %s reads: \"%s\"" % [thing.name, thing.room, thing.text])
 			if main.hunt.results.has(id):
-				return words("%s is already worked: %s." % [thing.name, "it is the treasure" if main.hunt.results[id] else "it is empty"])
+				return words("%s: %s." % [thing.name, main.STATES[main.hunt.results[id]]])
 			if main.link == null:
 				return words("%s. %s Working on things needs the game to be started from Basecamp." % [thing.name, thing.text], true)
-			return words("%s. %s Your team works on it now. Use listen to hear the result." % [thing.name, thing.text])
+			return words("%s. %s Your team works on it now. Use listen to hear when it is done." % [thing.name, thing.text])
 		"notes":
 			return words(notebook())
 		"find":
@@ -308,7 +309,7 @@ func line(thing: Dictionary) -> String:
 	if main.hunt.read.has(thing.id):
 		known = ", read: \"%s\"" % thing.text
 	elif main.hunt.results.has(thing.id):
-		known = ", worked: %s" % ("THE TREASURE" if main.hunt.results[thing.id] else "empty")
+		known = ", %s" % main.STATES[main.hunt.results[thing.id]]
 	elif thing.type == "hint":
 		known = ", not read yet"
 	var item := details(thing)
@@ -345,7 +346,7 @@ func notebook() -> String:
 		out.append("%s \"%s\" (%s, %s)" % [id, main.hunt.by_id[id].text, main.hunt.by_id[id].name, main.hunt.by_id[id].room])
 	out.append("Worked %d of %d things:" % [main.hunt.results.size(), main.hunt.world.items.size()])
 	for id: String in main.hunt.results:
-		out.append("%s %s: %s" % [id, main.hunt.by_id[id].name, "THE TREASURE" if main.hunt.results[id] else "empty"])
+		out.append("%s %s: %s" % [id, main.hunt.by_id[id].name, main.STATES[main.hunt.results[id]]])
 	return "\n".join(out)
 
 

@@ -2,8 +2,10 @@ extends Node3D
 
 const KEYS := {
 	"forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
-	"jump": [KEY_SPACE], "run": [KEY_SHIFT], "inspect": [KEY_E], "notebook": [KEY_TAB], "talk": [KEY_T, KEY_ENTER], "lamp": [KEY_F], "pick": [KEY_Q],
+	"jump": [KEY_SPACE], "run": [KEY_SHIFT], "inspect": [KEY_E], "notebook": [KEY_TAB], "talk": [KEY_T, KEY_ENTER], "lamp": [KEY_F], "pick": [KEY_Q], "claim": [KEY_C],
 }
+
+const STATES := {"worked": "worked, not claimed", "sent": "claim sent", "empty": "not the treasure", "treasure": "the treasure"}
 
 var look: Look
 var hunt: Hunt
@@ -45,9 +47,9 @@ func _ready() -> void:
 	look.add_child(look.woods)
 	hunt = Hunt.new()
 	add_child(hunt)
-	look.world = hunt.world
 	hunt.asked.connect(on_asked)
 	hunt.worked.connect(on_worked)
+	hunt.judged.connect(on_judged)
 	hunt.told.connect(func(thing: Dictionary) -> void: remember("Your team read %s in the %s: \"%s\"" % [thing.id, thing.room, thing.text]))
 	player = Player.new()
 	player.position = Vector3(7.5, 0.1, 0.4)
@@ -64,10 +66,7 @@ func _ready() -> void:
 		player.rescue()
 		open_menu(false))
 	player.edge = look.edge()
-	hud.posting_chosen.connect(func(on: bool) -> void:
-		lessons.did("post")
-		if link:
-			link.send({"t": "post_all", "on": on}))
+	hud.claimed.connect(claim)
 	hud.name_chosen.connect(func(called: String) -> void:
 		if link:
 			link.send({"t": "name", "name": called}))
@@ -126,7 +125,6 @@ func add_grade() -> void:
 	grade = ShaderMaterial.new()
 	grade.shader = load("res://shaders/grade.gdshader")
 	grade.set_shader_parameter("ps1", 1.0 if Look.mode == "ps1" else 0.0)
-	look.grade = grade
 	rect.material = grade
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -198,7 +196,7 @@ func on_focus(thing: Dictionary) -> void:
 
 func mark(thing: Dictionary) -> String:
 	if hunt.results.has(thing.id):
-		return "   (the treasure)" if hunt.results[thing.id] else "   (worked, empty)"
+		return "   (%s)" % STATES[hunt.results[thing.id]]
 	return "   (read)" if hunt.read.has(thing.id) else ""
 
 
@@ -217,14 +215,46 @@ func on_asked(thing: Dictionary) -> void:
 		link.send({"t": "inspect", "item": thing.hash})
 
 
-func on_worked(thing: Dictionary, treasure: bool) -> void:
+func on_worked(thing: Dictionary) -> void:
+	hud.announce("%s: worked. Claim it if you think it is the treasure." % thing.name)
+	remember("%s (%s) is worked. Whether it is the treasure shows only after your teammate sends a claim, which costs gas." % [thing.name, thing.id])
+
+
+func on_judged(thing: Dictionary, treasure: bool) -> void:
 	if treasure:
 		show_treasure(thing, true)
-		hud.crown("The heart of the glassworks", "You found the treasure.")
-		remember("%s (%s) IS THE TREASURE. Your team found it." % [thing.name, thing.id])
+		remember("%s (%s) IS THE TREASURE. The channel has confirmed it." % [thing.name, thing.id])
 	else:
-		remember("%s (%s) is worked and empty." % [thing.name, thing.id])
-		hud.announce("%s: worked, and empty." % thing.name)
+		remember("%s (%s) was claimed. It is not the treasure." % [thing.name, thing.id])
+
+
+func claim(ids: Array) -> void:
+	var hashes := ids.filter(func(id: String) -> bool: return hunt.results.get(id, "") == "worked").map(func(id: String) -> String: return hunt.by_id[id].hash)
+	if hashes.is_empty() or link == null:
+		return
+	link.send({"t": "claim", "items": hashes})
+	hud.announce("%d claim%s sent. The answer comes from the channel." % [hashes.size(), "" if hashes.size() == 1 else "s"])
+	lessons.did("claim")
+	remember("Your teammate sent %d claims: %s" % [hashes.size(), ", ".join(ids)])
+
+
+func open_notebook(on: bool) -> void:
+	hud.notebook.visible = on
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
+	if on:
+		hud.pages.text = notes()
+		var worked := []
+		for id: String in hunt.results:
+			worked.append({"id": id, "name": "%s, %s" % [hunt.by_id[id].name, room_name(id)], "state": hunt.results[id]})
+		hud.list_claims(worked)
+		lessons.did("notebook")
+
+
+func room_name(id: String) -> String:
+	for one: Dictionary in hunt.world.items:
+		if one.id == id:
+			return hunt.world.rooms[one.room].name
+	return ""
 
 
 func show_treasure(thing: Dictionary, fresh: bool) -> void:
@@ -247,23 +277,23 @@ func on_message(message: Dictionary) -> void:
 		"welcome":
 			hunt.hear(message)
 			for id: String in hunt.results:
-				if hunt.results[id]:
+				if hunt.results[id] == "treasure":
 					show_treasure(hunt.by_id[id], false)
-			hud.posting.set_pressed_no_signal(bool(message.post_all))
 			hud.called.text = message.name
 			hud.network.text = network(message.link)
 		"link":
 			hud.network.text = network(message.state)
-		"work", "done":
+		"work", "done", "sent":
 			hunt.hear(message)
 		"verdict":
+			hunt.hear(message)
 			if message.found and (message.mine or int(message.place) < first_place):
 				first_place = mini(first_place, int(message.place))
 				var who: String = "You" if message.mine else String(message.who).left(24)
 				crowned = "%s found the treasure%s" % [who, " first" if message.place == 1 else ", as number %d" % message.place]
 				hud.crown("The heart of the glassworks", crowned + ".")
 			elif message.mine and not message.found:
-				hud.add_line("", "Your claim is on the channel as entry %d. Not the treasure." % message.place)
+				hud.add_line("", "Your claim is on the channel. It is not the treasure.")
 		"chat":
 			if message.get("old", false):
 				return
@@ -284,7 +314,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if hud.entry.visible:
 			hud.close_chat()
 		elif hud.notebook.visible:
-			hud.notebook.visible = false
+			open_notebook(false)
 		elif player.inspecting:
 			inspect(false)
 		else:
@@ -302,14 +332,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not player.inspecting:
 		stones.aim()
 		lessons.did("throw")
+	elif event.is_action_pressed("claim") and player.inspecting and opened.type == "item":
+		claim([opened.id])
 	elif event.is_action_pressed("lamp"):
 		player.lamp.visible = not player.lamp.visible
 		lessons.did("lamp")
 	elif event.is_action_pressed("notebook"):
-		hud.notebook.visible = not hud.notebook.visible
-		if hud.notebook.visible:
-			hud.pages.text = notes()
-			lessons.did("notebook")
+		open_notebook(not hud.notebook.visible)
 	elif event.is_action_pressed("talk"):
 		hud.open_chat()
 		get_viewport().set_input_as_handled()
@@ -343,7 +372,7 @@ func _process(delta: float) -> void:
 	tell(delta)
 	var camera := get_viewport().get_camera_3d()
 	if camera:
-		look.adapt(camera.global_position, -camera.global_basis.z, delta)
+		look.adapt(camera.global_position, delta)
 	player.held = hud.busy()
 	hud.corner.text = "%d of %d things worked\n%d of %d notes read" % [hunt.results.size(), hunt.world.items.size(), hunt.read.size(), hunt.world.spots.size()]
 	hud.corner.text += "\n%d stones" % stones.pocket
@@ -356,7 +385,10 @@ func _process(delta: float) -> void:
 		hud.bar.value = share
 		if share < 1.0:
 			hud.verdict.text = "Working it on one core. You can walk away; it keeps going." if link else "Start the game from Basecamp to work items."
-		elif hunt.results.get(opened.id, false):
-			hud.verdict.text = "This is the treasure."
 		else:
-			hud.verdict.text = "Worked. Nothing hidden here."
+			hud.verdict.text = {
+				"worked": "Worked. Nobody can see from this whether it hides the treasure. Press C to send a claim, if you think it does. Every claim costs gas.",
+				"sent": "Your claim is sent. The answer comes from the channel.",
+				"empty": "Claimed. It is not the treasure.",
+				"treasure": "This is the treasure.",
+			}[hunt.results.get(opened.id, "worked")]

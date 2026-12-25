@@ -1673,6 +1673,7 @@ dependencies = [
  "ed25519-dalek 2.2.0",
  "glassworks-net",
  "hex",
+ "logos-blockchain-core",
  "logos-blockchain-zone-sdk",
  "serde",
  "serde_json",

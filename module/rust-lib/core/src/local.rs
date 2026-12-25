@@ -1,4 +1,5 @@
 use glassworks_net::game::Game;
+use glassworks_net::hunt::Answer;
 use glassworks_net::relay::{Board, Entry};
 use glassworks_net::session::{self, Session};
 use glassworks_net::wire::{self, Body};
@@ -10,7 +11,7 @@ use std::time::Duration;
 
 type Failure = Box<dyn std::error::Error>;
 
-const USAGE: &str = "usage: glassworks-local <hunt.json> <store-dir> <name,name,..> [organiser-seed-hex | -] <game-command>...
+const USAGE: &str = "usage: glassworks-local <hunt.json> <store-dir> <name,name,..> [organiser-seed-hex:answer-file | -] <game-command>...
   {name} in the game command is replaced by the player's name";
 
 fn main() -> Result<(), Failure> {
@@ -23,10 +24,15 @@ fn main() -> Result<(), Failure> {
     let judge = match seed.as_str() {
         "-" => None,
         seed => {
+            let (seed, file) = seed.split_once(':').ok_or(USAGE)?;
+            let answer: Answer = serde_json::from_str(&std::fs::read_to_string(file)?)?;
+            if !answer.fits(&hunt) {
+                return Err("this answer does not belong to this hunt".into());
+            }
             let seed: [u8; 32] = hex::decode(seed)?
                 .try_into()
                 .map_err(|_| "a seed is 32 bytes")?;
-            Some(ed25519_dalek::SigningKey::from_bytes(&seed))
+            Some((ed25519_dalek::SigningKey::from_bytes(&seed), answer))
         }
     };
     let bus: Arc<Mutex<Vec<Arc<Session>>>> = Arc::default();
@@ -44,14 +50,30 @@ fn main() -> Result<(), Failure> {
             for packet in packets {
                 let mut out = vec![packet];
                 let claim = hunt.judge(&out[0].bytes);
-                let entry = claim.and_then(|claim| board.lock().unwrap().add(claim).cloned());
-                if let Some((key, Entry { claim, place })) = judge.as_ref().zip(entry) {
+                let entry = judge.as_ref().zip(claim).and_then(|((_, answer), claim)| {
+                    let found = answer.wins(&claim);
+                    board.lock().unwrap().add(claim, found).cloned()
+                });
+                if let Some((
+                    (key, answer),
+                    Entry {
+                        claim,
+                        found,
+                        place,
+                    },
+                )) = judge.as_ref().zip(entry)
+                {
                     let body = Body::Verdict {
                         world: hunt.world.clone(),
                         player: claim.player,
                         key: claim.key,
-                        found: claim.found,
+                        found,
                         place,
+                        salt: if found {
+                            answer.salt.clone()
+                        } else {
+                            String::new()
+                        },
                     };
                     out.push(session::Packet {
                         topic: wire::topic(&hunt.world, "board"),

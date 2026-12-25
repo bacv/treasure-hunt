@@ -1,4 +1,4 @@
-use crate::hunt::{self, Hunt};
+use crate::hunt::{self, Answer, Hunt};
 use crate::room::{Budget, Heard, Room, Sample, EXTRA_MAX};
 use crate::wire::{self, Body};
 use ed25519_dalek::SigningKey;
@@ -43,10 +43,10 @@ struct Inner {
     pending: Vec<Sample>,
     extra: Vec<Value>,
     known: BTreeSet<String>,
-    post_all: bool,
     posted: BTreeMap<String, Posted>,
     hashes: VecDeque<(String, Packet)>,
     resend_at: u64,
+    judged: BTreeMap<String, bool>,
     verdicts: BTreeMap<String, Value>,
     link: String,
 }
@@ -105,6 +105,16 @@ pub fn player_key(dir: &Path) -> std::io::Result<SigningKey> {
     Ok(SigningKey::from_bytes(&seed))
 }
 
+impl Posted {
+    fn new(result: &[u8; 32], next: u64) -> Self {
+        Self {
+            key: wire::public_hex(&hunt::item_key(result)),
+            next,
+            pause: RESEND_MS,
+        }
+    }
+}
+
 fn pack(extra: &[Value]) -> (String, usize) {
     let mut out = String::new();
     let mut used = 0;
@@ -149,6 +159,20 @@ impl Session {
                 }
             }
         }
+        let posted = saved["sent"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .filter_map(|item| Some((item.to_owned(), Posted::new(done.get(item)?, 0))))
+            .collect();
+        let judged = saved["judged"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter(|(item, _)| done.contains_key(*item))
+            .filter_map(|(item, found)| Some((item.clone(), found.as_bool()?)))
+            .collect();
         let name = saved["name"].as_str().unwrap_or(name).to_owned();
         let room = Room::new(&hunt.world, &name, key, Budget::new(600, 600, 20));
         let session = Arc::new(Self {
@@ -160,10 +184,10 @@ impl Session {
                 pending: Vec::new(),
                 extra: Vec::new(),
                 known: BTreeSet::new(),
-                post_all: saved["post_all"].as_bool().unwrap_or(false),
-                posted: BTreeMap::new(),
+                posted,
                 hashes: VecDeque::new(),
                 resend_at: 0,
+                judged,
                 verdicts: BTreeMap::new(),
                 link: "offline".to_owned(),
             }),
@@ -192,7 +216,6 @@ impl Session {
                 }
                 session.resend(now_ms());
             })?;
-        session.post();
         Ok(session)
     }
 
@@ -211,14 +234,14 @@ impl Session {
             inner.known.clear();
             let work = lock(&self.work);
             work.done
-                .iter()
-                .map(|(item, result)| json!({"item": item, "treasure": inner.is_treasure(result)}))
+                .keys()
+                .map(|item| json!({"item": item, "state": inner.state(item)}))
                 .collect()
         };
         let inner = lock(&self.inner);
         inner.tell(json!({
             "t": "welcome", "me": inner.room.me(), "name": inner.room.name, "world": inner.hunt.world,
-            "hints": inner.hunt.hints, "done": done, "post_all": inner.post_all, "link": inner.link,
+            "hints": inner.hunt.hints, "done": done, "link": inner.link,
         }));
         let mut verdicts: Vec<&Value> = inner.verdicts.values().collect();
         verdicts.sort_by_key(|verdict| verdict["place"].as_u64());
@@ -317,9 +340,9 @@ impl Session {
                     }
                 }
             }
-            Some("post_all") => {
-                lock(&self.inner).post_all = message["on"].as_bool().unwrap_or(false);
-                self.post();
+            Some("claim") => {
+                let items = message["items"].as_array().into_iter().flatten();
+                self.post(items.filter_map(Value::as_str));
                 self.save();
             }
             _ => {}
@@ -330,7 +353,14 @@ impl Session {
         let now = now_ms();
         let mut inner = lock(&self.inner);
         if topic == wire::topic(&inner.room.world, "board") {
-            inner.judge(bytes);
+            let done = lock(&self.work).done.clone();
+            let before = inner.judged.clone();
+            inner.judge(bytes, &done);
+            let changed = before != inner.judged;
+            drop(inner);
+            if changed {
+                self.save();
+            }
             return;
         }
         if topic != wire::topic(&inner.room.world, "chat")
@@ -360,22 +390,18 @@ impl Session {
         }
     }
 
-    fn post(&self) {
+    fn post<'a>(&self, items: impl Iterator<Item = &'a str>) {
         let done = lock(&self.work).done.clone();
         let mut inner = lock(&self.inner);
-        if !inner.post_all {
-            return;
-        }
-        for (item, result) in done {
-            if let Entry::Vacant(entry) = inner.posted.entry(item) {
-                let posted = Posted {
-                    key: wire::public_hex(&hunt::item_key(&result)),
-                    next: now_ms() + RESEND_MS,
-                    pause: RESEND_MS,
-                };
-                entry.insert(posted);
-                let claim = hunt::claim(&inner.hunt.world, &inner.room.key, &result);
+        for item in items {
+            let Some(result) = done.get(item) else {
+                continue;
+            };
+            if let Entry::Vacant(entry) = inner.posted.entry(item.to_owned()) {
+                entry.insert(Posted::new(result, now_ms() + RESEND_MS));
+                let claim = hunt::claim(&inner.hunt.world, &inner.room.key, result);
                 self.send(&inner, "claims", claim);
+                inner.tell(json!({"t": "sent", "item": item}));
             }
         }
     }
@@ -435,7 +461,8 @@ impl Session {
             .collect();
         let state = {
             let inner = lock(&self.inner);
-            json!({"treasure": inner.hunt.treasure, "name": inner.room.name, "post_all": inner.post_all, "done": done})
+            json!({"treasure": inner.hunt.treasure, "name": inner.room.name, "done": done,
+                "sent": inner.posted.keys().collect::<Vec<_>>(), "judged": inner.judged})
         };
         if let Err(error) = write_private(&self.store, state.to_string().as_bytes()) {
             eprintln!("cannot save progress: {error}");
@@ -484,11 +511,8 @@ impl Session {
             self.save();
             {
                 let inner = lock(&self.inner);
-                inner.tell(
-                    json!({"t": "done", "item": item, "treasure": inner.is_treasure(&result)}),
-                );
+                inner.tell(json!({"t": "done", "item": item, "state": inner.state(&item)}));
             }
-            self.post();
         }
     }
 }
@@ -500,19 +524,23 @@ impl Inner {
         }
     }
 
-    fn is_treasure(&self, result: &[u8; 32]) -> bool {
-        wire::public_hex(&hunt::item_key(result)) == self.hunt.treasure
+    fn state(&self, item: &str) -> &'static str {
+        match self.judged.get(item) {
+            Some(true) => "treasure",
+            Some(false) => "empty",
+            None if self.posted.contains_key(item) => "sent",
+            None => "worked",
+        }
     }
 
     fn unanswered(&mut self, now: u64) -> Vec<String> {
-        if !self.post_all || now < self.resend_at {
+        if now < self.resend_at {
             return Vec::new();
         }
         self.resend_at = now + RESEND_CHECK_MS;
-        let me = self.room.me();
         let mut due = Vec::new();
         for (item, posted) in &mut self.posted {
-            if self.verdicts.contains_key(&format!("{me}{}", posted.key)) {
+            if self.judged.contains_key(item) {
                 continue;
             }
             if now >= posted.next {
@@ -548,7 +576,7 @@ impl Inner {
         last.is_some_and(|last| self.verdicts.remove(&last).is_some())
     }
 
-    fn judge(&mut self, bytes: &[u8]) {
+    fn judge(&mut self, bytes: &[u8], done: &BTreeMap<String, [u8; 32]>) {
         let Some((signer, body)) = wire::open(bytes) else {
             return;
         };
@@ -558,14 +586,19 @@ impl Inner {
             key,
             found,
             place,
+            salt,
         } = body
         else {
             return;
         };
         let mine = player == self.room.me();
-        let found = found && key == self.hunt.treasure;
+        let answer = Answer {
+            salt,
+            key: key.clone(),
+        };
         if signer != self.organiser
             || world != self.hunt.world
+            || found && !answer.fits(&self.hunt)
             || !(mine || found && self.room_for_finder(&format!("{player}{key}"), place))
         {
             return;
@@ -578,8 +611,14 @@ impl Inner {
                 .get(&player)
                 .map_or_else(|| player.chars().take(8).collect(), |p| p.name.clone())
         };
-        let verdict =
-            json!({"t": "verdict", "who": who, "mine": mine, "found": found, "place": place});
+        let item = done
+            .iter()
+            .find(|(_, result)| mine && wire::public_hex(&hunt::item_key(result)) == key)
+            .map(|(item, _)| item.clone());
+        if let Some(item) = &item {
+            self.judged.insert(item.clone(), found);
+        }
+        let verdict = json!({"t": "verdict", "who": who, "mine": mine, "found": found, "place": place, "item": item});
         if self
             .verdicts
             .insert(format!("{player}{key}"), verdict.clone())
@@ -612,13 +651,20 @@ mod tests {
         hex::encode([n; 32])
     }
 
-    fn hunt() -> Hunt {
+    fn answer() -> Answer {
         let result = hunt::work(hunt::item_hash("w", "s", &item(7)), &FAST, |_| true).unwrap();
+        Answer {
+            salt: "5a".repeat(32),
+            key: wire::public_hex(&hunt::item_key(&result)),
+        }
+    }
+
+    fn hunt() -> Hunt {
         Hunt {
             world: "w".into(),
             seed: "s".into(),
             pow: FAST,
-            treasure: wire::public_hex(&hunt::item_key(&result)),
+            treasure: answer().commitment(),
             hints: vec!["under glass".into()],
         }
     }
@@ -681,32 +727,60 @@ mod tests {
         assert_eq!(wait(&b.game, "left")["id"], peer["id"]);
     }
 
+    fn verdict(player: &Player, claim: &hunt::Claim, salt: String) -> Value {
+        let body = Body::Verdict {
+            world: "w".into(),
+            player: claim.player.clone(),
+            key: claim.key.clone(),
+            found: answer().wins(claim),
+            place: 1,
+            salt,
+        };
+        let bytes = wire::seal(&organiser(), &body);
+        player
+            .session
+            .from_network(&wire::topic("w", "board"), &bytes, true);
+        wait(&player.game, "verdict")
+    }
+
     #[test]
-    fn nothing_is_posted_until_the_player_chooses_to_post_everything() {
+    fn the_player_chooses_each_claim_and_learns_the_answer_only_from_the_verdict() {
         let dir = folder("post");
         let a = join("Ada", &dir);
-        for n in [6, 7] {
+        for n in [5, 6, 7] {
             a.session
                 .from_game(&json!({"t": "inspect", "item": item(n)}));
-            assert_eq!(wait(&a.game, "done")["treasure"], n == 7);
+            assert_eq!(wait(&a.game, "done")["state"], "worked");
         }
         assert!(a.network.try_recv().is_err());
-        a.session.from_game(&json!({"t": "post_all", "on": true}));
+        a.session
+            .from_game(&json!({"t": "claim", "items": [item(6), item(7), item(9)]}));
         let claims: Vec<_> = (0..2)
             .map(|_| {
-                hunt()
-                    .judge(
-                        &a.network
-                            .recv_timeout(Duration::from_secs(5))
-                            .unwrap()
-                            .bytes,
-                    )
-                    .unwrap()
-                    .found
+                let packet = a.network.recv_timeout(Duration::from_secs(5)).unwrap();
+                hunt().judge(&packet.bytes).unwrap()
             })
             .collect();
-        assert_eq!(claims.iter().filter(|found| **found).count(), 1);
         assert!(a.network.try_recv().is_err());
+        a.session
+            .from_game(&json!({"t": "claim", "items": [item(6)]}));
+        assert!(a.network.try_recv().is_err());
+        let rival = hunt::Claim {
+            player: "ab".into(),
+            key: answer().key,
+        };
+        assert_eq!(verdict(&a, &rival, answer().salt)["item"], Value::Null);
+        assert_eq!(verdict(&a, &claims[0], String::new())["found"], false);
+        let won = verdict(&a, &claims[1], answer().salt);
+        assert_eq!(
+            (&won["found"], &won["item"]),
+            (&json!(true), &json!(item(7)))
+        );
+        a.session.close();
+        let again = join("Ada", &dir);
+        let done = wait(&again.game, "welcome")["done"].clone();
+        let states: Vec<_> = (0..3).map(|i| done[i]["state"].as_str().unwrap()).collect();
+        assert_eq!(states, ["worked", "empty", "treasure"]);
     }
 
     #[test]
@@ -719,7 +793,7 @@ mod tests {
         wait(&a.game, "done");
         a.session.close();
         let again = join("Ada", &dir);
-        assert_eq!(wait(&again.game, "welcome")["done"][0]["treasure"], true);
+        assert_eq!(wait(&again.game, "welcome")["done"][0]["state"], "worked");
         for file in ["player.key", "w.json"] {
             let mode = std::fs::metadata(dir.join(file))
                 .unwrap()
@@ -740,6 +814,7 @@ mod tests {
                 key,
                 found,
                 place,
+                salt: if found { answer().salt } else { String::new() },
             };
             let bytes = wire::seal(&organiser(), &body);
             a.session
@@ -749,7 +824,7 @@ mod tests {
             verdict("ab", n.to_string(), false, n);
         }
         verdict(&me, "cd".into(), false, 301);
-        verdict("ab", hunt().treasure, true, 1);
+        verdict("ab", answer().key, true, 1);
         assert_eq!(wait(&a.game, "verdict")["place"], 301);
         assert_eq!(wait(&a.game, "verdict")["found"], true);
         assert!(a.game.try_recv().is_err());
@@ -761,7 +836,8 @@ mod tests {
         a.session
             .from_game(&json!({"t": "inspect", "item": item(7)}));
         wait(&a.game, "done");
-        a.session.from_game(&json!({"t": "post_all", "on": true}));
+        a.session
+            .from_game(&json!({"t": "claim", "items": [item(7)]}));
         let claims = || {
             std::iter::from_fn(|| a.network.try_recv().ok())
                 .filter(|packet| packet.topic == wire::topic("w", "claims"))
@@ -780,8 +856,9 @@ mod tests {
             world: "w".into(),
             player: claim.player,
             key: claim.key,
-            found: true,
+            found: false,
             place: 1,
+            salt: String::new(),
         };
         a.session.from_network(
             &wire::topic("w", "board"),
@@ -798,7 +875,8 @@ mod tests {
         a.session
             .from_game(&json!({"t": "inspect", "item": item(7)}));
         wait(&a.game, "done");
-        a.session.from_game(&json!({"t": "post_all", "on": true}));
+        a.session
+            .from_game(&json!({"t": "claim", "items": [item(7)]}));
         let first = a.network.try_recv().unwrap();
         let now = now_ms();
         a.session.resend(now);
@@ -812,27 +890,13 @@ mod tests {
     }
 
     #[test]
-    fn a_restart_posts_the_claims_again() {
-        let dir = folder("restart-post");
-        let a = join("Ada", &dir);
-        a.session.from_game(&json!({"t": "post_all", "on": true}));
+    fn a_lost_claim_is_sent_again_without_the_game() {
+        let a = join("Ada", &folder("lost"));
         a.session
             .from_game(&json!({"t": "inspect", "item": item(7)}));
         wait(&a.game, "done");
-        a.network.recv_timeout(Duration::from_secs(5)).unwrap();
-        a.session.from_game(&json!({"t": "post_all", "on": true}));
-        a.session.close();
-        let again = join("Ada", &dir);
-        let packet = again.network.recv_timeout(Duration::from_secs(5)).unwrap();
-        assert!(hunt().judge(&packet.bytes).unwrap().found);
-    }
-
-    #[test]
-    fn a_lost_claim_is_sent_again_without_the_game() {
-        let a = join("Ada", &folder("lost"));
-        a.session.from_game(&json!({"t": "post_all", "on": true}));
         a.session
-            .from_game(&json!({"t": "inspect", "item": item(7)}));
+            .from_game(&json!({"t": "claim", "items": [item(7)]}));
         let packet = a.network.recv_timeout(Duration::from_secs(5)).unwrap();
         a.session.detach();
         a.session.sent_as(packet, "0x1");
@@ -843,7 +907,7 @@ mod tests {
                 break claim;
             }
         };
-        assert!(again.found);
+        assert!(answer().wins(&again));
     }
 
     #[test]
@@ -854,9 +918,10 @@ mod tests {
             let body = Body::Verdict {
                 world: "w".into(),
                 player: format!("player{n}"),
-                key: hunt().treasure,
+                key: answer().key,
                 found: true,
                 place: n,
+                salt: answer().salt,
             };
             wire::seal(&organiser(), &body)
         };
@@ -872,22 +937,51 @@ mod tests {
     }
 
     #[test]
-    fn only_the_organiser_can_announce_a_verdict() {
+    fn only_the_organiser_with_the_right_answer_can_name_a_winner() {
         let a = join("Ada", &folder("verdict"));
-        let body = Body::Verdict {
+        let body = |salt: String| Body::Verdict {
             world: "w".into(),
             player: "ab".into(),
-            key: hunt().treasure,
+            key: answer().key,
             found: true,
             place: 1,
+            salt,
         };
         let topic = wire::topic("w", "board");
         let liar = SigningKey::from_bytes(&[3; 32]);
-        a.session
-            .from_network(&topic, &wire::seal(&liar, &body), true);
-        a.session
-            .from_network(&topic, &wire::seal(&organiser(), &body), true);
+        for bytes in [
+            wire::seal(&liar, &body(answer().salt)),
+            wire::seal(&organiser(), &body("00".repeat(32))),
+            wire::seal(&organiser(), &body(answer().salt)),
+        ] {
+            a.session.from_network(&topic, &bytes, true);
+        }
         assert_eq!(wait(&a.game, "verdict")["found"], true);
         assert!(a.game.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_restart_sends_unjudged_claims_again_and_not_judged_ones() {
+        let dir = folder("restart-post");
+        let a = join("Ada", &dir);
+        for n in [6, 7] {
+            a.session
+                .from_game(&json!({"t": "inspect", "item": item(n)}));
+            wait(&a.game, "done");
+        }
+        a.session
+            .from_game(&json!({"t": "claim", "items": [item(6), item(7)]}));
+        let claims: Vec<_> = (0..2)
+            .map(|_| {
+                let packet = a.network.recv_timeout(Duration::from_secs(5)).unwrap();
+                hunt().judge(&packet.bytes).unwrap()
+            })
+            .collect();
+        verdict(&a, &claims[0], String::new());
+        a.session.close();
+        let again = join("Ada", &dir);
+        let packet = again.network.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(hunt().judge(&packet.bytes).unwrap(), claims[1]);
+        assert!(again.network.try_recv().is_err());
     }
 }

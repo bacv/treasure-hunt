@@ -16,12 +16,16 @@ Work is on `master`. `world` is the same commit.
   guide over MCP, an old forest with a creek and two camps. The user wants features first and polish later.
 
 ## Doing
-- k-op2: relay runs with the rebuilt module, a clean load run and a restart run.
+- Rule from the user: the player chooses what to claim, because claims cost gas. The answer comes only after the claim. Done
+  in the game and the Rust core.
+- Decision of the user: every player posts and pays through `blockchain_module`. Design in `docs/design.md`, not built yet.
+  The relay of k-op2 is no longer needed for posting; its reading and judging side is.
 - k-fb1: frame times with the forest on an Intel HD 4600.
 
 ## Next
-- Merge the relay from `k-op2/net`.
-- Report 3 when the relay is merged. Report 4 with the final packages.
+- Post claims from `treasure_hunt` through `blockchain_module`, first on a local chain with test funds. Then the hunt from
+  claim to verdict through the chain, and report 3.
+- Report 4 with the final packages.
 
 ## Blockers and limits
 - No GPU on this machine: all pictures are drawn by the CPU, a few frames per second. k-fb1 measures on an Intel HD 4600.
