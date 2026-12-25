@@ -136,5 +136,18 @@ func run() -> void:
 	player.wish = Vector2(0, -1)
 	await ticks(200)
 	check("the wall stops the player", player.global_position.z > -10.0, player.global_position)
+	at(Vector3(7.5, 0.1, 0.4), 0.0)
+	await ticks(10)
+	for turn in 4:
+		player.yaw = turn * PI / 2.0
+		player.wish = Vector2(0, -1)
+		await ticks(200)
+		if player.velocity.length() < 0.3:
+			break
+	var leaning := player.global_position
+	var before := player.rescued
+	await ticks(600)
+	player.wish = Vector2.ZERO
+	check("leaning on something for ten seconds does not move the player away", player.rescued == before and player.global_position.distance_to(leaning) < 1.0, player.global_position.distance_to(leaning))
 	print("DRILL %s" % ("FAILED %d" % failures if failures else "OK"))
 	get_tree().quit(1 if failures else 0)

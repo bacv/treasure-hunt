@@ -47,7 +47,7 @@ func add_item(item: Dictionary) -> void:
 		"id": item.id, "type": "item", "low": low, "high": high, "hash": item.hash,
 		"name": "%s %s" % [String(item.colour).capitalize(), Catalog.KINDS[item.kind].noun],
 		"text": "%s. A chalk %s is drawn on it." % [String(Catalog.KINDS[item.kind].riddle).capitalize().left(1) + String(Catalog.KINDS[item.kind].riddle).substr(1), item.mark],
-		"room": world.rooms[item.room].name,
+		"room": world.rooms[item.room].name, "chalk": item.mark,
 	}
 	things.append(thing)
 	by_id[item.id] = thing

@@ -189,7 +189,7 @@ func open_menu(on: bool) -> void:
 
 
 func on_focus(thing: Dictionary) -> void:
-	hud.prompt.text = "" if thing.is_empty() else "E   %s%s" % [thing.name, mark(thing)]
+	hud.prompt.text = "" if thing.is_empty() else "E   %s%s%s" % [thing.name, ", chalk %s" % thing.chalk if thing.has("chalk") else "", mark(thing)]
 	var item: bool = not thing.is_empty() and thing.type == "item"
 	RenderingServer.global_shader_parameter_set("focus_low", thing.low - Vector3.ONE * 0.03 if item else Vector3.ONE * 9999.0)
 	RenderingServer.global_shader_parameter_set("focus_high", thing.high + Vector3.ONE * 0.03 if item else Vector3.ONE * 9999.0)
@@ -399,7 +399,7 @@ func tell(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	tell(delta)
-	hud.turn_compass(player.yaw)
+	hud.turn_compass(player.yaw, place_at(player.global_position))
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		look.adapt(camera.global_position, delta)
@@ -422,3 +422,19 @@ func _process(delta: float) -> void:
 				"empty": "Claimed. It is not the treasure.",
 				"treasure": "This is the treasure.",
 			}[hunt.results.get(opened.id, "worked")]
+
+
+func place_at(p: Vector3) -> String:
+	var yard := "Yard"
+	for room: Dictionary in hunt.world.rooms:
+		var r: Array = room.rect
+		if p.x * 10 >= r[0] and p.x * 10 <= r[2] and p.z * 10 >= r[1] and p.z * 10 <= r[3]:
+			if not room.outdoor:
+				return room.name
+	if look.deep(p) > 0.05:
+		return "forest"
+	if p.distance_to(Vector3(12, 0, 22)) < 7.0:
+		return "workers' resting place by the creek"
+	if p.distance_to(Vector3(-30.5, 0, -84)) < 9.0:
+		return "camp with the tent"
+	return yard if p.z > 10.0 and p.z < 21.0 and p.x < 36.0 else "meadow round the factory"

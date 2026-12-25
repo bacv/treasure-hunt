@@ -153,6 +153,17 @@ func run() -> void:
 	var caught := player.state
 	await hold(KEY_SPACE, 3.5)
 	check("Space climbs the ladder to the top", caught == "ladder" and player.global_position.y > 3.2, "%s, height %.2f" % [caught, player.global_position.y])
+	await wait(1.2)
+	var above := player.global_position
+	player.yaw = -PI / 2.0
+	key(KEY_W, true)
+	for i in 420:
+		await get_tree().physics_frame
+		if player.state == "ground" and player.global_position.y < 0.5:
+			break
+	key(KEY_W, false)
+	check("walking off the top climbs down the ladder", above.y > 3.3 and player.global_position.y < 0.5 and player.global_position.x < -16.0, "%s to %s" % [above, player.global_position])
+	player.yaw = PI / 2.0
 	await hold(KEY_W, 0.6)
 	await tap(KEY_ESCAPE)
 	check("Esc opens the menu", hud.menu.visible and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, Input.mouse_mode)
