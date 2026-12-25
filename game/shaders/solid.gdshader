@@ -50,7 +50,7 @@ void fragment() {
 	}
 	float g = mix(gloss, 0.85, puddle * wet);
 	vec3 r = reflect(-view, n);
-	float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(n, view), 0.0), 5.0);
+	float fresnel = 0.03 + 0.30 * pow(1.0 - max(dot(n, view), 0.12), 5.0);
 	vec3 mirrored = ambient_at(kept_inside(world + r * 8.0)) * 0.6 + ambient_at(kept_inside(world + r * 3.0)) * 0.4;
 	baked_sun = texture(sun_map, UV2).r;
 	shine = g * fresnel * 6.0;
