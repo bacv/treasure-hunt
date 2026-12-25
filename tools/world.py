@@ -10,6 +10,7 @@ from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
 import rooms
+import factory
 from items import Items
 import land
 from kit import Kit, make_materials
@@ -35,6 +36,7 @@ INDOOR = [q for q in plan["rooms"] if not q["outdoor"]]
 FIRST = INDOOR[1]
 SITE = (min(q["x0"] for q in INDOOR) - 16, min(YARD["y0"], min(q["y0"] for q in INDOOR)) - 12, max(q["x1"] for q in INDOOR) + 12, max(q["y1"] for q in INDOOR) + 12)
 CLIMB = next(d for d in plan["doors"] if d["kind"] == "climb")
+factory.setup(plan, OUT)
 hall_items = [i for i in plan["items"] if i["room"] == HALL["id"]]
 
 
@@ -600,7 +602,7 @@ def forest():
         x, y = r.uniform(x0 + 2, x1 - 2), r.uniform(y0 + 2, y1 - 2)
         if n == 40 or built(x, y, 2.6) or (y0 + 8 < y < -9.5 and x < GATE["x"] + 20 and r.random() < .93) or math.hypot(x - GATE["x"], y - GATE["y"]) < 11 or not clear(x, y, 1.0):
             continue
-        k.mute = land.creek_distance(x, y) < 3 or camp(x, y, 4.5)
+        k.mute = land.creek_distance(x, y) < 3 or camp(x, y, 4.5) or factory.covers(x, y, 1.5)
         tree(x, y, r.uniform(7, 12), r.uniform(.15, .25), r.uniform(1.9, 2.9), 15)
         k.mute = False
         n += 1
@@ -619,7 +621,7 @@ def meadow(gx, gy):
         if built(x, y, .45) or (on_slab and r.random() < .97) or (rail and r.random() < .9) or not clear(x, y, .05):
             continue
         s = r.uniform(.45, 1.2) * (.7 if y > y1 - 14 or walked else 1)
-        k.mute = land.creek_distance(x, y) < 1.8 or camp(x, y, 2.6)
+        k.mute = land.creek_distance(x, y) < 1.8 or camp(x, y, 2.6) or factory.covers(x, y)
         k.card(WILD, (x, y, height(x, y) - .04), s * 1.3, s, "grass" if r.random() < .88 else "fern", r.random() * 3, r.uniform(-.15, .15), tint=r.uniform(.75, 1.15))
         if walked:
             k.card(WILD, (x, y, height(x, y) - .04), s * 1.3, s, "grass" if r.random() < .88 else "fern", r.random() * 3 + 1.5, r.uniform(-.15, .15), tint=r.uniform(.75, 1.15))
@@ -739,6 +741,7 @@ r = k.r
 tree(land.CHILL[0] - 3.4, land.CHILL[1] + 2.0, 9.5, .26, 3.4, 26)
 tree(land.TENT[0] + 3.4, land.TENT[1] + 2.6, 11, .3, 3.2, 22)
 r = old
+layout += factory.build(k, OUT)
 obs = k.build(make_materials(ROOT / "game/textures"))
 
 
@@ -787,7 +790,7 @@ WORK.mkdir(parents=True, exist_ok=True)
 info = {q["group"]: q for q in layout}
 slots = {n: dict(materials=[m.name for m in ob.data.materials], lit=n in info, room=info.get(n, info.get(n.split("_")[0], {})).get("room")) for n, ob in obs.items()}
 OUT.mkdir(parents=True, exist_ok=True)
-(OUT / "slots.json").write_text(json.dumps(dict(parts=slots, gate=[GATE["x"], GATE["y"]], site=SITE, crowns=CROWNS), indent=1))
+(OUT / "slots.json").write_text(json.dumps(dict(parts=slots, gate=[GATE["x"], GATE["y"]], site=SITE, more=[m for q in layout for m in q.get("more", [])], crowns=CROWNS), indent=1))
 (WORK / "layout.json").write_text(json.dumps(layout))
 bpy.ops.wm.save_as_mainfile(filepath=str(WORK / "world.blend"))
 bpy.ops.export_scene.gltf(filepath=str(OUT / "world.glb"), export_format="GLB", export_materials="PLACEHOLDER", export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_yup=True)

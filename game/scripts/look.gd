@@ -120,6 +120,7 @@ func _ready() -> void:
 		var r: Variant = slots[part].room
 		if r != null and not rooms.has(r):
 			rooms.append(r)
+	rooms.append_array(map.get("more", []))
 	for node: MeshInstance3D in world.find_children("*", "MeshInstance3D", true, false):
 		dress(node)
 	add_sun()

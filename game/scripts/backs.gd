@@ -17,9 +17,7 @@ func run() -> void:
 	var tried := 0
 	var through := 0
 	var round_post := 0
-	for room: Dictionary in main.hunt.world.rooms:
-		if room.outdoor:
-			continue
+	for room: Dictionary in main.halls():
 		var r: Array = room.rect
 		for i in 16:
 			var wall := i % 4

@@ -5,7 +5,7 @@ const RADIUS := 0.28
 const TALL := 1.72
 const RISE := 2.0
 const CLEAR := 0.34
-const CAP := 400000
+const CAP := 900000
 const SEEDS: Array[Vector3] = [Vector3(7.5, 0.0, 0.4), Vector3(-17.85, 3.47, 6.1)]
 const GRID := Vector2i(9, 5)
 const FRAY := Vector2(0.09, 0.065)
@@ -25,6 +25,7 @@ var bodies := {}
 var rects := {}
 var spots := {}
 var gone := {}
+var lofts: Array[Vector3] = []
 
 
 class Fault extends Logger:
@@ -92,7 +93,7 @@ func key(p: Vector3) -> Vector3i:
 func flood(rise: float) -> Dictionary:
 	var seen := {}
 	var queue: Array[Vector3] = []
-	for s in SEEDS:
+	for s: Vector3 in SEEDS + lofts:
 		seen[key(s)] = s
 		queue.append(s)
 	var head := 0
