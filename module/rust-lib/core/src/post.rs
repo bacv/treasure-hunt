@@ -56,6 +56,11 @@ fn encode_op(op: &Value) -> Option<Vec<u8>> {
     Some(out)
 }
 
+pub fn message_id(op: &Value) -> Option<[u8; 32]> {
+    let bytes = encode_op(op).filter(|_| op["opcode"] == INSCRIBE)?;
+    Some(Blake2b::<U32>::digest(&bytes[1..]).into())
+}
+
 pub fn tx_hash(tx: &Value) -> Option<[u8; 32]> {
     let mut hasher = Blake2b::<U32>::new();
     hasher.update(b"MANTLE_TXHASH_V1");

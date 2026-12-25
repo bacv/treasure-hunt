@@ -1,4 +1,4 @@
-use crate::post::{tx_hash, Post};
+use crate::post::{message_id, tx_hash, Post};
 use crate::session::write_private;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, VecDeque};
@@ -15,6 +15,12 @@ pub enum Event {
     Paid { item: String, fee: u64 },
     Final { item: String },
     Unsent { item: String, why: String },
+}
+
+enum Channel {
+    Free,
+    Ours(u64),
+    Taken(u64),
 }
 
 pub struct Payer {
@@ -175,30 +181,56 @@ impl Payer {
         }
     }
 
-    fn on_chain(&self, channel: &Value) -> Option<bool> {
-        match self.ask("get_channel_state", json!([channel])) {
-            Ok(_) => Some(true),
-            Err(error) if error.starts_with("No channel found") => Some(false),
-            Err(_) => None,
+    fn channel(&self, op: &Value) -> Option<Channel> {
+        let payload = &op["payload"];
+        let ours = hex::encode(message_id(op)?);
+        let state = match self.ask("get_channel_state", json!([payload["channel_id"]])) {
+            Ok(state) => state,
+            Err(error) if error.starts_with("No channel found") => return Some(Channel::Free),
+            Err(_) => return None,
+        };
+        let tip = state["tip_message"].as_str()?;
+        let slot = number(&state["tip_slot"])?;
+        if tip.eq_ignore_ascii_case(&ours) {
+            return Some(Channel::Ours(slot));
         }
+        let unused = tip.bytes().all(|c| c == b'0');
+        let allowed = state["accredited_keys"]
+            .as_array()?
+            .contains(&payload["signer"]);
+        Some(if unused && allowed {
+            Channel::Free
+        } else {
+            Channel::Taken(slot)
+        })
     }
 
     fn follow(&mut self, item: &str, tip: u64, last_final: u64) -> Option<Event> {
         let mut one = self.paid[item].clone();
-        if self.on_chain(&one["channel"])? {
-            let seen = one["seen"].as_u64().unwrap_or(tip);
-            one["seen"] = json!(seen);
-            one["gone"] = json!(0);
-            let done = last_final >= seen;
-            if done {
-                one["final"] = json!(true);
-                one["tx"] = Value::Null;
+        let tx: Value = serde_json::from_str(one["tx"].as_str()?).ok()?;
+        let op = &tx["mantle_tx"]["ops"][0];
+        let taken = match self.channel(op)? {
+            Channel::Ours(slot) => {
+                one["seen"] = json!(one["seen"].as_u64().unwrap_or(tip));
+                one["gone"] = json!(0);
+                let done = last_final >= slot;
+                if done {
+                    one["final"] = json!(true);
+                    one["tx"] = Value::Null;
+                }
+                self.paid.insert(item.to_owned(), one);
+                return done.then(|| Event::Final {
+                    item: item.to_owned(),
+                });
             }
-            self.paid.insert(item.to_owned(), one);
-            return done.then(|| Event::Final {
-                item: item.to_owned(),
-            });
-        }
+            Channel::Taken(slot) if last_final < slot => {
+                one["seen"] = Value::Null;
+                self.paid.insert(item.to_owned(), one);
+                return None;
+            }
+            Channel::Taken(_) => true,
+            Channel::Free => false,
+        };
         one["seen"] = Value::Null;
         let notes = self.notes(one["wallet"].as_str()?).ok()?;
         let inputs = one["inputs"].as_array()?;
@@ -217,6 +249,22 @@ impl Payer {
             return Some(Event::Unsent {
                 item: item.to_owned(),
                 why: "the money was used for something else first".to_owned(),
+            });
+        }
+        if payable && taken {
+            let claim = hex::decode(op["payload"]["inscription"].as_str()?).ok()?;
+            return Some(match self.pay(item, &claim) {
+                Ok(fee) => Event::Paid {
+                    item: item.to_owned(),
+                    fee,
+                },
+                Err(why) => {
+                    self.paid.remove(item);
+                    Event::Unsent {
+                        item: item.to_owned(),
+                        why,
+                    }
+                }
             });
         }
         if payable {
@@ -278,7 +326,7 @@ mod tests {
     #[derive(Default)]
     struct Chain {
         notes: BTreeMap<String, u64>,
-        channels: Vec<Value>,
+        channels: BTreeMap<String, (String, u64)>,
         pool: Vec<Value>,
         funded: u32,
         submitted: u32,
@@ -297,8 +345,10 @@ mod tests {
                 if self.notes.remove(&input).is_some() {
                     let left = transfer["outputs"][0]["value"].as_u64().unwrap();
                     self.notes.insert(format!("{:064x}", self.slot + 100), left);
-                    self.channels
-                        .push(tx["mantle_tx"]["ops"][0]["payload"]["channel_id"].clone());
+                    let op = &tx["mantle_tx"]["ops"][0];
+                    let message = hex::encode(message_id(op).unwrap());
+                    let channel = op["payload"]["channel_id"].as_str().unwrap().to_owned();
+                    self.channels.insert(channel, (message, self.slot));
                 }
             }
         }
@@ -329,10 +379,11 @@ mod tests {
                     json!("hash")
                 }
                 "get_channel_state" => {
-                    if !self.channels.contains(&args[0]) {
+                    let Some((message, slot)) = self.channels.get(args[0].as_str().unwrap())
+                    else {
                         return Err(format!("No channel found for id ChannelId({})", args[0]));
-                    }
-                    json!({})
+                    };
+                    json!({"tip_message": message, "tip_slot": slot, "accredited_keys": []})
                 }
                 _ => return Err(format!("unknown method {method}")),
             })
@@ -393,6 +444,74 @@ mod tests {
         assert_eq!(second.step(), [Event::Final { item: "a".into() }]);
         assert_eq!(chain.lock().unwrap().funded, 1);
         assert_eq!(chain.lock().unwrap().channels.len(), 1);
+    }
+
+    fn take(chain: &Arc<Mutex<Chain>>) -> String {
+        let mut chain = chain.lock().unwrap();
+        let channel = chain.pool[0]["mantle_tx"]["ops"][0]["payload"]["channel_id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        chain.pool.clear();
+        chain.slot += 1;
+        let slot = chain.slot;
+        chain.channels.insert(channel.clone(), ("66".repeat(32), slot));
+        channel
+    }
+
+    #[test]
+    fn a_taken_channel_is_paid_again_only_when_that_is_final() {
+        let (chain, path) = start("taken");
+        let mut first = payer(&chain, &path);
+        first.order("a".into(), b"claim".to_vec());
+        first.step();
+        let stolen = take(&chain);
+        for _ in 0..2 * GONE {
+            assert_eq!(first.step(), []);
+        }
+        assert_eq!(chain.lock().unwrap().funded, 1);
+        chain.lock().unwrap().lib = 1;
+        let mut second = payer(&chain, &path);
+        assert_eq!(second.step(), [Event::Paid { item: "a".into(), fee: 1700 }]);
+        assert_eq!(second.step(), []);
+        chain.lock().unwrap().mine();
+        chain.lock().unwrap().lib = 2;
+        assert_eq!(second.step(), [Event::Final { item: "a".into() }]);
+        let chain = chain.lock().unwrap();
+        assert_eq!((chain.funded, chain.channels.len()), (2, 2));
+        assert_eq!(chain.channels[&stolen].0, "66".repeat(32));
+        assert_eq!(chain.notes.values().sum::<u64>(), 48_300);
+    }
+
+    #[test]
+    fn a_channel_that_is_given_back_by_a_fork_takes_the_first_transaction() {
+        let (chain, path) = start("back");
+        let mut payer = payer(&chain, &path);
+        payer.order("a".into(), b"claim".to_vec());
+        payer.step();
+        take(&chain);
+        assert_eq!(payer.step(), []);
+        chain.lock().unwrap().channels.clear();
+        assert_eq!(payer.step(), []);
+        chain.lock().unwrap().mine();
+        let slot = chain.lock().unwrap().slot;
+        chain.lock().unwrap().lib = slot;
+        assert_eq!(payer.step(), [Event::Final { item: "a".into() }]);
+        assert_eq!(chain.lock().unwrap().funded, 1);
+    }
+
+    #[test]
+    fn a_new_payment_that_fails_hands_the_claim_back() {
+        let (chain, path) = start("broke");
+        let mut payer = payer(&chain, &path);
+        payer.order("a".into(), b"claim".to_vec());
+        payer.step();
+        take(&chain);
+        chain.lock().unwrap().lib = 1;
+        chain.lock().unwrap().fee = MAX_FEE + 1;
+        assert!(matches!(&payer.step()[..], [Event::Unsent { .. }]));
+        assert!(!payer.knows("a"));
+        assert!(!super::Payer::open(path, Box::new(|_, _| Err(String::new()))).unwrap().knows("a"));
     }
 
     #[test]

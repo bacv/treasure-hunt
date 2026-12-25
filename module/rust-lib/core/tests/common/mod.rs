@@ -11,7 +11,7 @@ pub const NOTE: &str = "01010101010101010101010101010101010101010101010101010101
 #[derive(Default)]
 pub struct Chain {
     pub notes: BTreeMap<String, u64>,
-    pub channels: BTreeMap<String, (String, u64)>,
+    pub channels: BTreeMap<String, (String, u64, String)>,
     pub pool: Vec<Value>,
     pub funded: u32,
     pub submitted: u32,
@@ -52,7 +52,9 @@ impl Chain {
                 if self.notes.remove(&input).is_some() {
                     let left = transfer["outputs"][0]["value"].as_u64().unwrap();
                     self.notes.insert(change_id(&tx), left);
-                    self.channels.insert(channel, (signer_of(&tx), self.slot));
+                    let message = glassworks_net::post::message_id(&tx["mantle_tx"]["ops"][0]).unwrap();
+                    self.channels
+                        .insert(channel, (signer_of(&tx), self.slot, hex::encode(message)));
                 } else {
                     later.push(tx);
                 }
@@ -106,8 +108,8 @@ impl Chain {
             "get_channel_state" => {
                 let id = args[0].as_str().unwrap_or_default();
                 match self.channels.get(id) {
-                    Some((key, slot)) => json!({"accredited_keys": [key], "tip_slot": slot,
-                        "tip_message": "ab".repeat(32), "configuration_threshold": 1}),
+                    Some((key, slot, message)) => json!({"accredited_keys": [key], "tip_slot": slot,
+                        "tip_message": message, "configuration_threshold": 1}),
                     None => return Err(format!("No channel found for id ChannelId({id})")),
                 }
             }

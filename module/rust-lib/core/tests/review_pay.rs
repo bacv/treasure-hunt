@@ -9,25 +9,23 @@ fn is_final(events: &[Event]) -> bool {
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn a_claim_is_not_final_when_someone_else_took_its_channel_first() {
     let chain = chain();
     let path = folder("squat").join("paid.json");
     let mut payer = payer(&chain, &path);
     payer.order("a".into(), b"claim".to_vec());
     assert!(matches!(&payer.step()[..], [Event::Paid { .. }]));
-    let mine = {
+    {
         let mut chain = chain.lock().unwrap();
         let seen_in_mempool = chain.pool[0].clone();
         let squatter = "66".repeat(32);
         let slot = chain.slot + 1;
         chain
             .channels
-            .insert(channel_of(&seen_in_mempool), (squatter, slot));
+            .insert(channel_of(&seen_in_mempool), (squatter, slot, "ab".repeat(32)));
         chain.mine();
         assert_eq!(chain.balance(), 50_000, "the victim's transaction was dropped, nothing was paid");
-        signer_of(&seen_in_mempool)
-    };
+    }
     let mut events = Vec::new();
     for _ in 0..40 {
         events.extend(payer.step());
@@ -40,12 +38,15 @@ fn a_claim_is_not_final_when_someone_else_took_its_channel_first() {
         .unwrap()
         .channels
         .values()
-        .filter(|(key, _)| *key == mine)
+        .filter(|(key, _, _)| *key != "66".repeat(32))
         .count();
     assert!(
         !(is_final(&events) && ours == 0),
         "the player is told the claim is final, but no channel on the chain belongs to the claim's key: {events:?}"
     );
+    assert!(is_final(&events), "the claim is sent again in another channel: {events:?}");
+    let chain = chain.lock().unwrap();
+    assert_eq!((chain.channels.len(), chain.balance()), (2, 50_000 - 1700));
 }
 
 #[test]
@@ -119,7 +120,6 @@ fn a_short_fork_does_not_make_the_next_claim_forgotten_and_paid_twice() {
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn final_is_only_said_when_the_block_with_the_claim_is_final() {
     let chain = chain();
     let path = folder("depth").join("paid.json");
