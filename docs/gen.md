@@ -37,8 +37,7 @@ What one note gives away on the default world (217 items, each taken once as the
 - No rule fits 4 of 22016 treasures with a look-alike in 1000 other seeds. `Hints.build` then stops on its assert: publish with another secret. It fits every item of the default world.
 - The notebook says that the sun stands in the south-west in the late afternoon. That is all a player needs for the west, east, north and south halves that the notes name.
 - Every clue starts with "Treasure:" and no idle line does, so a reader can tell them apart. No clue says what the treasure is not. A clue is never taller on paper than the space `spots.gd` keeps for it.
-- Seen on screen, not fixable in `hints.gd`: the post of a yard board (`hunt.gd` `add_spot`) stands in front of the third line of its text, and the notebook runs off a 1280x720 screen (`hud.gd`).
-- **Reissue required.** `game/hunt.json` still carries the wording from before this mark and the old layout, with no clue in the room of the treasure. It stays solvable. New wording and the shuffled layout need a reissue with `tools/publish.sh`, and until then `--run=solve`, which matches wall texts against `Hints.build`, finds no clues.
+- A change to the wording or the layout needs a new `game/hunt.json` from `tools/publish.sh`, or `--run=solve` finds no clues.
 
 ## What a good guess is worth
 
@@ -108,7 +107,7 @@ Each is checked in every hunt. Mean items left on the default world:
 - **Half clue.** It is only written when the treasure is clear of the middle line, so items near that line are ruled out. `Hints.matches` lets them pass. Writing it for them too would be unfair to players.
 - **Way of counting.** The counting clue uses the clearest direction for the treasure, which rarely rules out more.
 - **Unread notes.** The item fixes which clues exist. An item is ruled out when more of its clues are missing than notes are unread.
-- **Placement, closed by the next reissue.** Clues are shuffled over all spots, the treasure's room included, so neither a clue nor an idle note says anything about the room. The published hunt still has the old layout, where clues went to other rooms first, which ruled rooms out. `test_solve.gd` checks that every room can get a clue when the treasure is in it and that the room of every clue can be reached through doors; `--run=walk` checks the real geometry at all 30 spots.
+- **Placement.** Clues are shuffled over all spots, the treasure's room included, so neither a clue nor an idle note says anything about the room. `test_solve.gd` checks that every room can get a clue when the treasure is in it and that the room of every clue can be reached through doors; `--run=walk` checks the real geometry at all 30 spots.
 
 ### What it means for the prize
 
@@ -125,8 +124,6 @@ All 30 texts are in `game/hunt.json`, and the source says what each means. A scr
 | Keep as is, with no prize worth more than one claim | the reason to cheat | the script itself |
 | Handwritten notes, still in `hunt.json` | the table lookup | a person or a language model reading the file |
 | Handwritten notes kept out of every public file, shown only in the game | reading the file | copying the notes from the game, or one player publishing them; something has to hand them out, such as a server |
-
-A new layout or text needs a new `game/hunt.json` from `tools/publish.sh`. The published one predates both the wording and the shuffle.
 
 ## What a cheater can still do
 

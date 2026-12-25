@@ -63,7 +63,7 @@ func add_spot(spot: Dictionary, text: String) -> void:
 	add_child(holder)
 	if outdoor:
 		holder.position = at
-		board(holder, Vector3(0, 0.55, 0), Vector3(0.10, 1.1, 0.10), Color(0.30, 0.22, 0.14))
+		board(holder, Vector3(0, 0.40, 0), Vector3(0.10, 0.80, 0.10), Color(0.30, 0.22, 0.14))
 		board(holder, Vector3(0, 1.25, 0), Vector3(1.5, 0.85, 0.05), Color(0.46, 0.36, 0.24))
 		write(holder, text, Vector3(0, 1.25, 0.034), 1.35, 0.0028, Color(0.88, 0.86, 0.78))
 	else:

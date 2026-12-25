@@ -13,11 +13,16 @@ func _ready() -> void:
 
 func wall(p: Vector3, out: Vector3, side: Vector3, half: Vector2) -> float:
 	var depth := INF
+	var part: Object = null
 	for x: float in [-1.0, -0.66, -0.33, 0.0, 0.33, 0.66, 1.0]:
 		for y: float in [-1.0, -0.33, 0.33, 1.0]:
 			var q := p + side * half.x * x + Vector3(0, half.y * y, 0)
 			var hit: Dictionary = main.player.cast(q + out * (2.1 if half.x > 0.5 else 1.1), q - out * 0.3)
 			if hit.is_empty() or hit.collider.collision_layer & Glass.LAYER or hit.normal.dot(out) < 0.98:
+				return INF
+			if part == null:
+				part = hit.collider
+			elif part != hit.collider:
 				return INF
 			if not main.player.cast(hit.position + out * 0.02, q + out * (2.1 if half.x > 0.5 else 1.1)).is_empty():
 				return INF
@@ -51,6 +56,21 @@ func standing(p: Vector3, out: Vector3) -> bool:
 	return false
 
 
+func hidden(p: Vector3, out: Vector3) -> bool:
+	var side := Vector3(out.z, 0, -out.x)
+	var open := 0
+	for along: float in [-0.7, 0.0, 0.7]:
+		for reach: float in [0.7, 1.1]:
+			var foot := p + out * reach + side * along
+			var floor_hit: Dictionary = main.player.cast(foot, foot - Vector3(0, 3.0, 0))
+			if floor_hit.is_empty():
+				continue
+			var eye: Vector3 = floor_hit.position + Vector3(0, 1.2, 0)
+			if main.player.cast(eye, p + out * 0.03).is_empty():
+				open += 1
+	return open < 3
+
+
 func find(spot: Dictionary, half: Vector2) -> Array:
 	var room: Dictionary = main.hunt.world.rooms[spot.room]
 	var home: Vector3 = main.hunt.WorldGen.metres(spot.pos) + Vector3(0, 0.3 if spot.kind == "graffiti" else 0.0, 0)
@@ -74,15 +94,13 @@ func find(spot: Dictionary, half: Vector2) -> Array:
 				if cost >= least:
 					continue
 				var p := start + side * along + Vector3(0, rise, 0)
-				if p.x * 10.0 < room.rect[0] + 3 or p.x * 10.0 > room.rect[2] - 3 or p.z * 10.0 < room.rect[1] + 3 or p.z * 10.0 > room.rect[3] - 3:
-					if turn == spot.yaw and absf(side.dot(p - start)) > 0.05:
-						var edge := p + out * 0.5
-						if edge.x * 10.0 < room.rect[0] + 3 or edge.x * 10.0 > room.rect[2] - 3 or edge.z * 10.0 < room.rect[1] + 3 or edge.z * 10.0 > room.rect[3] - 3:
-							continue
+				var edge := p + out * 0.5
+				if edge.x * 10.0 < room.rect[0] + 3 or edge.x * 10.0 > room.rect[2] - 3 or edge.z * 10.0 < room.rect[1] + 3 or edge.z * 10.0 > room.rect[3] - 3:
+					continue
 				if placed.any(func(o: Vector3) -> bool: return o.distance_to(p) < 2.4):
 					continue
 				var depth := wall(p, out, side, half)
-				if depth == INF or not standing(p, out):
+				if depth == INF or not standing(p, out) or hidden(p + out * (depth + 0.012), out):
 					continue
 				least = cost
 				best = [p + out * (depth + 0.012), turn, along, rise]
