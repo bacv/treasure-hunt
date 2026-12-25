@@ -59,9 +59,15 @@ func _ready() -> void:
 		link.closed.connect(get_tree().quit)
 		link.received.connect(on_message)
 		add_child(link)
+	var quality := Quality.new()
+	quality.main = self
+	add_child(quality)
+	hud.quality_chosen.connect(quality.choose)
 	var ears := Ears.new()
 	ears.main = self
 	add_child(ears)
+	var wanted := argument("quality", "high" if argument("shots") else "automatic")
+	quality.choose(["automatic", "low", "medium", "high"].find(wanted))
 	var helper := "studio" if argument("shots") else argument("run")
 	if helper in ["studio", "drill", "meet", "work"]:
 		var node: Node = load("res://scripts/%s.gd" % helper).new()

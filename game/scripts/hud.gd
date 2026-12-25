@@ -8,6 +8,7 @@ const PALE := Color(0.93, 0.91, 0.84)
 signal resumed
 signal posting_chosen(all: bool)
 signal ps1_chosen(on: bool)
+signal quality_chosen(index: int)
 signal said(text: String)
 signal name_chosen(called: String)
 
@@ -143,6 +144,16 @@ func build_menu() -> void:
 	ps1.text = "Old console look"
 	ps1.toggled.connect(func(on: bool) -> void: ps1_chosen.emit(on))
 	inside.add_child(ps1)
+	var row := HBoxContainer.new()
+	var caption := label(16, PALE, row)
+	caption.text = "Quality"
+	var quality := OptionButton.new()
+	quality.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for each: String in ["Automatic", "Low", "Medium", "High"]:
+		quality.add_item(each)
+	quality.item_selected.connect(func(index: int) -> void: quality_chosen.emit(index))
+	row.add_child(quality)
+	inside.add_child(row)
 	var keys := label(15, Color(PALE, 0.75), inside)
 	keys.text = "WASD move     Shift run     Space jump and climb\nE inspect     Tab notebook     T talk     Esc menu"
 	for pair: Array in [["Play", func() -> void: resumed.emit()], ["Leave", func() -> void: get_tree().quit()]]:

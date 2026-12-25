@@ -20,6 +20,7 @@ var rooms: Array = []
 var materials := {}
 var faces := {}
 var gate: Array = []
+var air: ShaderMaterial
 var sun: DirectionalLight3D
 var environment: Environment
 var exposure := INSIDE
@@ -218,6 +219,7 @@ func add_air() -> void:
 	material.shader = load("res://shaders/air.gdshader")
 	material.render_priority = 100
 	material.set_shader_parameter("blue_noise", load("res://textures/bluenoise.png"))
+	air = material
 	quad.material_override = material
 	add_child(quad)
 

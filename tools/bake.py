@@ -56,7 +56,9 @@ nt.links.new(rampn.outputs[0], bg.inputs[0])
 e = rampn.color_ramp.elements
 e[0].position, e[0].color = 0.0, (1.0, 0.93, 0.80, 1)
 e[1].position, e[1].color = 0.6, (0.52, 0.68, 0.95, 1)
-cy.sample_map_resolution = 256
+for holder in (cy, sc.world.cycles):
+    if hasattr(holder, "sample_map_resolution"):
+        holder.sample_map_resolution = 256
 
 
 TURN = {"S": (math.pi / 2, 0, 0), "N": (-math.pi / 2, 0, 0), "T": (0, 0, 0), "E": (0, math.pi / 2, 0), "W": (0, -math.pi / 2, 0)}
