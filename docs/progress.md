@@ -1,13 +1,11 @@
 # Progress
 
-Updated 2026-12-25 01:12 EST. Deadline 2026-12-25 05:58 EST.
+Updated 2026-12-25 04:20 EST. Deadline 2026-12-25 05:58 EST.
 
 Work is on `master`. `world` is the same commit.
 
 ## Done
-- Milestones 1 and 2: `reports/milestone-1.md`, `reports/milestone-2.md`.
-- Milestone 3 in part: two players over the released `delivery_module` 0.4.2 (`tools/net.sh`), and the app in the portable
-  Basecamp build (`tools/basecamp.sh test`).
+- Milestones 1, 2 and 3: `reports/milestone-1.md`, `reports/milestone-2.md`, `reports/milestone-3.md`.
 - After report 2: a palette for every room, an eye that adapts to the light, a hand lamp, settings that are kept, quality
   levels, notes moved to clear wall, stuck games are closed, a test with real key presses and mouse moves.
 - One module for work, claims, chat and presence: `module/rust-lib/core`, with the rules of the judge.
@@ -21,17 +19,12 @@ Work is on `master`. `world` is the same commit.
   a row of panes where the room is bright, not the real windows.
 
 ## Doing
-- Rule from the user: the player chooses what to claim, because claims cost gas. The answer comes only after the claim. Done
-  in the game and the Rust core.
-- Decision of the user: every player posts and pays through `blockchain_module`. A claim was
-  posted and paid that way from the game on a local chain with `tools/pay.sh`. Design in `docs/design.md`.
-- The judge (`chain/`) read claims made by `tools/claim.py`, which uses the same code as the game, and sent the right
-  verdicts. A run with the game paying, the judge answering and the game showing it, all in one, is still missing.
-- Frame times with the forest on an Intel HD 4600.
+- Milestone 4: final packages and report. Frame times with the new trees on an Intel HD 4600.
+- A larger factory (two more halls, roofs, doorways) is being built on a branch.
 
 ## Next
-- The hunt from claim to verdict through a local chain, and report 3.
-- Report 4 with the final packages.
+- The game and the judge in one run with the newest claim format, on a local chain.
+- Open findings in `docs/claim-review.md`, and the user's decision about a prize.
 
 ## Blockers and limits
 - No GPU on this machine: all pictures are drawn by the CPU, a few frames per second. Frame rates are measured on

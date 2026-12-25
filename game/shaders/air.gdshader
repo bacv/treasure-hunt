@@ -37,7 +37,7 @@ void fragment() {
 #endif
 	float c = dot(ray, -sun_direction);
 	float forward = 0.32 / pow(1.36 - 1.2 * c, 1.5);
-	float phase = 0.30 + 1.05 * forward;
+	float phase = 0.30 + 2.2 * (1.0 - exp(-1.05 * forward / 2.2));
 	vec3 light = vec3(0.0);
 	float through = 1.0;
 	vec4 ambient = vec4(0.0);
