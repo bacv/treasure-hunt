@@ -291,7 +291,8 @@ def galleries(b):
     b.rail(P, (-31.25, 74.15), (-28.6, 74.15), 13.6)
     b.rail(P, (-28.64, 74.15), (-28.64, 76.4), 13.6)
     b.ladder(P, (-31.0, 75.6), (1, 0), 13.6, TOP, 1.2)
-    b.crate(P, -32.6, 72.0, 8.0, 1.0, 1.0, 1.1, .1)
+    b.crate(P, -33.08, 72.0, 8.0, 1.0, 1.0, 1.1)
+    b.crate(P, -33.13, 72.0, 9.1, .9, .9, 1.0)
     b.nook("dark end of the west gallery", -32.6, 75.6, 8.05)
     b.nook("high platform under the hatch", -29.6, 75.2, 13.65)
 

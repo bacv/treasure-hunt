@@ -338,6 +338,8 @@ func try_mantle() -> bool:
 		var spot: Vector3 = hit.position + Vector3(0, 0.03, 0)
 		if not cast(global_position + Vector3(0, 1.0, 0), Vector3(global_position.x, spot.y + 0.4, global_position.z)).is_empty():
 			continue
+		if not cast(Vector3(global_position.x, spot.y + 0.4, global_position.z), spot + Vector3(0, 0.4, 0)).is_empty():
+			continue
 		var capsule := CapsuleShape3D.new()
 		capsule.radius = 0.30
 		capsule.height = 1.72

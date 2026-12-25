@@ -159,6 +159,12 @@ def patches(b, r, deck, z, n):
             b.k.face(T, pts, [(p[0] / 2, p[1] / 2) for p in pts], r.choice(("dark", "dark", "cement", "moss")), r.uniform(.55, .9))
 
 
+def flush(at, size, low, high, gap=1.1):
+    if at - low < gap:
+        return low
+    return high - size if high - at - size < gap else at
+
+
 def furnish(b, rect, z, seed, keep=(), rich=1.0):
     r = random.Random(seed)
     deck = Deck(b.k, rect, z, keep)
@@ -177,7 +183,7 @@ def furnish(b, rect, z, seed, keep=(), rich=1.0):
     put(.9, 5.6, .8, lambda x, y, w, d: manifold(b, r, x, y, w, d, z), True)
     put(.45, 1.7, .95, lambda x, y, w, d: chimney(b, r, x, y, z))
     put(.45, 1.4, 1.4, lambda x, y, w, d: stack(b, r, x, y, z))
-    put(.6, 1.6, 1.6, lambda x, y, w, d: fan(b, r, x, y, z))
+    put(.6, 1.6, 1.6, lambda x, y, w, d: fan(b, r, flush(x, w, rect[0], rect[2]), flush(y, d, rect[1], rect[3]), z))
     put(.35, 2.5, 1.35, lambda x, y, w, d: drum(b, r, x, y, z))
     put(.3, 2.8, 1.3, lambda x, y, w, d: bed(b, r, x, y, w, d, z), True)
     put(.35, 1.1, 1.1, lambda x, y, w, d: hatch(b, r, x, y, z))
