@@ -127,6 +127,8 @@ func make_material(part: String, kind: String) -> ShaderMaterial:
 	var texture: Texture2D = load("res://textures/%s.png" % kind)
 	if kind == "panes":
 		material.shader = load("res://shaders/pane.gdshader")
+	elif kind == "glass":
+		material.shader = load("res://shaders/glass.gdshader")
 	elif kind in LEAVES:
 		material.shader = load("res://shaders/leaf.gdshader")
 		material.set_shader_parameter("translucency", 0.65 if kind in SWAY else 0.0)

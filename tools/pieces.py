@@ -31,7 +31,7 @@ class Pieces:
         self.k.tube(self.s, self.m @ Vector(a), self.m @ Vector(b), rad, mat, seg, tint)
 
     def bottle(self, x, y, z, s=1.0, tint=None):
-        self.lathe((x, y, z), [(.045 * s, 0), (.05 * s, .16 * s), (.02 * s, .23 * s), (.02 * s, .30 * s)], "steel", 7, tint or self.r.choice(GLASS))
+        self.lathe((x, y, z), [(.045 * s, 0), (.05 * s, .16 * s), (.02 * s, .23 * s), (.02 * s, .30 * s)], "glass", 9, tint or self.r.choice(GLASS))
 
     def pane(self, pts):
         c = self.r.randrange(16)
@@ -189,7 +189,7 @@ class Pieces:
     def pedestal(self):
         self.box((0, 0, .5), (.42, .42, 1.0), "paint", WHITE, skip="z-")
         s, c = self.r.uniform(.8, 1.3), self.r.choice(GLASS)
-        self.lathe((0, 0, 1.0), [(.10 * s, 0), (.16 * s, .12 * s), (.13 * s, .26 * s), (.05 * s, .38 * s), (.09 * s, .5 * s)], "steel", 14, tuple(q * 1.5 for q in c), cap=(True, False))
+        self.lathe((0, 0, 1.0), [(.10 * s, 0), (.16 * s, .12 * s), (.13 * s, .26 * s), (.05 * s, .38 * s), (.09 * s, .5 * s)], "glass", 18, tuple(q * 1.5 for q in c), cap=(True, False))
 
     def belt(self):
         w, d, h = self.w, self.d, self.h
@@ -210,6 +210,15 @@ class Pieces:
         a = self.w / 2
         self.lathe((0, 0, 0), [(a, 0), (a * .72, self.h * .30), (a * .4, self.h * .72), (a * .12, self.h), (0, self.h * 1.02)], "sand", 18, self.r.uniform(.9, 1.1), cap=(False, False))
         self.tube((a * .3, -.2, self.h * .4), (a * .75, -.7, self.h * 1.5), .02, "wood", 6)
+
+    def cullet(self):
+        a, base = self.w / 2, self.r.sample(GLASS[:4], 2)
+        for _ in range(130):
+            t, rad = self.r.random() * math.tau, a * math.sqrt(self.r.random())
+            s = self.r.uniform(.05, .15)
+            z = max(.02, self.h * (1 - rad / a) * self.r.uniform(.6, 1.0))
+            self.box((rad * math.cos(t), rad * math.sin(t), z), (s, s * .7, s * .4), "glass", self.r.choice(base), rot=(self.r.uniform(-.8, .8), self.r.uniform(-.8, .8), self.r.random() * 3))
+        self.lathe((0, 0, 0), [(a * .9, 0), (a * .45, self.h * .45), (0, self.h * .75)], "sand", 12, .5, cap=(False, False))
 
     def ladder(self):
         w, d, h = self.w, self.d, self.h
@@ -245,7 +254,7 @@ class Pieces:
             for i in range(n):
                 a = math.tau * i / n
                 if self.r.random() < .85:
-                    self.lathe((rr * math.cos(a), rr * math.sin(a), dz - .34), [(.004, 0), (.05, .12), (.03, .28), (.006, .33)], "steel", 6, tuple(v * 1.7 for v in self.r.choice(GLASS)))
+                    self.lathe((rr * math.cos(a), rr * math.sin(a), dz - .34), [(.004, 0), (.05, .12), (.03, .28), (.006, .33)], "glass", 7, tuple(v * 1.7 for v in self.r.choice(GLASS)))
             for i in range(4):
                 a = math.tau * i / 4
                 self.tube((rr * math.cos(a), rr * math.sin(a), dz), (0, 0, dz + .6), .012, "yellow", 4)
@@ -261,12 +270,12 @@ class Pieces:
 
 
 PLAN = {
-    "batch_house": [("sand_heap", 2.8, 2.8, 1.2, False, 2), ("barrow", .8, 1.8, .8, False, 1), ("ladder", .5, 1.2, 3.4, True, 1)],
+    "batch_house": [("sand_heap", 2.8, 2.8, 1.2, False, 2), ("barrow", .8, 1.8, .8, False, 1), ("ladder", .5, 1.2, 3.4, True, 1), ("cullet", 1.5, 1.5, .5, False, 2)],
     "mould_store": [("pallet_rack", 3.6, 1.1, 3.8, True, 2), ("ladder", .5, 1.2, 3.2, True, 1)],
-    "cutting_shop": [("glass_rack", 2.6, 1.1, 1.9, False, 2), ("belt", 5.0, .8, .85, False, 1), ("blackboard", 2.4, .3, 2.2, True, 1)],
+    "cutting_shop": [("glass_rack", 2.6, 1.1, 1.9, False, 2), ("belt", 5.0, .8, .85, False, 1), ("blackboard", 2.4, .3, 2.2, True, 1), ("cullet", 1.3, 1.3, .4, False, 1)],
     "engraving_studio": [("kiln", 1.5, 1.5, 1.7, True, 1), ("glass_rack", 2.0, 1.0, 1.6, False, 1), ("blackboard", 2.0, .3, 2.2, True, 1)],
-    "packing_room": [("belt", 7.0, .8, .85, False, 1), ("glass_rack", 2.6, 1.1, 1.9, False, 1), ("pallet_rack", 3.6, 1.1, 3.8, True, 1), ("barrow", .8, 1.8, .8, False, 1)],
-    "warehouse": [("pallet_rack", 4.2, 1.2, 5.2, True, 3), ("pallet_rack", 4.2, 1.2, 4.4, False, 2), ("glass_rack", 3.0, 1.2, 2.2, False, 2), ("ladder", .6, 1.5, 4.4, True, 1)],
+    "packing_room": [("belt", 7.0, .8, .85, False, 1), ("glass_rack", 2.6, 1.1, 1.9, False, 1), ("pallet_rack", 3.6, 1.1, 3.8, True, 1), ("barrow", .8, 1.8, .8, False, 1), ("cullet", 1.2, 1.2, .35, False, 1)],
+    "warehouse": [("pallet_rack", 4.2, 1.2, 5.2, True, 3), ("pallet_rack", 4.2, 1.2, 4.4, False, 2), ("glass_rack", 3.0, 1.2, 2.2, False, 2), ("ladder", .6, 1.5, 4.4, True, 1), ("cullet", 1.6, 1.6, .5, False, 2)],
     "boiler_room": [("kiln", 1.8, 1.7, 2.0, True, 1), ("sand_heap", 2.2, 2.2, .7, False, 1), ("barrow", .8, 1.8, .8, False, 1)],
     "workshop": [("lathe_machine", 2.4, 1.1, 1.6, False, 2), ("ladder", .5, 1.2, 3.0, True, 1), ("blackboard", 2.0, .3, 2.2, True, 1)],
     "laboratory": [("hood", 1.8, .9, 2.4, True, 2), ("blackboard", 2.6, .3, 2.2, True, 1)],
@@ -274,7 +283,7 @@ PLAN = {
     "canteen": [("counter", 4.6, .9, .95, True, 1), ("piano", 1.5, .75, 1.25, True, 1), ("blackboard", 1.6, .3, 2.2, True, 1)],
     "locker_room": [("showers", 4.4, 1.1, 2.2, True, 1), ("bench_row", 2.4, .42, .46, False, 2)],
     "archive": [("book_stack", 2.4, .34, 3.0, True, 3), ("paper_heap", 2.4, 2.4, .45, False, 2), ("ladder", .5, 1.1, 2.9, True, 1)],
-    "annealing_gallery": [("belt", 8.0, .9, .9, False, 1), ("glass_rack", 2.6, 1.1, 1.9, False, 2), ("kiln", 1.6, 1.6, 1.9, True, 1)],
+    "annealing_gallery": [("belt", 8.0, .9, .9, False, 1), ("glass_rack", 2.6, 1.1, 1.9, False, 2), ("kiln", 1.6, 1.6, 1.9, True, 1), ("cullet", 1.4, 1.4, .45, False, 1)],
     "showroom": [("pedestal", .5, .5, 1.6, False, 6), ("sofa", 1.9, .9, .9, True, 1), ("counter", 2.6, .8, 1.0, True, 1)],
 }
 

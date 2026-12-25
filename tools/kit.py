@@ -10,7 +10,7 @@ TILE = {
     "floor": 4.0, "concrete": 3.0, "cement": 4.0, "brick": 2.0, "plaster": 3.2, "ceiling": 3.6,
     "rust": 1.6, "teal": 2.2, "yellow": 1.6, "blue": 1.8, "steel": 1.8, "dark": 1.6,
     "corrugated": 2.0, "wood": 1.4, "crate": 0.9, "board": 1.8, "bark": 1.6,
-    "ground": 3.0, "gravel": 2.2, "dirt": 3.0, "moss": 1.2, "tiles": 1.8, "checker": 2.4, "paint": 2.0, "timber": 1.0, "parquet": 1.6, "sand": 1.5, "burlap": .5,
+    "ground": 3.0, "gravel": 2.2, "dirt": 3.0, "moss": 1.2, "tiles": 1.8, "checker": 2.4, "paint": 2.0, "timber": 1.0, "parquet": 1.6, "sand": 1.5, "burlap": .5, "glass": .5,
 }
 
 
@@ -26,6 +26,7 @@ class Kit:
     def __init__(self, seed):
         self.parts = defaultdict(Part)
         self.r = random.Random(seed)
+        self.leafy = random.Random(seed + 9)
 
     def face(self, group, pts, uvs, mat, tint=1.0):
         p = self.parts[group]
@@ -114,6 +115,11 @@ class Kit:
         self.box(group, (0, 0, 0), (d.length, w, h), mat, parent=m, tint=tint)
 
     def card(self, group, at, w, h, mat, yaw=0.0, pitch=0.0, roll=0.0, base=True, uv=(0, 0, 1, 1), tint=None):
+        if mat == "ivy":
+            for q in range(4):
+                r = self.leafy
+                side, up = r.uniform(-.42, .42) * w, r.uniform(-.12, .22)
+                self.card(group, (at[0] + side * math.cos(yaw), at[1] + side * math.sin(yaw), at[2] + up), r.uniform(.6, 1.0), r.uniform(.6, 1.0), "leaves", yaw + r.uniform(-.5, .5), r.uniform(-.5, .5), base=False, tint=r.uniform(.6, .95))
         tint = self.r.uniform(0.75, 1.1) if tint is None else tint
         m = Matrix.Translation(at) @ Euler((pitch, roll, yaw)).to_matrix().to_4x4()
         z0 = 0 if base else -h / 2
@@ -180,6 +186,14 @@ def make_materials(texdir):
         dif = t.nodes.new("ShaderNodeBsdfDiffuse")
         t.links.new(mul.outputs[0], dif.inputs[0])
         last = dif
+        if n == "glass":
+            see = t.nodes.new("ShaderNodeBsdfTransparent")
+            t.links.new(mul.outputs[0], see.inputs[0])
+            half = t.nodes.new("ShaderNodeMixShader")
+            half.inputs[0].default_value = .7
+            t.links.new(dif.outputs[0], half.inputs[1])
+            t.links.new(see.outputs[0], half.inputs[2])
+            last = half
         if n in CUT or n == "panes":
             tr = t.nodes.new("ShaderNodeBsdfTranslucent")
             t.links.new(mul.outputs[0], tr.inputs[0])
