@@ -166,6 +166,27 @@ func realtime_material(kind: String) -> StandardMaterial3D:
 	return material
 
 
+func add_motes() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 7
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = true
+	many.mesh = QuadMesh.new()
+	many.instance_count = 900
+	for i in many.instance_count:
+		many.set_instance_transform(i, Transform3D())
+		many.set_instance_custom_data(i, Color(random.randf(), random.randf(), random.randf(), random.randf()))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = many
+	node.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000))
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/mote.gdshader")
+	node.material_override = material
+	add_child(node)
+
+
 func add_sun() -> void:
 	sun = DirectionalLight3D.new()
 	sun.look_at_from_position(Vector3.ZERO, SUN_DIRECTION)
@@ -231,6 +252,7 @@ func add_air() -> void:
 	material.render_priority = 100
 	material.set_shader_parameter("blue_noise", load("res://textures/bluenoise.png"))
 	air = material
+	add_motes()
 	quad.material_override = material
 	add_child(quad)
 
