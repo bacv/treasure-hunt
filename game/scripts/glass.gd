@@ -90,9 +90,12 @@ func learn(node: MeshInstance3D) -> void:
 			for i in groups[g].size() / 3:
 				owners.append(id)
 			var tri: PackedInt32Array = groups[g]
+			var solid_faces := PackedVector3Array()
+			for i in tri:
+				solid_faces.append(corners[i])
 			var a: Vector3 = corners[tri[0]]
 			var normal: Vector3 = (corners[tri[1]] - a).cross(corners[tri[2]] - a).normalized()
-			panes.append({"part": parts.size(), "index": tri, "corners": corners.keys(), "middle": (low + high) / 2.0, "size": (high - low).length(), "normal": normal})
+			panes.append({"part": parts.size(), "index": tri, "corners": corners.keys(), "middle": (low + high) / 2.0, "size": (high - low).length(), "normal": normal, "faces": solid_faces})
 			part.own.append(id)
 		part.owners = owners
 		var shape := ConcavePolygonShape3D.new()
@@ -104,6 +107,7 @@ func learn(node: MeshInstance3D) -> void:
 		solid.set_meta("part", parts.size())
 		var holder := CollisionShape3D.new()
 		holder.shape = shape
+		part.shape = shape
 		solid.add_child(holder)
 		add_child(solid)
 		parts.append(part)
@@ -130,6 +134,7 @@ func smash(id: int, at: Vector3, push: Vector3, loud := true) -> void:
 		return
 	broken[id] = true
 	rebuild(panes[id].part)
+	open_way(panes[id].part)
 	if not loud:
 		return
 	var pane: Dictionary = panes[id]
@@ -157,6 +162,20 @@ func shatter(id: int, at: Vector3, push: Vector3) -> void:
 			continue
 		wait += randf_range(0.03, 0.12)
 		get_tree().create_timer(wait).timeout.connect(smash.bind(other, pane.middle, push * 0.35))
+
+
+func open_way(which: int) -> void:
+	var part: Dictionary = parts[which]
+	var faces := PackedVector3Array()
+	var owners := PackedInt32Array()
+	for id: int in part.own:
+		if broken.has(id):
+			continue
+		faces.append_array(panes[id].faces)
+		for i in panes[id].faces.size() / 3:
+			owners.append(id)
+	part.shape.set_faces(faces)
+	part.owners = owners
 
 
 func rebuild(which: int) -> void:

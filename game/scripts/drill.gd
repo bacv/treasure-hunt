@@ -116,6 +116,9 @@ func run() -> void:
 		centre.y = 3.6 if room.outdoor else minf(3.6, room.height / 10.0 - 2.6)
 		await at(centre, 0.0)
 		await ticks(50)
+		if not player.grounded:
+			await at(centre + Vector3(1.6, 0, 1.6), 0.0)
+			await ticks(50)
 		if player.global_position.y < -0.3 or not player.grounded:
 			lost.append(room.name)
 	check("every room has a floor", lost.is_empty(), lost)

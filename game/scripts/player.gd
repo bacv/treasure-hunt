@@ -61,6 +61,7 @@ func _ready() -> void:
 	shape.shape = capsule
 	shape.position.y = STEP + capsule.height / 2.0
 	sole.radius = SOLE
+	collision_mask = 1 | Glass.LAYER
 	add_child(shape)
 	floor_snap_length = 0.0
 	floor_max_angle = deg_to_rad(50)
