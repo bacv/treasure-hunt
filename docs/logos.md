@@ -1,6 +1,6 @@
 # Logos networking: channel, chat, presence
 
-Prototype: `net/`. This document separates what was read in upstream source, what was run, and what is only designed.
+Code: `module/rust-lib/core` (messages, hunt, work), `module/rust-lib/src/node.rs` (delivery module) and `chain/` (channel). This document separates what was read in upstream source, what was run, and what is only designed.
 
 ## Sources checked
 
@@ -9,7 +9,7 @@ Prototype: `net/`. This document separates what was read in upstream source, wha
 | logos-rust-sdk | 263d1c4 | the revision logos-module-builder 0.3.1 stages |
 | logos-delivery-module | 6fa2014 (0.5.0) and the released 0.4.2 LIDL | release v0.4.2 |
 | logos-chat-module | 0e93ae0 (0.4.1) | not used, see Chat |
-| logos-zone-sdk (channel SDK) | 93966c9 | yes, in `net/chain` |
+| logos-zone-sdk (channel SDK) | 93966c9 | yes, in `chain/` |
 | logos-blockchain (node) | 445493b (tag 0.4.0), the revision zone-sdk pins | release binary 0.4.0 |
 
 ## What the APIs really are
@@ -41,7 +41,7 @@ Prototype: `net/`. This document separates what was read in upstream source, wha
 - `NodeHttpClient` talks to a node's HTTP API. `module-backend` implements the same trait over `blockchain_module`.
 - Fees come from a wallet key the node holds.
 - On the node, an inscription enters a block only if its signer is the channel's accredited key on turn. Run on a local 0.4.0 node: the mempool answers OK to a transaction from another key, then the block builder drops it with `UnauthorizedSigner` (visible only at TRACE). An OK from the node, or a hit on `/cryptarchia/transaction/{id}`, is therefore no proof of posting; only finalization is.
-- The SDK does not send a post for a channel whose keys exclude the signer: `publish` returns success and the post stays pending, so `net/chain` checks the channel's keys itself and exits with an error.
+- The SDK does not send a post for a channel whose keys exclude the signer: `publish` returns success and the post stays pending, so `chain/` checks the channel's keys itself and exits with an error.
 - At 445493b the first inscription creates the channel with its signer as the only key. Current node master instead requires the channel to be configured first, so a node upgrade needs that extra step.
 
 ## What was run: the messaging module
@@ -129,9 +129,9 @@ Loading a different hunt stops running work and forgets finished work. `cancel` 
 The game polls `snapshot()`. Events can replace polling later.
 
 ## Integration with the existing scaffold (not done)
-- `net/` is a separate module, `glassworks_net`, so it builds and tests alone. The brief asks for one module: move `net/rust-lib/core` and the trait methods into `module/` as `treasure_hunt`.
+- `net/` is a separate module, `glassworks_net`, so it builds and tests alone. The brief asks for one module: move `module/rust-lib/core` and the trait methods into `module/` as `treasure_hunt`.
 - `module/` must then list `delivery_module` in `dependencies`, and Basecamp needs `delivery_module` and its RLN chain installed.
 - Release builds must use the `lgx-portable` output.
 - The scaffold's flake follows unpinned logos-module-builder; `delivery_module` v0.4.2 is built with 0.3.1. Pin the builder.
-- The relay is not automated. `net/chain` posts and reads files; it does not yet subscribe to the claims topic.
+- The relay is not automated. `chain/` posts and reads files; it does not yet subscribe to the claims topic.
 - Players without a node cannot read the channel. Either load `blockchain_module` and use `module-backend`, or have the relay publish signed verdicts over messaging.
