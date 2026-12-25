@@ -1,3 +1,4 @@
+mod chain;
 mod node;
 
 use glassworks_net::game::Game;
@@ -64,6 +65,9 @@ impl TreasureHunt {
         let store = Path::new(&context.instance_persistence_path);
         let session = Session::start(hunt, organiser, "Explorer", store, network)
             .map_err(|e| format!("cannot open the save folder: {e}"))?;
+        session
+            .pay_with(chain::caller())
+            .map_err(|e| format!("cannot read the payments: {e}"))?;
         if let Err(error) = node::connect(&session, packets) {
             session.link(&format!("offline: {error}"));
         }

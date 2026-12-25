@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-24 23:55 EST. Deadline 2026-12-25 05:58 EST.
+Updated 2026-12-25 00:40 EST. Deadline 2026-12-25 05:58 EST.
 
 Work is on `master`. `world` is the same commit.
 
@@ -19,23 +19,23 @@ Work is on `master`. `world` is the same commit.
 - Rule from the user: the player chooses what to claim, because claims cost gas. The answer comes only after the claim. Done
   in the game and the Rust core.
 - Decision of the user: every player posts and pays through `blockchain_module`. A claim was
-  posted that way on a local chain from a script. The game does not do it yet. Design in `docs/design.md`.
-  k-op2 turned its relay into the organiser judge (`chain/`, `docs/logos.md`), which reads claims from the chain;
-  a claim helper it wrote is kept on `k-op2/claim-helper`.
-- k-fb1: frame times with the forest on an Intel HD 4600.
+  posted and paid that way from the game on a local chain with `tools/pay.sh`. Design in `docs/design.md`.
+- The organiser's program (`chain/`) reads claims from the chain and signs verdicts. It is not tested yet with claims that
+  the game has paid for.
+- Frame times with the forest on an Intel HD 4600.
 
 ## Next
-- Post claims from `treasure_hunt` through `blockchain_module`, first on a local chain with test funds. Then the hunt from
-  claim to verdict through the chain, and report 3.
+- The hunt from claim to verdict through a local chain, and report 3.
 - Report 4 with the final packages.
 
 ## Blockers and limits
-- No GPU on this machine: all pictures are drawn by the CPU, a few frames per second. k-fb1 measures on an Intel HD 4600.
-- About 5 GB of disk are free here. `tools/net.sh` needs 1 GB while it runs, and cleans up.
+- No GPU on this machine: all pictures are drawn by the CPU, a few frames per second. Frame rates are measured on
+  another machine with an Intel HD 4600.
+- Disk space is short here. `tools/net.sh` needs 1 GB while it runs, and cleans up.
 - No macOS machine: nothing is tested there.
 
 ## How to rebuild
-- `. ~/.local/opt/th-tools/env.sh` puts Blender and Godot on the path on this machine.
+- Blender 4.3 and Godot 4.8 must be on the path.
 - `tools/build.sh all` makes textures, geometry and light. `SIZE` and `SPP` set the quality.
 - `tools/publish.sh` chooses the treasure and signs the hunt. Its secrets are in `.work/`, which is not in git: keep
   `.work/secret` and `.work/organiser` (or set `HUNT_KEYS` to a directory outside the repo), or nobody can prove who runs the hunt.

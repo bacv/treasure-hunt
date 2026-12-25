@@ -27,6 +27,7 @@ var pages: Label
 var roll: ScrollContainer
 var menu: PanelContainer
 var claims: VBoxContainer
+var purse: Label
 var settings: Settings
 var controls := {}
 var called: LineEdit
@@ -134,6 +135,10 @@ func build_notebook() -> void:
 	pages.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pages.custom_minimum_size = Vector2(560, 0)
 	claims = column(inside, 4)
+	purse = label(14, Color(INK, 0.75), inside)
+	purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	purse.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	purse.custom_minimum_size = Vector2(560, 0)
 	var sunlight := label(15, Color(INK, 0.7), inside)
 	sunlight.text = "Late afternoon. The sun stands in the south-west."
 
