@@ -9,7 +9,7 @@ No way was found to win without the item's key, to forge a winning verdict, or t
 
 ## State
 
-Findings 1 and 3 are fixed. The others are open.
+Findings 1 and 3 are fixed here, and 10 by 7a1260c on `master`. The others are open.
 
 - `module/`, `tools/claim.py` and `tools/publish.sh` changed. `game/hunt.json` needs no new signature, but claims and
   verdicts have a new form: the old and new game and judge do not understand each other. Ship them together **with a new
@@ -126,7 +126,7 @@ chain crate compiled here but its test program dies with SIGILL on this CPU, whi
 with ADX, copy the file to `chain/src/review.rs`, add `#[cfg(test)] mod review;` to `main.rs`, and run
 `cargo test review`. The stand-in's answers may need correcting first.
 
-### 10. Medium: a player who pays cannot ask again for a lost verdict (read)
+### 10. Fixed in 7a1260c, was medium: a player who pays could not ask again for a lost verdict (read)
 
 `resend` in `session.rs` returns early when there is a payer, so the judge's repeat path is never used, and the judge's
 own retry is kept in memory only.
