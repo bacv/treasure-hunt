@@ -16,7 +16,7 @@ Test: `tools/test_gen.sh` (needs Godot 4 on PATH or `GODOT`).
 
 ## Can the hunt be solved
 
-Test: `timeout 600 godot --headless --path game --script res://tests/test_solve.gd` (about 50 s, exit code 1 on failure). It reads the note texts as a player would, without the clue data, and checks that they leave exactly the treasure: every item and 2200 secrets on the default world, 200 other seeds, and the published `game/hunt.json`. It never prints the published answer. It also checks that rooms connect, that the compass words agree with the sun in `look.gd`, and that the announcement stays under 4096 bytes (largest seen: 1815). `--run=walk` checks the real geometry.
+Test: `timeout 600 godot --headless --path game --script res://tests/test_solve.gd` (about 30 s, exit code 1 on failure). It reads the note texts as a player would, without the clue data, and checks that they leave exactly the treasure: every item and 2200 secrets on the default world, 200 other seeds, and the published `game/hunt.json`. It never prints the published answer. It also checks that rooms connect, that the compass words agree with the sun in `look.gd`, and that the announcement stays under 4096 bytes (largest seen: 1856). `--run=walk` checks the real geometry.
 
 What one note gives away on the default world (217 items, each taken once as the treasure):
 
@@ -29,10 +29,13 @@ What one note gives away on the default world (217 items, each taken once as the
 | Sunrise or sunset half | 112.5 | 112 to 113 | 48.2 % |
 | North star half | 114.6 | 112 to 117 | 47.2 % |
 
-- 5.9 of the 30 notes are clues. The best 2.7 of them are enough on average; in random order it takes 4.1 clues, or 18.3 notes with the idle ones. This assumes a player who knows every item in the world.
-- A half clue is left out when the treasure is within 0.5 m of that middle line (19 of 217 items, 8.8 %). Other items that close to the line count as being in both halves.
-- A counting clue is added when look-alikes remain (2 of 217 items). It counts along a direction in which the treasure is at least 0.5 m from each of them: from the sunset side, else from the north star, else from the floor up, else with a rule for stacks or for items level with each other.
-- The sun stands 26 degrees west of south, so the sunset side is to the right of the sun, not straight under it.
+- 5.95 of the 30 notes are clues. The best 2.7 of them are enough on average; in random order it takes 4.1 clues, or 18.2 notes with the idle ones. This assumes a player who knows every item in the world.
+- Room, kind, colour, mark and the counting clue always single out the treasure. The half clues only save looking: the test solves every hunt without them too, so nobody has to judge where the middle of a room is.
+- A half clue is left out when the treasure lies across that middle line or has its middle within 0.5 m of it (30 of 217 items, 13.8 %).
+- A counting clue is added when another item in the room has the same kind, colour and mark (20 of 217 items). It counts all of them in the room, whatever the half clues say, so the number in the note is the number the player sees.
+- The count runs along the direction in which the treasure stands farthest clear of its nearest look-alike: from the sunset side, from the north star, or from the floor up, else with a rule for stacks or for two standing abreast. Clear means at least 0.5 m by the near edges and by the far edges, so counting by edges or by middles gives the same item. In 1000 seeds the gap is 3 m or more for 89 % of the counting clues.
+- No rule fits 4 of 22016 treasures with a look-alike in 1000 other seeds. `Hints.build` then stops on its assert: publish with another secret. It fits every item of the default world.
+- The game shows no compass. The sun stands 26 degrees west of south and 32 degrees up, so the north star side is the side away from the sun, and the sunset side is to the right of a player who faces the sun. The player has to take the low sun for an afternoon sun: nothing in the game says so.
 
 ## What a cheater can still do
 
