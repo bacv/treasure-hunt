@@ -7,7 +7,7 @@ const PALE := Color(0.93, 0.91, 0.84)
 
 signal resumed
 signal freed
-signal posting_chosen(all: bool)
+signal claimed(ids: Array)
 signal said(text: String)
 signal name_chosen(called: String)
 
@@ -24,8 +24,9 @@ var corner: Label
 var toast: Label
 var notebook: PanelContainer
 var pages: Label
+var roll: ScrollContainer
 var menu: PanelContainer
-var posting: CheckButton
+var claims: VBoxContainer
 var settings: Settings
 var controls := {}
 var called: LineEdit
@@ -120,12 +121,68 @@ func build_notebook() -> void:
 	var inside := column(notebook, 16)
 	var heading := label(28, INK, inside)
 	heading.text = "Notebook"
-	pages = label(18, INK, inside)
+	roll = ScrollContainer.new()
+	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	inside.add_child(roll)
+	pages = label(18, INK, roll)
 	pages.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	pages.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pages.custom_minimum_size = Vector2(560, 0)
+	claims = column(inside, 4)
 	var sunlight := label(15, Color(INK, 0.7), inside)
 	sunlight.text = "Late afternoon. The sun stands in the south-west."
+
+
+func list_claims(worked: Array) -> void:
+	roll.custom_minimum_size = Vector2(580, minf(pages.get_minimum_size().y + 4.0, 200.0 if worked else 440.0))
+	for old in claims.get_children():
+		old.queue_free()
+	if worked.is_empty():
+		return
+	var heading := label(20, INK, claims)
+	heading.text = "Worked things"
+	var about := label(14, Color(INK, 0.75), claims)
+	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size = Vector2(560, 0)
+	about.text = "Choose what to claim: some, all or none. Every claim costs gas, and only the channel shows whether you were right."
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(560, minf(30.0 * worked.size(), 210.0))
+	claims.add_child(scroll)
+	var rows := column(scroll, 2)
+	var chosen := {}
+	var send := Button.new()
+	var count := func() -> void:
+		send.text = "Send %d claim%s" % [chosen.size(), "" if chosen.size() == 1 else "s"]
+		send.disabled = chosen.is_empty()
+	for one: Dictionary in worked:
+		if one.state != "worked":
+			var line := label(16, INK, rows)
+			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			line.text = "%s: %s" % [one.name, {"sent": "claim sent", "empty": "not the treasure", "treasure": "THE TREASURE"}[one.state]]
+			continue
+		var box := CheckBox.new()
+		box.text = one.name
+		for state: String in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
+			box.add_theme_color_override(state, INK)
+		box.toggled.connect(func(on: bool) -> void:
+			if on:
+				chosen[one.id] = true
+			else:
+				chosen.erase(one.id)
+			count.call())
+		rows.add_child(box)
+	count.call()
+	send.pressed.connect(func() -> void:
+		claimed.emit(chosen.keys())
+		for each: Node in rows.get_children():
+			if each is CheckBox and each.button_pressed:
+				each.disabled = true
+				each.text += ": claim sent"
+				each.set_pressed_no_signal(false)
+		chosen.clear()
+		count.call())
+	claims.add_child(send)
 
 
 func build_menu() -> void:
@@ -136,7 +193,7 @@ func build_menu() -> void:
 	var goal := label(16, PALE, inside)
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	goal.custom_minimum_size = Vector2(520, 0)
-	goal.text = "One thing in this factory hides the treasure. A few of the notes and graffiti describe it, the others are only scribbles. Inspect a thing, and your computer works to find out. Everyone in the factory is looking for the same one."
+	goal.text = "One thing in this factory hides the treasure. A few of the notes and graffiti describe it, the others are only scribbles. Inspect a thing, and your computer works on it. Then you decide whether to claim it. Every claim costs gas, and only then you learn whether you were right. Everyone in the factory is looking for the same one."
 	network = label(15, Color(PALE, 0.75), inside)
 	network.text = "Playing alone. Start from Basecamp to play with others."
 	called = LineEdit.new()
@@ -145,10 +202,6 @@ func build_menu() -> void:
 	called.text_submitted.connect(func(text: String) -> void: name_chosen.emit(text))
 	called.focus_exited.connect(func() -> void: name_chosen.emit(called.text))
 	inside.add_child(called)
-	posting = CheckButton.new()
-	posting.text = "Post the work for every thing I inspect to the channel"
-	posting.toggled.connect(func(on: bool) -> void: posting_chosen.emit(on))
-	inside.add_child(posting)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 24)
@@ -179,7 +232,7 @@ func build_menu() -> void:
 		copy.text = "Copied")
 	agent_row.add_child(copy)
 	var keys := label(15, Color(PALE, 0.75), inside)
-	keys.text = "WASD move     Shift run     Space jump and climb\nE inspect     Q pick up a stone     Left click throw     Tab notebook     F lamp     T talk     Esc menu"
+	keys.text = "WASD move     Shift run     Space jump and climb\nE inspect     C claim     Q pick up a stone     Left click throw     Tab notebook     F lamp     T talk     Esc menu"
 	for pair: Array in [["Play", func() -> void: resumed.emit()], ["I am stuck", func() -> void: freed.emit()], ["Leave", func() -> void: get_tree().quit()]]:
 		var button := Button.new()
 		button.text = pair[0]

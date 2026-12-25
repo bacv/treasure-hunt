@@ -61,7 +61,6 @@ func run() -> void:
 	var clues: Array = Hints.build(world, Hints.choose_treasure(world, secret), secret).clues
 	var around := [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]
 	await until(func() -> bool: return main.link != null and main.hud.called.text != "", 20.0)
-	main.link.send({"t": "post_all", "on": true})
 	var known: Array = []
 	for thing: Dictionary in main.hunt.things:
 		if thing.type != "hint":
@@ -88,7 +87,10 @@ func run() -> void:
 	check("reaches it", await reach(thing, around), main.player.global_position)
 	main.inspect(true)
 	await shot("working")
-	check("the work shows that it is the treasure", await until(func() -> bool: return main.hunt.results.get(thing.id, false), 180.0), main.hunt.results.size())
+	check("the work is done and does not show the answer", await until(func() -> bool: return main.hunt.results.has(thing.id), 180.0) and main.hunt.results[thing.id] == "worked" and main.reveal == null, main.hunt.results.values())
+	await shot("worked")
+	main.claim([thing.id])
+	check("the claim shows that it is the treasure", await until(func() -> bool: return main.hunt.results[thing.id] == "treasure", 60.0), main.hunt.results.values())
 	main.inspect(false)
 	await get_tree().create_timer(1.6).timeout
 	await shot("reveal")

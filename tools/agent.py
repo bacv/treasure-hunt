@@ -75,9 +75,9 @@ check("walks to a thing and works on it", not bad)
 heard = ""
 for _ in range(6):
     heard += call("listen", seconds=20)[0]
-    if "is worked" in heard or "TREASURE" in heard:
+    if "is worked" in heard:
         break
-check("hears the result", "is worked" in heard or "TREASURE" in heard)
+check("hears that the work is done, without the answer", "is worked" in heard and "TREASURE" not in heard)
 check("walks back to the teammate", not call("go_to", target="teammate")[1])
 call("follow", on=True)
 call("see", turn=0)

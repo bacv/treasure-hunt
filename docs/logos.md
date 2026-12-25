@@ -72,23 +72,25 @@ Players cannot post to a shared channel directly, because only accredited keys c
 
 | Option | Result |
 |---|---|
-| A. Organiser relay (chosen) | Players send a signed claim over messaging; the organiser's sequencer inscribes it. One key, one fee wallet, players need no node or funds. The relay can delay, reorder or drop, but cannot forge a claim. |
+| A. Organiser relay (dropped: the user wants each player to post and pay) | Players send a signed claim over messaging; the organiser's sequencer inscribes it. One key, one fee wallet, players need no node or funds. The relay can delay, reorder or drop, but cannot forge a claim. |
 | B. Ship the channel key in the game | Rejected. Anyone could also reconfigure the channel and lock everyone out. |
 | C. Accredit every player | Rejected for now: the organiser reconfigures the channel for each new player, and posting waits for a turn. |
-| D. One channel per player | Players pay their own fees and need a node; readers need a list of channel ids. Possible later. |
+| D. One channel per player (chosen by the user) | Players pay their own fees and need a node with funds, through `blockchain_module`. Readers scan the blocks for valid claims, so no list of channels is needed. See `docs/design.md`. |
 
 ### Treasure commitment
 ```
 item_hash = SHA256(tag, world, seed, item_id)
 result    = steps x Argon2id(mem_kib, t=1, p=1) chained from item_hash
 item_key  = Ed25519 key with seed SHA256(tag, result)
-treasure  = public half of item_key for the treasure item   (published)
+answer    = { salt, public half of item_key for the treasure item }   (secret of the organiser)
+treasure  = SHA256(tag, salt, key)   (published)
 claim     = player signature over { world, public item_key, item_key signature over (world, player) }
 ```
 - The organiser's announcement is signed and carries world, seed, work parameters, `treasure` and hints. It is the first inscription of the channel.
 - Neither `result` nor the item key is ever sent. A claim copied by another player fails, because the inner signature names the first player.
 - The claim does not name the item.
-- Checking needs no chain: `key == treasure`. The chain gives a public order, so the first valid claim in channel order wins.
+- A player chooses which worked items to claim: some, all or none, because every claim costs gas. The work does not show the answer.
+- Only the organiser can judge a claim. The verdict for the treasure carries the salt, and every client checks it against `treasure`. The chain gives a public order, so the first valid claim in channel order wins.
 - Work runs on one thread. Default `mem_kib=32768, steps=400`.
 
 What a cheater can still do:

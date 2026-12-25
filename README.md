@@ -3,8 +3,10 @@
 A treasure hunt for several players in an abandoned glass factory. It runs from Logos Basecamp on Linux and macOS.
 
 Somewhere in the building is one item that holds the treasure. A few of the notes, graffiti and scrawls on the
-walls describe it, the others are only scribbles. To check an item you inspect it, and your computer works on it with one core for a few seconds. Only that work
-shows whether the item is the treasure. You can post the result of every item you worked on, or of none.
+walls describe it, the others are only scribbles. When you inspect
+an item, your computer works on it with one core for about ten seconds. After that you can claim it. You choose what to
+claim: some, all or none. Every claim costs gas, and only a claim shows whether you were right, so claiming everything can
+cost more than you win. In this early version claims do not cost anything yet.
 
 ## Play
 
@@ -20,12 +22,13 @@ Install these in Basecamp, then open Glassworks and press Play. The game opens i
 | WASD, Shift | walk, run |
 | Space | jump, climb |
 | E | inspect |
+| C | claim the item you are inspecting |
 | F | hand lamp |
 | Q | pick up a stone |
 | Left click | throw it. Windows break |
-| Tab | notebook |
+| Tab | notebook, and claims for several items |
 | T | talk to everyone |
-| Esc | menu: name, posting, quality, old console look |
+| Esc | menu: name, quality, old console look |
 
 ## Play with your AI agent
 
