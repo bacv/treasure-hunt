@@ -67,8 +67,30 @@ What the design does not solve:
 - **The organiser knows the answer** and could tell a friend. They could also answer "not the treasure" to a right claim.
   Publishing the salt when the hunt ends makes that visible.
 
-**Not true yet:** in the current relay the organiser pays for all claims, so a claim costs the player nothing. How the
-player pays is open, see `docs/logos.md`.
+### Who posts and pays
+
+**Decided by the user: every player posts their own claims from the game, through `blockchain_module`, and pays the gas.**
+There is no relay that posts for them.
+
+Read in the source, not run yet:
+
+- `blockchain_module` 0.4.4 is in the package catalog. `wallet_fund_tx` pays a transaction from the wallet of the player's
+  node, and `submit_signed_transaction` sends it.
+- `logos-blockchain-zone-sdk-module-backend` connects the zone SDK to that module, so `treasure_hunt` can use the same
+  `ZoneSequencer` that `chain/` uses. It is pinned to node 0.4.2.
+
+Design, not built yet:
+
+- Each player posts to a channel of their own, because only the keys of a channel may post to it. The channel id is random.
+  If it followed from the player's key, somebody else could open that channel first and lock the player out.
+- Nobody needs a list of channels. A claim carries its own proof, so the organiser reads all inscriptions in the blocks and
+  keeps the valid claims of this hunt. The order in the chain decides who was first.
+- The game shows the balance and the fee before a claim, and a claim counts as sent only when it is final in the chain.
+- The player needs `blockchain_module` with a synced node and funds. Without them the hunt can still be played, but nothing
+  can be claimed.
+- The organiser only reads, judges and signs verdicts.
+
+**Not true yet:** today claims go out over messaging and cost nothing.
 
 ## Presence and chat
 

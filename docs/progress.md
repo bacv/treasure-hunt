@@ -14,12 +14,13 @@ Work is on `master`. `world` is the same commit.
 ## Doing
 - Rule from the user: the player chooses what to claim, because claims cost gas. The answer comes only after the claim. Done
   in the game and the Rust core.
-- k-op2: the relay from the claims topic to a local chain. Pushed, two load checks fail, and it needs the new rule. Who pays
-  for a claim is open: today it is the organiser.
+- Decision of the user: every player posts and pays through `blockchain_module`. Design in `docs/design.md`, not built yet.
+  The relay of k-op2 is no longer needed for posting; its reading and judging side is.
 - k-fb1: frame times with the forest on an Intel HD 4600.
 
 ## Next
-- Merge the relay, run the hunt from claim to verdict through the chain, write report 3.
+- Post claims from `treasure_hunt` through `blockchain_module`, first on a local chain with test funds. Then the hunt from
+  claim to verdict through the chain, and report 3.
 - Report 4 with the final packages.
 
 ## Blockers and limits
