@@ -11,6 +11,8 @@ use std::time::Duration;
 
 type Failure = Box<dyn std::error::Error>;
 
+const POST_LIMIT: Duration = Duration::from_secs(600);
+
 const USAGE: &str = "usage:
   glassworks-chain post <node-url> <channel-hex> <signing-seed-hex> <funding-pk-hex> <file>...
   glassworks-chain read <node-url> <channel-hex> <organiser-public-hex> <from-slot>";
@@ -51,10 +53,19 @@ async fn post(
     let mut sent = Vec::new();
     let mut config = SequencerConfig::new(funding);
     config.backfill_batch_slots = 100_000;
-    let mut sequencer = ZoneSequencer::init_with_config(channel, key, node(url)?, config, None);
+    let node = node(url)?;
+    node.consensus_info().await?;
+    let signer = hex::encode(key.public_key().to_bytes());
+    let mut sequencer = ZoneSequencer::init_with_config(channel, key, node, config, None);
+    let view = sequencer.subscribe_channel_view();
     let mut ready = false;
     while waiting > 0 {
-        match sequencer.next_event().await {
+        let event = sequencer.next_event().await;
+        let barred = {
+            let view = view.borrow();
+            view.channel.is_some() && view.own_key_index.is_none()
+        };
+        match event {
             Event::Ready => ready = true,
             Event::BlocksProcessed { finalized, .. } => {
                 for op in finalized.iter().flat_map(|tx| &tx.ops) {
@@ -67,6 +78,13 @@ async fn post(
                 }
             }
             Event::TurnNotification { .. } => {}
+        }
+        if barred && waiting > 0 {
+            return Err(format!(
+                "key {signer} may not post to this channel; {waiting} of {} not finalized",
+                files.len()
+            )
+            .into());
         }
         while ready && let Some(data) = queue.front() {
             match sequencer.handle().publish(data.clone()).await {
@@ -170,11 +188,14 @@ async fn main() -> Result<(), Failure> {
             let funding: ZkPublicKey = serde_json::from_value((*funding).into())?;
             let key = Ed25519Key::from_bytes(&bytes32(seed)?);
             let channel = ChannelId::from(bytes32(channel)?);
-            tokio::time::timeout(
-                Duration::from_secs(600),
-                post(url, channel, key, funding, files),
-            )
-            .await??;
+            tokio::time::timeout(POST_LIMIT, post(url, channel, key, funding, files))
+                .await
+                .map_err(|_| {
+                    format!(
+                        "gave up after {} s; a queued post without a finalized line may still land",
+                        POST_LIMIT.as_secs()
+                    )
+                })??;
         }
         ["read", url, channel, organiser, from] => {
             read(
