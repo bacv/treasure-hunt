@@ -11,8 +11,9 @@ Work is on branch `world`, in the worktree `~/code/logos/treasure-hunt-world`. I
 - The whole building: 13 rooms and the yard are built from k-op1's seeded plan by `tools/world.py`, `rooms.py`, `pieces.py`
   and `items.py`. 217 items can be inspected, 30 hints are on the walls.
 - Game checks: `godot --headless --path game --fixed-fps 60 -- --run=drill`, all pass.
-- One module for work (Argon2, one core), signed claims, chat and presence: `module/rust-lib/core`, 17 tests.
+- One module for work (Argon2, one core), signed claims, chat and presence: `module/rust-lib/core`, 36 tests with the relay rules.
 - Two real game clients meet, talk, work an item and post a claim: `tools/meet.sh test` (no Logos network yet).
+- Organiser relay from the claims topic to the channel and back as signed verdicts: `chain/`, `docs/logos.md`.
 - Sound, notebook, menu with the all-or-none posting switch and the PS1 look.
 
 ## Doing
@@ -22,7 +23,8 @@ Work is on branch `world`, in the worktree `~/code/logos/treasure-hunt-world`. I
 ## Next
 - Two Basecamp or logoscore instances with `delivery_module` talking to each other.
 - Report 2 (gameplay) after the full building is lit and checked in screenshots.
-- Channel relay (k-op2), x86_64 packages (k-fb1), reachability of items (k-op1).
+- x86_64 packages (k-fb1), reachability of items (k-op1).
+- Rebuild the module package and repeat the relay run with it, see "Not run" in `docs/logos.md`.
 
 ## Blockers and limits
 - No GPU on this machine: all pictures are drawn by the CPU, a few frames per second.
