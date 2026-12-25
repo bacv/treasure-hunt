@@ -14,8 +14,8 @@ Basecamp only accepts QML from an app, and limits it to QtQuick, QtQml, QtCore, 
 So the project is two packages:
 
 - `glassworks`: the app the user opens. A QML page with a Play button and a small C++ backend.
-- `treasure_hunt`: the core module, in Rust with logos-rust-sdk. It starts the game, and will hold proof of work, the
-  channel, chat and presence. It is the only part that talks to other Logos modules.
+- `treasure_hunt`: the core module, in Rust with logos-rust-sdk. It starts the game, does the work on items, and
+  sends claims, chat and presence. It is the only part that talks to other Logos modules.
 
 The game is the official Godot release, shipped unmodified, plus one `.pck` with our content. The module starts it with
 the port of a local socket and a random token in the environment. Messages are JSON lines. The game closes when the
@@ -37,8 +37,33 @@ The look depends on light, so light is computed offline by a path tracer and onl
 
 Baking needs the geometry in advance, so there are two layers:
 
-1. The building (rooms, machines, plants) is generated from the world seed at build time, then baked.
-2. Items, notes, graffiti hints, hashes and the treasure are chosen from the hunt seed at run time, and lit by the volumes.
+1. The building, its machines, plants and all items are generated from the world seed at build time, then baked.
+2. The hunt is a small signed file, `game/hunt.json`: the texts of the notes, the settings of the work, and the public key
+   that belongs to the treasure. It decides which item is the treasure, but does not say which.
 
-Every player has the same package, so everyone sees the same building. A new hunt needs a new hunt seed, not a new build.
-A new building needs a new bake and a new release. **This is a choice for the user to confirm.**
+Every player has the same package, so everyone sees the same building. A new hunt needs a new `hunt.json`, made with
+`tools/publish.sh`, and no new bake. A new building needs a new bake and a new release.
+**This is a choice for the user to confirm.**
+
+## Work, claims and cheating
+
+- Inspecting an item starts Argon2 on one core: 32 MiB, 400 passes, about 10 s. The result is a signing key. For the
+  treasure, the public part of that key is the one in `hunt.json`. For all others it is not.
+- A claim is signed with that key over the player's own key, so a claim cannot be copied by another player.
+- Players post the claims of all items they worked on, or none. The switch is in the menu and is off at first.
+- **What a cheater can do:** the item list follows from the public seed, so a program can work through all 217 items without
+  walking or reading, in about 40 minutes on one core at 11 s each, or faster on several. The one-core limit binds our game,
+  not a modified one. Notes make an honest player faster than that, they do not stop the program.
+- A stronger rule would need a server or the organiser to reveal parts of the hunt over time.
+- Nobody can prove that a player worked on an item and hid it. "All or none" is a rule of our game, not of the channel.
+
+## Presence and chat
+
+Both go over `delivery_module` as signed messages, never on chain. Movement is sampled five times a second and sent as one
+bundle every 1.4 s, because the public network allows about one message a second. Other players are therefore shown
+about two seconds late, but move smoothly.
+
+## Speed
+
+The haze is the most expensive part of a frame. There are three quality levels, and the game steps down by itself when it
+runs below 32 frames per second.
