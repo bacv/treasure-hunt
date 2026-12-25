@@ -11,6 +11,7 @@ const DAMP_GROUPS := ["floor", "outside"]
 
 const INSIDE := 2.1
 const OUTSIDE := 0.8
+const DIM := {"Sheet Hall": 3.1, "Kiln Shed": 3.1, "Great Hall": 2.7}
 
 static var mode := "baked"
 static var known := {}
@@ -27,6 +28,7 @@ var air: ShaderMaterial
 var sun: DirectionalLight3D
 var environment: Environment
 var exposure := INSIDE
+var dim: Array = []
 
 
 static func volume(path: String, dims: Array, format: Image.Format, bytes: int) -> ImageTexture3D:
@@ -123,6 +125,10 @@ func _ready() -> void:
 	rooms.append_array(map.get("more", []))
 	for node: MeshInstance3D in world.find_children("*", "MeshInstance3D", true, false):
 		dress(node)
+	for place: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://world/factory.json")).places:
+		if DIM.has(place.name):
+			var low := Vector3(place.low[0], place.low[1], place.low[2])
+			dim.append([AABB(low, Vector3(place.high[0], place.high[1], place.high[2]) - low), DIM[place.name]])
 	add_sun()
 	add_environment()
 	if mode != "realtime":
@@ -316,6 +322,9 @@ func indoors(p: Vector3) -> bool:
 
 
 func fitting(eye: Vector3) -> float:
+	for hall: Array in dim:
+		if hall[0].has_point(eye):
+			return hall[1]
 	return INSIDE if indoors(eye) else lerpf(OUTSIDE, 1.75, deep(eye))
 
 
