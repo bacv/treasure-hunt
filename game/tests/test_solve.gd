@@ -45,8 +45,8 @@ const COUNT_WORDS := {
 	"count from the floor up": ["y", ""],
 	"count from the sunset side, the lower first in a stack": ["x", "y"],
 	"count from the side of the north star, the lower first in a stack": ["z", "y"],
-	"count from the sunset side; where two are level, the one on the north star side first": ["x", "z"],
-	"count from the side of the north star; where two are level, the one on the sunset side first": ["z", "x"]
+	"count from the sunset side; where two stand abreast, the one on the north star side first": ["x", "z"],
+	"count from the side of the north star; where two stand abreast, the one on the sunset side first": ["z", "x"]
 }
 const NAMES := ["room", "kind", "colour", "mark", "x", "z", "order"]
 const TITLES := {"room": "room", "kind": "kind", "colour": "colour", "mark": "mark", "x": "sunrise/sunset half", "z": "north star half"}
@@ -57,7 +57,7 @@ var finished := 0
 var counted := {}
 var room_words := {}
 var kind_words := {}
-var ordinal_form := RegEx.create_from_string("^(?:There are (\\d+) alike\\. |Of its (\\d+) twins, )([Cc]ount .+?)[.:] [Tt]ake number (\\d+)\\.$")
+var ordinal_form := RegEx.create_from_string("^There are (\\d+) alike in that room\\. (Count .+)\\. Take number (\\d+)\\.$")
 
 func check(ok: bool, what: String) -> void:
 	checks += 1
@@ -92,17 +92,31 @@ func parse(line: String) -> Array:
 			out.append({"on": SIDE_WORDS[words][0], "value": SIDE_WORDS[words][1]})
 	var found := ordinal_form.search(line)
 	if found:
-		var way: Array = COUNT_WORDS.get(found.get_string(3).to_lower(), [])
+		var way: Array = COUNT_WORDS.get(found.get_string(2).to_lower(), [])
 		if not way.is_empty():
-			out.append({"on": "order", "value": way[0], "then": way[1], "count": (found.get_string(1) + found.get_string(2)).to_int(), "take": found.get_string(4).to_int()})
+			out.append({"on": "order", "value": way[0], "then": way[1], "count": found.get_string(1).to_int(), "take": found.get_string(3).to_int()})
 	return out
 
-func off_middle(world: Dictionary, item: Dictionary, axis: String) -> float:
-	var rect: Array = world.rooms[item.room].rect
+func reach(item: Dictionary, axis: String) -> Array:
 	var at := WorldGen.metres(item.pos)
-	if axis == "x":
-		return at.x - (rect[0] + rect[2]) / 20.0
-	return at.z - (rect[1] + rect[3]) / 20.0
+	if axis == "y":
+		return [at.y, at.y + item.size[1] / 10.0]
+	var turned: bool = item.yaw % 2 == 1
+	var across: float = item.size[2 if (axis == "x") == turned else 0] / 10.0
+	return [at[axis] - across / 2.0, at[axis] + across / 2.0]
+
+func middle_line(world: Dictionary, item: Dictionary, axis: String) -> float:
+	var rect: Array = world.rooms[item.room].rect
+	return (rect[0] + rect[2]) / 20.0 if axis == "x" else (rect[1] + rect[3]) / 20.0
+
+func off_middle(world: Dictionary, item: Dictionary, axis: String) -> float:
+	var span := reach(item, axis)
+	return (span[0] + span[1]) / 2.0 - middle_line(world, item, axis)
+
+func astride(world: Dictionary, item: Dictionary, axis: String) -> bool:
+	var span := reach(item, axis)
+	var line := middle_line(world, item, axis)
+	return span[0] < line - 0.001 and span[1] > line + 0.001
 
 func fits(world: Dictionary, item: Dictionary, rule: Dictionary, blur: float) -> bool:
 	match rule.on:
@@ -115,26 +129,75 @@ func fits(world: Dictionary, item: Dictionary, rule: Dictionary, blur: float) ->
 			return absf(off) < blur - 0.001 or (off >= 0.0) == (rule.value > 0)
 	return false
 
-func narrow(world: Dictionary, rules: Array, blur: float) -> Array:
+func side(a: Dictionary, b: Dictionary, axis: String) -> int:
+	var p := reach(a, axis)
+	var q := reach(b, axis)
+	if q[0] - p[0] >= EYE - 0.001 and q[1] - p[1] >= EYE - 0.001:
+		return 1
+	if p[0] - q[0] >= EYE - 0.001 and p[1] - q[1] >= EYE - 0.001:
+		return -1
+	return 0
+
+func told(a: Dictionary, b: Dictionary, order: Dictionary) -> int:
+	var first := side(a, b, order.value)
+	if first != 0 or order.then == "":
+		return first
+	var p := reach(a, order.value)
+	var q := reach(b, order.value)
+	if absf(p[0] - q[0]) > 0.11 or absf(p[1] - q[1]) > 0.11:
+		return 0
+	if order.then == "y" and a.on != b.id and b.on != a.id:
+		return 0
+	return side(a, b, order.then)
+
+func count_off(alike: Array, order: Dictionary) -> Array:
+	var out := []
+	for item in alike:
+		var sure := true
+		var ahead := 0
+		for other in alike:
+			if other.id != item.id:
+				var way := told(other, item, order)
+				sure = sure and way != 0
+				ahead += int(way > 0)
+		if sure and ahead + 1 == order.take:
+			out.append(item)
+	return out
+
+func seen_at(item: Dictionary, axis: String, edge: int) -> float:
+	var span := reach(item, axis)
+	return span[0] + (span[1] - span[0]) * edge / 2.0
+
+func by_eye(alike: Array, order: Dictionary, edge: int) -> Array:
+	var out := []
+	for item in alike:
+		var ahead := 0
+		for other in alike:
+			var axis: String = order.value
+			if order.then != "" and absf(seen_at(other, axis, edge) - seen_at(item, axis, edge)) < 0.11:
+				axis = order.then
+			ahead += int(seen_at(other, axis, edge) < seen_at(item, axis, edge) - 0.001)
+		if ahead + 1 == order.take:
+			out.append(item)
+	return out
+
+func narrow(world: Dictionary, rules: Array, blur: float, halves: bool = true) -> Array:
 	var left: Array = world.items
 	var order := {}
 	for rule in rules:
 		if rule.on == "order":
 			order = rule
-			continue
-		left = left.filter(func(item): return fits(world, item, rule, blur))
-	if order.is_empty():
-		return left
-	if left.size() != order.count or order.take < 1 or order.take > left.size():
-		return []
-	left = left.duplicate()
-	left.sort_custom(func(a, b):
-		var p := WorldGen.metres(a.pos)
-		var q := WorldGen.metres(b.pos)
-		if absf(p[order.value] - q[order.value]) > 0.11 or order.then == "":
-			return p[order.value] < q[order.value]
-		return p[order.then] < q[order.then])
-	return [left[order.take - 1]]
+		elif not rule.on in ["x", "z"]:
+			left = left.filter(func(item): return fits(world, item, rule, blur))
+	if not order.is_empty():
+		if left.size() != order.count:
+			return []
+		left = count_off(left, order)
+	if halves:
+		for rule in rules:
+			if rule.on in ["x", "z"]:
+				left = left.filter(func(item): return fits(world, item, rule, blur))
+	return left
 
 func read_notes(lines: Array, tag: String) -> Array:
 	var rules := []
@@ -173,8 +236,11 @@ func check_hunt(world: Dictionary, treasure: String, secret: String, tag: String
 			check(world.rooms.any(func(room): return room.type == rule.value), tag + "clue names a room that does not exist")
 		if rule.on != "order":
 			check(world.items.any(func(item): return fits(world, item, rule, 0.0)), tag + "clue matches nothing: " + rule.on)
-	var left := narrow(world, rules, EYE)
-	check(left.size() == 1 and left[0].id == treasure, tag + "notes leave %d items" % left.size())
+	for blur in [0.0, EYE]:
+		var left := narrow(world, rules, blur)
+		check(left.size() == 1 and left[0].id == treasure, tag + "notes leave %d items" % left.size())
+	var plain := narrow(world, rules, 0.0, false)
+	check(plain.size() == 1 and plain[0].id == treasure, tag + "without the half clues the notes leave %d items" % plain.size())
 	check_fair(world, WorldGen.item_by_id(world, treasure), rules, tag)
 	return rules
 
@@ -182,17 +248,12 @@ func check_fair(world: Dictionary, target: Dictionary, rules: Array, tag: String
 	for rule in rules:
 		if rule.on in ["x", "z"]:
 			check(absf(off_middle(world, target, rule.on)) >= EYE - 0.001, tag + "half clue for an item on the middle line")
+			check(not astride(world, target, rule.on), tag + "half clue for an item that lies across the middle line")
 		if rule.on == "order":
-			var twins := narrow(world, rules.filter(func(other): return other.on != "order"), EYE)
-			var here := WorldGen.metres(target.pos)
-			for twin in twins:
-				if twin.id == target.id:
-					continue
-				var there := WorldGen.metres(twin.pos)
-				var apart := absf(there[rule.value] - here[rule.value]) >= EYE - 0.001
-				var stacked: bool = twin.on == target.id or target.on == twin.id
-				var level: bool = rule.then != "" and absf(there[rule.value] - here[rule.value]) < 0.11 and absf(there[rule.then] - here[rule.then]) >= EYE - 0.001
-				check(apart or level and (rule.then != "y" or stacked), tag + "twins too close to count")
+			var alike := narrow(world, rules.filter(func(other): return other.on != "order"), 0.0, false)
+			for edge in 3:
+				var found := by_eye(alike, rule, edge)
+				check(found.size() == 1 and found[0].id == target.id, tag + "counting by %s gives another item" % ["near edges", "middles", "far edges"][edge])
 
 func reachable(world: Dictionary) -> Dictionary:
 	var reached := {0: true}
@@ -330,6 +391,10 @@ func test_published() -> void:
 	var rules := read_notes(body.hints, "published hunt: ")
 	check(narrow(world, rules, 0.0).size() == 1, "published notes do not leave exactly one item")
 	check(narrow(world, rules, EYE).size() == 1, "published notes are unclear near a middle line")
+	var plain := narrow(world, rules, 0.0, false)
+	check(plain.size() == 1, "published notes need a half clue to leave one item")
+	if plain.size() == 1:
+		check_fair(world, plain[0], rules, "published hunt: ")
 	print("published hunt: checked")
 	finished += 1
 
@@ -365,8 +430,8 @@ func report() -> void:
 	var random_notes := 0
 	var rng := Rng.new(SECRET, "report")
 	for item in world.items:
-		var near_x := absf(off_middle(world, item, "x")) < EYE - 0.001
-		var near_z := absf(off_middle(world, item, "z")) < EYE - 0.001
+		var near_x := absf(off_middle(world, item, "x")) < EYE - 0.001 or astride(world, item, "x")
+		var near_z := absf(off_middle(world, item, "z")) < EYE - 0.001 or astride(world, item, "z")
 		unsure.x += int(near_x)
 		unsure.z += int(near_z)
 		unsure.any += int(near_x or near_z)
@@ -395,14 +460,19 @@ func report() -> void:
 		for n in ORDERS:
 			var seen := []
 			var clue_count := 0
+			var basics := 0
+			var counting := false
 			var order := rng.shuffled(range(world.spots.size()))
 			for i in order.size():
 				if order[i] >= rules.size():
 					continue
 				clue_count += 1
-				if not sets[order[i]].is_empty():
+				if rules[order[i]].on == "order":
+					counting = true
+				else:
 					seen.append(sets[order[i]])
-				if common(seen) == 1 or clue_count == rules.size():
+					basics += int(not rules[order[i]].on in ["x", "z"])
+				if common(seen) == 1 or counting and basics == 4 or clue_count == rules.size():
 					random_clues += clue_count
 					random_notes += i + 1
 					break
@@ -418,8 +488,8 @@ func report() -> void:
 		print("  %-20s %20.1f %6d %5d %10.1f %%" % [TITLES[on], mean, left[on].min(), left[on].max(), 100.0 * (1.0 - mean / total)])
 	print("clue notes placed: %.2f of %d on average" % [float(clues) / total, world.spots.size()])
 	print("clue notes needed: %.2f at best, %.2f in random order, which is %.1f notes read with the idle ones" % [float(least) / total, float(random_clues) / total / ORDERS, float(random_notes) / total / ORDERS])
-	print("counting clue needed: %d of %d (%.1f %%)" % [ordered, total, 100.0 * ordered / total])
-	print("within %.1f m of a middle line: %d east-west, %d north-south, %d either (%.1f %%)" % [EYE, unsure.x, unsure.z, unsure.any, 100.0 * unsure.any / total])
+	print("counting clue placed: %d of %d (%.1f %%)" % [ordered, total, 100.0 * ordered / total])
+	print("across a middle line or within %.1f m of it: %d east-west, %d north-south, %d either (%.1f %%)" % [EYE, unsure.x, unsure.z, unsure.any, 100.0 * unsure.any / total])
 	finished += 1
 
 func common(sets: Array) -> int:
@@ -431,9 +501,7 @@ func common(sets: Array) -> int:
 	return count
 
 func fewest(sets: Array, last: bool) -> int:
-	if last:
-		return sets.size() + 1
-	var best := sets.size()
+	var best := 5 if last else sets.size()
 	for mask in range(1, 1 << sets.size()):
 		var picked := []
 		for i in sets.size():

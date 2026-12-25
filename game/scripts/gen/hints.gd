@@ -30,8 +30,8 @@ const COUNTS := [
 	{"axis": 1, "then": -1, "text": "Count from the floor up."},
 	{"axis": 0, "then": 1, "text": "Count from the sunset side, the lower first in a stack."},
 	{"axis": 2, "then": 1, "text": "Count from the side of the north star, the lower first in a stack."},
-	{"axis": 0, "then": 2, "text": "Count from the sunset side; where two are level, the one on the north star side first."},
-	{"axis": 2, "then": 0, "text": "Count from the side of the north star; where two are level, the one on the sunset side first."}
+	{"axis": 0, "then": 2, "text": "Count from the sunset side; where two stand abreast, the one on the north star side first."},
+	{"axis": 2, "then": 0, "text": "Count from the side of the north star; where two stand abreast, the one on the sunset side first."}
 ]
 const FLAVOUR := [
 	"Shift ends when the pot is empty.",
@@ -90,31 +90,62 @@ static func half(world: Dictionary, item: Dictionary, axis: int) -> int:
 	var at: int = item.pos[0] if axis == 0 else item.pos[2]
 	return 0 if 2 * at < rect[axis] + rect[axis + 2] else 1
 
+static func span(item: Dictionary, axis: int) -> Array:
+	if axis == 1:
+		return [2 * item.pos[1], 2 * (item.pos[1] + item.size[1])]
+	var across: int = item.size[2 - axis] if item.yaw % 2 == 1 else item.size[axis]
+	return [2 * item.pos[axis] - across, 2 * item.pos[axis] + across]
+
 static func unsure(world: Dictionary, item: Dictionary, axis: int) -> bool:
 	var rect: Array = world.rooms[item.room].rect
-	var at: int = item.pos[0] if axis == 0 else item.pos[2]
-	return absi(2 * at - rect[axis] - rect[axis + 2]) < 2 * CLEAR
+	var middle: int = rect[axis] + rect[axis + 2]
+	var body := span(item, 2 * axis)
+	return body[0] < middle and body[1] > middle or absi(body[0] + body[1] - 2 * middle) < 4 * CLEAR
+
+static func lead(a: Dictionary, b: Dictionary, axis: int) -> int:
+	var p := span(a, axis)
+	var q := span(b, axis)
+	return mini(q[0] - p[0], q[1] - p[1])
+
+static func apart(a: Dictionary, b: Dictionary, axis: int) -> int:
+	return maxi(lead(a, b, axis), lead(b, a, axis))
 
 static func count_axis(way: Dictionary, a: Dictionary, b: Dictionary) -> int:
-	var gap := absi(a.pos[way.axis] - b.pos[way.axis])
-	if gap >= CLEAR:
+	if apart(a, b, way.axis) >= 2 * CLEAR:
 		return way.axis
-	if way.then < 0 or gap > LEVEL or absi(a.pos[way.then] - b.pos[way.then]) < CLEAR:
+	if way.then < 0 or lead(a, b, way.axis) < -2 * LEVEL or lead(b, a, way.axis) < -2 * LEVEL:
+		return -1
+	if apart(a, b, way.then) < 2 * CLEAR:
 		return -1
 	if way.then == 1 and a.on != b.id and b.on != a.id:
 		return -1
 	return way.then
 
 static func comes_before(way: Dictionary, a: Dictionary, b: Dictionary) -> bool:
-	var axis := count_axis(way, a, b)
-	return a.pos[axis] < b.pos[axis]
+	return lead(a, b, count_axis(way, a, b)) > 0
+
+static func margin(way: Dictionary, target: Dictionary, twins: Array) -> int:
+	var least := -1
+	for other in twins:
+		var axis := count_axis(way, target, other)
+		if axis < 0:
+			return 0
+		var space := apart(target, other, axis)
+		least = space if least < 0 else mini(least, space)
+	return least
 
 static func ordinal(target: Dictionary, twins: Array) -> Dictionary:
+	var best := {}
+	var most := 0
 	for way in COUNTS:
-		if twins.all(func(other): return count_axis(way, target, other) >= 0):
-			var rank := 1 + twins.filter(func(other): return comes_before(way, other, target)).size()
-			return {"on": "order", "value": target.id, "text": "There are %d alike. %s Take number %d." % [twins.size() + 1, way.text, rank]}
-	return {}
+		var space := margin(way, target, twins)
+		if space > most:
+			best = way
+			most = space
+	if best.is_empty():
+		return {}
+	var rank := 1 + twins.filter(func(other): return comes_before(best, other, target)).size()
+	return {"on": "order", "value": target.id, "text": "There are %d alike in that room. %s Take number %d." % [twins.size() + 1, best.text, rank]}
 
 static func matches(world: Dictionary, item: Dictionary, clue: Dictionary) -> bool:
 	match clue.on:
@@ -158,15 +189,15 @@ static func build(world: Dictionary, treasure_id: String, secret: String) -> Dic
 		{"on": "colour", "value": target.colour, "text": COLOUR_LINES[target.colour]},
 		{"on": "mark", "value": target.mark, "text": MARK_LINES[target.mark]}
 	]
+	var alike := candidates(world, clues)
 	if not unsure(world, target, 0):
 		var east := half(world, target, 0)
 		clues.append({"on": "east", "value": east, "text": "Keep to the half of the room where the sun %s." % ("rises" if east == 1 else "sets")})
 	if not unsure(world, target, 1):
 		var south := half(world, target, 1)
 		clues.append({"on": "south", "value": south, "text": "Keep to the half of the room %s the north star." % ("farther from" if south == 1 else "nearer")})
-	var rest := candidates(world, clues)
-	if rest.size() > 1:
-		var twins: Array = world.items.filter(func(item): return item.id in rest and item.id != treasure_id)
+	if alike.size() > 1:
+		var twins: Array = world.items.filter(func(item): return item.id in alike and item.id != treasure_id)
 		var last := ordinal(target, twins)
 		assert(not last.is_empty())
 		clues.append(last)
