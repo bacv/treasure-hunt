@@ -69,7 +69,7 @@ func _ready() -> void:
 	var wanted := argument("quality", "high" if argument("shots") else "automatic")
 	quality.choose(["automatic", "low", "medium", "high"].find(wanted))
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "work"]:
+	if helper in ["studio", "drill", "meet", "work", "walk"]:
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
 		node.main = self
 		add_child(node)
