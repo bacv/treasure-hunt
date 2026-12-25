@@ -26,6 +26,20 @@ Pass: a paid claim is reported final, and only one payment is made. If 1 fails, 
 claim that is on the chain is reported "not sent" shortly after finality ("the money was used for something else"),
 because its money is spent. Nothing is paid again by itself, but a player who claims again pays twice.
 
+## Unrun on `k-op1/claim-forget`, check before merging
+
+State at d5e430b on 2026-12-25. The core tests pass on this machine. Not run:
+
+- Anything on a chain with the six fixes after a385685, including `tests/live_chain.rs`, which is ignored without a
+  local chain.
+- A channel created with the keys `[theirs, ours]`: that the node then refuses our inscription, and the form in which
+  `get_channel_state` gives `accredited_keys` through `blockchain_module`. The payer now needs exactly `[our signer]`.
+- A channel reconfigured after it was taken: that `tip_slot` moves and `tip_message` stays.
+- The chain crate tests, on any machine with the real SDK (they die with SIGILL without ADX), and a full build of the
+  chain crate. `cargo check` passed with an empty RocksDB archive, so linking is unproven. The new timeout test ran only
+  with a stand-in SDK. `docs/claim-review/chain-review.rs` has never been compiled.
+- The Godot tests and the walk check on this head.
+
 ## Running the tests
 
 Each test asserts the safe behaviour. Those of open findings are marked ignored and fail.
