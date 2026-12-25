@@ -77,7 +77,16 @@ There is no relay that posts for them.
 
 Run on 2026-12-24 on a local chain inside the released `blockchain_module` 0.4.4 (`tools/chain.sh`, `tools/claim.py`): a
 claim was paid with `wallet_fund_tx`, signed by our code, sent with `submit_signed_transaction`, in a block after 5 s, final
-after 30 s and read back from the block. The fee was 1708 units. It was called from a script, not from the game yet.
+after 30 s and read back from the block. The fee was 1708 units. `tools/claim.py` does this from a script.
+
+The game does it too since 2026-12-25 (`tools/pay.sh`, `module/rust-lib/core/src/pay.rs`). The module calls
+`blockchain_module` by name, so the game also starts without it; then claims cannot be sent and the player is told why.
+
+- The notebook and the item cards show the balance, what the last claim cost, and the limit of 10,000 per claim.
+- The payment is saved before it is sent. After a restart the same transaction is sent again, never a second one.
+- Claims are paid one after another, because each needs the change of the one before.
+- A claim that was never paid goes back to "worked", so nothing is paid without the player choosing it.
+- The wallet with the highest balance in the player's node pays.
 
 - The zone SDK is not needed. `module/rust-lib/core/src/post.rs` builds the transaction, checks that the wallet added only
   its fee and the change, and signs it.

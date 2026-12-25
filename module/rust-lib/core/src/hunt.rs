@@ -216,7 +216,9 @@ mod tests {
     fn the_hunt_and_the_work_together_do_not_show_the_treasure() {
         let hunt = hunt();
         let key = wire::public_hex(&item_key(&solve("vase")));
-        assert!(!String::from_utf8(hunt.seal(&player(9))).unwrap().contains(&key));
+        assert!(!String::from_utf8(hunt.seal(&player(9)))
+            .unwrap()
+            .contains(&key));
         let guess = Answer {
             salt: String::new(),
             key,

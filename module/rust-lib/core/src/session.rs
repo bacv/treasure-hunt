@@ -1,15 +1,28 @@
 use crate::hunt::{self, Answer, Hunt};
+use crate::pay::{Call, Event, Payer};
 use crate::room::{Budget, Heard, Room, Sample, EXTRA_MAX};
 use crate::wire::{self, Body};
 use ed25519_dalek::SigningKey;
 use serde_json::{json, Value};
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+const HASHES_KEEP: usize = 1024;
 const NOTICES: usize = 256;
+const RESEND_MS: u64 = 20 * 60_000;
+const RESEND_MAX_MS: u64 = 16 * RESEND_MS;
+const RESEND_CHECK_MS: u64 = 60_000;
+const REFUSED_MS: u64 = 5_000;
+const PAY_EVERY: std::time::Duration = std::time::Duration::from_secs(3);
+
+enum Order {
+    Quote,
+    Claim(String, Vec<u8>),
+}
 
 pub struct Packet {
     pub topic: String,
@@ -23,6 +36,12 @@ struct Work {
     closed: bool,
 }
 
+struct Posted {
+    key: String,
+    next: u64,
+    pause: u64,
+}
+
 struct Inner {
     room: Room,
     hunt: Hunt,
@@ -31,10 +50,13 @@ struct Inner {
     pending: Vec<Sample>,
     extra: Vec<Value>,
     known: BTreeSet<String>,
-    posted: BTreeSet<String>,
+    posted: BTreeMap<String, Posted>,
+    hashes: VecDeque<(String, Packet)>,
+    resend_at: u64,
     judged: BTreeMap<String, bool>,
     verdicts: BTreeMap<String, Value>,
     link: String,
+    payer: Option<Sender<Order>>,
 }
 
 pub struct Session {
@@ -62,7 +84,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
     let fresh = path.with_extension("new");
@@ -89,6 +111,16 @@ pub fn player_key(dir: &Path) -> std::io::Result<SigningKey> {
     std::fs::create_dir_all(dir)?;
     write_private(&path, &seed)?;
     Ok(SigningKey::from_bytes(&seed))
+}
+
+impl Posted {
+    fn new(result: &[u8; 32], next: u64) -> Self {
+        Self {
+            key: wire::public_hex(&hunt::item_key(result)),
+            next,
+            pause: RESEND_MS,
+        }
+    }
 }
 
 fn pack(extra: &[Value]) -> (String, usize) {
@@ -140,8 +172,7 @@ impl Session {
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
-            .filter(|item| done.contains_key(*item))
-            .map(str::to_owned)
+            .filter_map(|item| Some((item.to_owned(), Posted::new(done.get(item)?, 0))))
             .collect();
         let judged = saved["judged"]
             .as_object()
@@ -162,9 +193,12 @@ impl Session {
                 extra: Vec::new(),
                 known: BTreeSet::new(),
                 posted,
+                hashes: VecDeque::new(),
+                resend_at: 0,
                 judged,
                 verdicts: BTreeMap::new(),
                 link: "offline".to_owned(),
+                payer: None,
             }),
             work: Mutex::new(Work {
                 done,
@@ -178,6 +212,19 @@ impl Session {
         std::thread::Builder::new()
             .name("item-work".into())
             .spawn(move || worker.run_work())?;
+        let clock = Arc::downgrade(&session);
+        std::thread::Builder::new()
+            .name("claim-resend".into())
+            .spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                let Some(session) = clock.upgrade() else {
+                    return;
+                };
+                if lock(&session.work).closed {
+                    return;
+                }
+                session.resend(now_ms());
+            })?;
         Ok(session)
     }
 
@@ -205,7 +252,9 @@ impl Session {
             "t": "welcome", "me": inner.room.me(), "name": inner.room.name, "world": inner.hunt.world,
             "hints": inner.hunt.hints, "done": done, "link": inner.link,
         }));
-        for verdict in inner.verdicts.values() {
+        let mut verdicts: Vec<&Value> = inner.verdicts.values().collect();
+        verdicts.sort_by_key(|verdict| verdict["place"].as_u64());
+        for verdict in verdicts {
             inner.tell(verdict.clone());
         }
         for line in inner.room.chat() {
@@ -267,6 +316,8 @@ impl Session {
                         Err(path) => inner.pending = path,
                     }
                     inner.sweep(now);
+                    drop(inner);
+                    self.resend(now);
                 }
             }
             Some("chat") => {
@@ -298,6 +349,13 @@ impl Session {
                     }
                 }
             }
+            Some("wallet") => {
+                let inner = lock(&self.inner);
+                match &inner.payer {
+                    Some(payer) => drop(payer.send(Order::Quote)),
+                    None => inner.tell(json!({"t": "wallet", "error": "no blockchain module"})),
+                }
+            }
             Some("claim") => {
                 let items = message["items"].as_array().into_iter().flatten();
                 self.post(items.filter_map(Value::as_str));
@@ -312,9 +370,13 @@ impl Session {
         let mut inner = lock(&self.inner);
         if topic == wire::topic(&inner.room.world, "board") {
             let done = lock(&self.work).done.clone();
+            let before = inner.judged.clone();
             inner.judge(bytes, &done);
+            let changed = before != inner.judged;
             drop(inner);
-            self.save();
+            if changed {
+                self.save();
+            }
             return;
         }
         if topic != wire::topic(&inner.room.world, "chat")
@@ -351,11 +413,122 @@ impl Session {
             let Some(result) = done.get(item) else {
                 continue;
             };
-            if inner.posted.insert(item.to_owned()) {
+            if let Entry::Vacant(entry) = inner.posted.entry(item.to_owned()) {
+                entry.insert(Posted::new(result, now_ms() + RESEND_MS));
                 let claim = hunt::claim(&inner.hunt.world, &inner.room.key, result);
-                self.send(&inner, "claims", claim);
+                match &inner.payer {
+                    Some(payer) => drop(payer.send(Order::Claim(item.to_owned(), claim))),
+                    None => self.send(&inner, "claims", claim),
+                }
                 inner.tell(json!({"t": "sent", "item": item}));
             }
+        }
+    }
+
+    pub fn pay_with(self: &Arc<Self>, call: Call) -> std::io::Result<()> {
+        let mut payer = Payer::open(self.store.with_extension("paid.json"), call)?;
+        let (orders, queue) = std::sync::mpsc::channel();
+        {
+            let mut inner = lock(&self.inner);
+            let Inner { posted, judged, .. } = &mut *inner;
+            posted.retain(|item, _| judged.contains_key(item) || payer.knows(item));
+            inner.payer = Some(orders);
+        }
+        self.save();
+        let session = Arc::downgrade(self);
+        std::thread::Builder::new()
+            .name("claim-pay".into())
+            .spawn(move || loop {
+                let order = queue.recv_timeout(PAY_EVERY);
+                let Some(session) = session.upgrade() else {
+                    return;
+                };
+                if lock(&session.work).closed {
+                    return;
+                }
+                match order {
+                    Ok(Order::Quote) => {
+                        let mut answer = payer
+                            .quote()
+                            .unwrap_or_else(|error| json!({ "error": error }));
+                        answer["t"] = json!("wallet");
+                        lock(&session.inner).tell(answer);
+                        continue;
+                    }
+                    Ok(Order::Claim(item, claim)) => payer.order(item, claim),
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+                }
+                for event in payer.step() {
+                    session.paid(event);
+                }
+            })?;
+        Ok(())
+    }
+
+    fn paid(&self, event: Event) {
+        let mut inner = lock(&self.inner);
+        match event {
+            Event::Paid { item, fee } => {
+                inner.tell(json!({"t": "paid", "item": item, "fee": fee}));
+            }
+            Event::Final { item } => inner.tell(json!({"t": "final", "item": item})),
+            Event::Unsent { item, why } => {
+                inner.posted.remove(&item);
+                inner.tell(json!({"t": "unsent", "item": item, "why": why}));
+                drop(inner);
+                self.save();
+            }
+        }
+    }
+
+    pub fn sent_as(&self, packet: Packet, hash: &str) {
+        let mut inner = lock(&self.inner);
+        if inner.hunt.judge(&packet.bytes).is_some() {
+            inner.hashes.push_back((hash.to_owned(), packet));
+            if inner.hashes.len() > HASHES_KEEP {
+                inner.hashes.pop_front();
+            }
+        }
+    }
+
+    pub fn lost(&self, hash: &str) {
+        let packet = {
+            let mut inner = lock(&self.inner);
+            let at = inner.hashes.iter().position(|(sent, _)| sent == hash);
+            at.and_then(|at| inner.hashes.remove(at))
+        };
+        if let Some((_, packet)) = packet {
+            self.refused(&packet);
+        }
+    }
+
+    pub fn refused(&self, packet: &Packet) {
+        let mut inner = lock(&self.inner);
+        if let Some(claim) = inner.hunt.judge(&packet.bytes) {
+            let next = now_ms() + REFUSED_MS;
+            for posted in inner.posted.values_mut() {
+                if posted.key == claim.key {
+                    posted.next = next;
+                    posted.pause = RESEND_MS / 2;
+                }
+            }
+            inner.resend_at = inner.resend_at.min(next);
+        }
+    }
+
+    fn resend(&self, now: u64) {
+        if lock(&self.inner).payer.is_some() {
+            return;
+        }
+        let due = lock(&self.inner).unanswered(now);
+        for item in due {
+            let Some(result) = lock(&self.work).done.get(&item).copied() else {
+                continue;
+            };
+            let inner = lock(&self.inner);
+            let claim = hunt::claim(&inner.hunt.world, &inner.room.key, &result);
+            self.send(&inner, "claims", claim);
         }
     }
 
@@ -368,7 +541,7 @@ impl Session {
         let state = {
             let inner = lock(&self.inner);
             json!({"treasure": inner.hunt.treasure, "name": inner.room.name, "done": done,
-                "sent": inner.posted, "judged": inner.judged})
+                "sent": inner.posted.keys().collect::<Vec<_>>(), "judged": inner.judged})
         };
         if let Err(error) = write_private(&self.store, state.to_string().as_bytes()) {
             eprintln!("cannot save progress: {error}");
@@ -434,9 +607,29 @@ impl Inner {
         match self.judged.get(item) {
             Some(true) => "treasure",
             Some(false) => "empty",
-            None if self.posted.contains(item) => "sent",
+            None if self.posted.contains_key(item) => "sent",
             None => "worked",
         }
+    }
+
+    fn unanswered(&mut self, now: u64) -> Vec<String> {
+        if now < self.resend_at {
+            return Vec::new();
+        }
+        self.resend_at = now + RESEND_CHECK_MS;
+        let mut due = Vec::new();
+        for (item, posted) in &mut self.posted {
+            if self.judged.contains_key(item) {
+                continue;
+            }
+            if now >= posted.next {
+                posted.pause = (posted.pause * 2).min(RESEND_MAX_MS);
+                posted.next = now + posted.pause;
+                due.push(item.clone());
+            }
+            self.resend_at = self.resend_at.min(posted.next);
+        }
+        due
     }
 
     fn sweep(&mut self, now: u64) {
@@ -446,6 +639,20 @@ impl Inner {
             self.known.remove(&id);
             self.tell(json!({"t": "left", "id": id}));
         }
+    }
+
+    fn room_for_finder(&mut self, id: &str, place: u32) -> bool {
+        if self.verdicts.contains_key(id) || self.verdicts.len() < 2 * NOTICES {
+            return true;
+        }
+        let last = self
+            .verdicts
+            .iter()
+            .filter(|(_, verdict)| verdict["mine"] == false)
+            .max_by_key(|(_, verdict)| verdict["place"].as_u64())
+            .filter(|(_, verdict)| verdict["place"].as_u64() > Some(u64::from(place)))
+            .map(|(id, _)| id.clone());
+        last.is_some_and(|last| self.verdicts.remove(&last).is_some())
     }
 
     fn judge(&mut self, bytes: &[u8], done: &BTreeMap<String, [u8; 32]>) {
@@ -463,10 +670,18 @@ impl Inner {
         else {
             return;
         };
-        if signer != self.organiser || world != self.hunt.world || self.verdicts.len() >= NOTICES {
+        let mine = player == self.room.me();
+        let answer = Answer {
+            salt,
+            key: key.clone(),
+        };
+        if signer != self.organiser
+            || world != self.hunt.world
+            || found && !answer.fits(&self.hunt)
+            || !(mine || found && self.room_for_finder(&format!("{player}{key}"), place))
+        {
             return;
         }
-        let mine = player == self.room.me();
         let who = if mine {
             self.room.name.clone()
         } else {
@@ -475,13 +690,6 @@ impl Inner {
                 .get(&player)
                 .map_or_else(|| player.chars().take(8).collect(), |p| p.name.clone())
         };
-        let answer = Answer {
-            salt,
-            key: key.clone(),
-        };
-        if found && !answer.fits(&self.hunt) {
-            return;
-        }
         let item = done
             .iter()
             .find(|(_, result)| mine && wire::public_hex(&hunt::item_key(result)) == key)
@@ -643,7 +851,10 @@ mod tests {
         assert_eq!(verdict(&a, &rival, answer().salt)["item"], Value::Null);
         assert_eq!(verdict(&a, &claims[0], String::new())["found"], false);
         let won = verdict(&a, &claims[1], answer().salt);
-        assert_eq!((&won["found"], &won["item"]), (&json!(true), &json!(item(7))));
+        assert_eq!(
+            (&won["found"], &won["item"]),
+            (&json!(true), &json!(item(7)))
+        );
         a.session.close();
         let again = join("Ada", &dir);
         let done = wait(&again.game, "welcome")["done"].clone();
@@ -672,6 +883,139 @@ mod tests {
     }
 
     #[test]
+    fn wrong_claims_of_others_cannot_crowd_out_verdicts() {
+        let a = join("Ada", &folder("crowd"));
+        let me = wait(&a.game, "welcome")["me"].as_str().unwrap().to_owned();
+        let verdict = |player: &str, key: String, found, place| {
+            let body = Body::Verdict {
+                world: "w".into(),
+                player: player.to_owned(),
+                key,
+                found,
+                place,
+                salt: if found { answer().salt } else { String::new() },
+            };
+            let bytes = wire::seal(&organiser(), &body);
+            a.session
+                .from_network(&wire::topic("w", "board"), &bytes, true);
+        };
+        for n in 0..300 {
+            verdict("ab", n.to_string(), false, n);
+        }
+        verdict(&me, "cd".into(), false, 301);
+        verdict("ab", answer().key, true, 1);
+        assert_eq!(wait(&a.game, "verdict")["place"], 301);
+        assert_eq!(wait(&a.game, "verdict")["found"], true);
+        assert!(a.game.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_claim_is_sent_again_until_its_verdict_arrives() {
+        let a = join("Ada", &folder("resend"));
+        a.session
+            .from_game(&json!({"t": "inspect", "item": item(7)}));
+        wait(&a.game, "done");
+        a.session
+            .from_game(&json!({"t": "claim", "items": [item(7)]}));
+        let claims = || {
+            std::iter::from_fn(|| a.network.try_recv().ok())
+                .filter(|packet| packet.topic == wire::topic("w", "claims"))
+                .filter_map(|packet| hunt().judge(&packet.bytes))
+                .collect::<Vec<_>>()
+        };
+        let start = now_ms();
+        let claim = claims().remove(0);
+        a.session.resend(start);
+        assert_eq!(claims(), []);
+        a.session.resend(start + 2 * RESEND_MS);
+        assert_eq!(claims(), std::slice::from_ref(&claim));
+        a.session.resend(start + 3 * RESEND_MS);
+        assert_eq!(claims(), []);
+        let body = Body::Verdict {
+            world: "w".into(),
+            player: claim.player,
+            key: claim.key,
+            found: false,
+            place: 1,
+            salt: String::new(),
+        };
+        a.session.from_network(
+            &wire::topic("w", "board"),
+            &wire::seal(&organiser(), &body),
+            true,
+        );
+        a.session.resend(start + 100 * RESEND_MS);
+        assert_eq!(claims(), []);
+    }
+
+    #[test]
+    fn a_claim_the_network_refused_is_sent_again_soon() {
+        let a = join("Ada", &folder("refused"));
+        a.session
+            .from_game(&json!({"t": "inspect", "item": item(7)}));
+        wait(&a.game, "done");
+        a.session
+            .from_game(&json!({"t": "claim", "items": [item(7)]}));
+        let first = a.network.try_recv().unwrap();
+        let now = now_ms();
+        a.session.resend(now);
+        a.session.refused(&first);
+        a.session.resend(now);
+        assert!(a.network.try_recv().is_err());
+        a.session.resend(now + 2 * REFUSED_MS);
+        assert_eq!(a.network.try_recv().unwrap().bytes, first.bytes);
+        a.session.resend(now + RESEND_MS / 2);
+        assert!(a.network.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_lost_claim_is_sent_again_without_the_game() {
+        let a = join("Ada", &folder("lost"));
+        a.session
+            .from_game(&json!({"t": "inspect", "item": item(7)}));
+        wait(&a.game, "done");
+        a.session
+            .from_game(&json!({"t": "claim", "items": [item(7)]}));
+        let packet = a.network.recv_timeout(Duration::from_secs(5)).unwrap();
+        a.session.detach();
+        a.session.sent_as(packet, "0x1");
+        a.session.lost("0x1");
+        let again = loop {
+            let packet = a.network.recv_timeout(Duration::from_secs(15)).unwrap();
+            if let Some(claim) = hunt().judge(&packet.bytes) {
+                break claim;
+            }
+        };
+        assert!(answer().wins(&again));
+    }
+
+    #[test]
+    fn an_early_finder_is_kept_when_verdicts_are_full() {
+        let a = join("Ada", &folder("full"));
+        let topic = wire::topic("w", "board");
+        let verdict = |n: u32| {
+            let body = Body::Verdict {
+                world: "w".into(),
+                player: format!("player{n}"),
+                key: answer().key,
+                found: true,
+                place: n,
+                salt: answer().salt,
+            };
+            wire::seal(&organiser(), &body)
+        };
+        for n in 2..2 + 2 * NOTICES as u32 {
+            a.session.from_network(&topic, &verdict(n), true);
+        }
+        a.session.from_network(&topic, &verdict(5000), true);
+        a.session.from_network(&topic, &verdict(1), true);
+        let (game, heard) = channel();
+        a.session.attach(game);
+        assert_eq!(wait(&heard, "verdict")["place"], 1);
+        assert_eq!(lock(&a.session.inner).verdicts.len(), 2 * NOTICES);
+    }
+
+    #[test]
     fn only_the_organiser_with_the_right_answer_can_name_a_winner() {
         let a = join("Ada", &folder("verdict"));
         let body = |salt: String| Body::Verdict {
@@ -693,5 +1037,63 @@ mod tests {
         }
         assert_eq!(wait(&a.game, "verdict")["found"], true);
         assert!(a.game.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_restart_sends_unjudged_claims_again_and_not_judged_ones() {
+        let dir = folder("restart-post");
+        let a = join("Ada", &dir);
+        for n in [6, 7] {
+            a.session
+                .from_game(&json!({"t": "inspect", "item": item(n)}));
+            wait(&a.game, "done");
+        }
+        a.session
+            .from_game(&json!({"t": "claim", "items": [item(6), item(7)]}));
+        let claims: Vec<_> = (0..2)
+            .map(|_| {
+                let packet = a.network.recv_timeout(Duration::from_secs(5)).unwrap();
+                hunt().judge(&packet.bytes).unwrap()
+            })
+            .collect();
+        verdict(&a, &claims[0], String::new());
+        a.session.close();
+        let again = join("Ada", &dir);
+        let packet = again.network.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(hunt().judge(&packet.bytes).unwrap(), claims[1]);
+        assert!(again.network.try_recv().is_err());
+    }
+
+    #[test]
+    fn with_a_wallet_claims_are_never_sent_as_messages_and_a_failed_one_can_be_sent_again() {
+        let dir = folder("wallet");
+        let first = join("Ada", &dir);
+        first
+            .session
+            .from_game(&json!({"t": "inspect", "item": item(7)}));
+        wait(&first.game, "done");
+        let claim = json!({"t": "claim", "items": [item(7)]});
+        first.session.from_game(&claim);
+        first.session.close();
+        drop(first);
+        let again = join("Ada", &dir);
+        again
+            .session
+            .pay_with(Box::new(|_, _| Err("The node is not running.".into())))
+            .unwrap();
+        assert_eq!(lock(&again.session.inner).state(&item(7)), "worked");
+        again.session.from_game(&json!({"t": "wallet"}));
+        assert_eq!(
+            wait(&again.game, "wallet")["error"],
+            "The node is not running."
+        );
+        again.session.from_game(&claim);
+        assert_eq!(
+            wait(&again.game, "unsent")["why"],
+            "The node is not running."
+        );
+        assert_eq!(lock(&again.session.inner).state(&item(7)), "worked");
+        again.session.resend(now_ms() + 100 * RESEND_MS);
+        assert!(again.network.try_recv().is_err());
     }
 }

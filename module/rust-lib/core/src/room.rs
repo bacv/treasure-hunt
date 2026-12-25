@@ -62,6 +62,15 @@ impl Budget {
         }
     }
 
+    pub fn state(&self) -> (f64, u64) {
+        (self.tokens, self.at_ms)
+    }
+
+    pub fn resume(&mut self, tokens: f64, at_ms: u64) {
+        self.tokens = tokens.clamp(0.0, self.capacity);
+        self.at_ms = at_ms;
+    }
+
     pub fn take(&mut self, now_ms: u64, reserve: f64) -> bool {
         let elapsed = now_ms.saturating_sub(self.at_ms) as f64;
         self.at_ms = self.at_ms.max(now_ms);

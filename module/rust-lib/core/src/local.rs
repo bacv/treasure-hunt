@@ -1,5 +1,6 @@
 use glassworks_net::game::Game;
 use glassworks_net::hunt::Answer;
+use glassworks_net::relay::{Board, Entry};
 use glassworks_net::session::{self, Session};
 use glassworks_net::wire::{self, Body};
 use std::path::PathBuf;
@@ -35,6 +36,7 @@ fn main() -> Result<(), Failure> {
         }
     };
     let bus: Arc<Mutex<Vec<Arc<Session>>>> = Arc::default();
+    let board: Arc<Mutex<Board>> = Arc::default();
     let mut games = Vec::new();
     for name in names.split(',') {
         let (network, packets) = channel();
@@ -42,22 +44,36 @@ fn main() -> Result<(), Failure> {
         let session = Session::start(hunt.clone(), organiser.clone(), name, &dir, network)?;
         session.link("local");
         bus.lock().unwrap().push(Arc::clone(&session));
-        let (bus, judge, hunt) = (Arc::clone(&bus), judge.clone(), hunt.clone());
+        let (bus, board) = (Arc::clone(&bus), Arc::clone(&board));
+        let (judge, hunt) = (judge.clone(), hunt.clone());
         std::thread::spawn(move || {
-            let mut places = [0, 0];
             for packet in packets {
                 let mut out = vec![packet];
-                if let Some(((key, answer), claim)) = judge.as_ref().zip(hunt.judge(&out[0].bytes)) {
+                let claim = hunt.judge(&out[0].bytes);
+                let entry = judge.as_ref().zip(claim).and_then(|((_, answer), claim)| {
                     let found = answer.wins(&claim);
-                    let place = &mut places[usize::from(found)];
-                    *place += 1;
+                    board.lock().unwrap().add(claim, found).cloned()
+                });
+                if let Some((
+                    (key, answer),
+                    Entry {
+                        claim,
+                        found,
+                        place,
+                    },
+                )) = judge.as_ref().zip(entry)
+                {
                     let body = Body::Verdict {
                         world: hunt.world.clone(),
                         player: claim.player,
                         key: claim.key,
                         found,
-                        place: *place,
-                        salt: if found { answer.salt.clone() } else { String::new() },
+                        place,
+                        salt: if found {
+                            answer.salt.clone()
+                        } else {
+                            String::new()
+                        },
                     };
                     out.push(session::Packet {
                         topic: wire::topic(&hunt.world, "board"),

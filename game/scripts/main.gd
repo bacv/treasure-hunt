@@ -7,6 +7,7 @@ const KEYS := {
 
 const STATES := {"worked": "worked, not claimed", "sent": "claim sent", "empty": "not the treasure", "treasure": "the treasure"}
 
+var purse := "Every claim costs gas."
 var look: Look
 var hunt: Hunt
 var link: Link
@@ -17,6 +18,7 @@ var opened := {}
 var crew: Crew
 var reveal: Reveal
 var crowned := ""
+var first_place := 1 << 30
 var settings: Settings
 var quality: Quality
 var ears: Ears
@@ -101,7 +103,7 @@ func _ready() -> void:
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "witness"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness"]:
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
 		node.main = self
 		add_child(node)
@@ -232,9 +234,16 @@ func claim(ids: Array) -> void:
 	if hashes.is_empty() or link == null:
 		return
 	link.send({"t": "claim", "items": hashes})
-	hud.announce("%d claim%s sent. The answer comes from the channel." % [hashes.size(), "" if hashes.size() == 1 else "s"])
+	hud.announce("Paying for %d claim%s from your wallet." % [hashes.size(), "" if hashes.size() == 1 else "s"])
 	lessons.did("claim")
 	remember("Your teammate sent %d claims: %s" % [hashes.size(), ", ".join(ids)])
+
+
+func wallet_line(message: Dictionary) -> String:
+	if message.has("error"):
+		return "You cannot pay for claims now: %s." % String(message.error).left(110).trim_suffix(".")
+	var cost := "The last one cost %d" % int(message.last) if message.get("last") else "A claim costs a small fee"
+	return "%s, never more than %d. Your wallet has %d." % [cost, int(message.limit), int(message.balance)]
 
 
 func open_notebook(on: bool) -> void:
@@ -246,6 +255,9 @@ func open_notebook(on: bool) -> void:
 		for id: String in hunt.results:
 			worked.append({"id": id, "name": "%s, %s" % [hunt.by_id[id].name, room_name(id)], "state": hunt.results[id]})
 		hud.list_claims(worked)
+		hud.purse.text = purse
+		if link:
+			link.send({"t": "wallet"})
 		lessons.did("notebook")
 
 
@@ -280,17 +292,34 @@ func on_message(message: Dictionary) -> void:
 					show_treasure(hunt.by_id[id], false)
 			hud.called.text = message.name
 			hud.network.text = network(message.link)
+			link.send({"t": "wallet"})
 		"link":
 			hud.network.text = network(message.state)
 		"work", "done", "sent":
 			hunt.hear(message)
+		"wallet":
+			purse = wallet_line(message)
+			hud.purse.text = purse
+		"paid", "final", "unsent":
+			hunt.hear(message)
+			if hunt.by_hash.has(message.item):
+				var what: String = hunt.by_hash[message.item].name
+				var news: String = {
+					"paid": "%s: claim posted, you paid %d." % [what, int(message.get("fee", 0))],
+					"final": "%s: your claim is final on the chain. The answer follows." % what,
+					"unsent": "%s: claim not sent. %s" % [what, String(message.get("why", "")).left(120)],
+				}[message.t]
+				hud.add_line("", news)
+				remember(news)
+			link.send({"t": "wallet"})
 		"verdict":
 			hunt.hear(message)
-			if message.found:
+			if message.found and (message.mine or int(message.place) < first_place):
+				first_place = mini(first_place, int(message.place))
 				var who: String = "You" if message.mine else String(message.who).left(24)
 				crowned = "%s found the treasure%s" % [who, " first" if message.place == 1 else ", as number %d" % message.place]
 				hud.crown("The heart of the glassworks", crowned + ".")
-			elif message.mine:
+			elif message.mine and not message.found:
 				hud.add_line("", "Your claim is on the channel. It is not the treasure.")
 		"chat":
 			if message.get("old", false):
@@ -387,7 +416,7 @@ func _process(delta: float) -> void:
 			hud.verdict.text = "Working it on one core. You can walk away; it keeps going." if link else "Start the game from Basecamp to work items."
 		else:
 			hud.verdict.text = {
-				"worked": "Worked. Nobody can see from this whether it hides the treasure. Press C to send a claim, if you think it does. Every claim costs gas.",
+				"worked": "Worked. Nobody can see from this whether it hides the treasure. Press C to send a claim, if you think it does. " + purse,
 				"sent": "Your claim is sent. The answer comes from the channel.",
 				"empty": "Claimed. It is not the treasure.",
 				"treasure": "This is the treasure.",
