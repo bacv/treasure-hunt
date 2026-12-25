@@ -182,7 +182,7 @@ impl Relay {
     }
 
     pub fn hear(&mut self, bytes: &[u8]) -> Heard {
-        let Some(claim) = self.hunt.judge(bytes).filter(|_| wire::is_compact(bytes)) else {
+        let Some(claim) = self.hunt.judge(bytes) else {
             return Heard::Invalid;
         };
         let id = id(&claim);
@@ -325,7 +325,7 @@ impl Relay {
             self.announced = true;
             return None;
         }
-        let claim = self.hunt.judge(bytes).filter(|_| wire::is_compact(bytes))?;
+        let claim = self.hunt.judge(bytes)?;
         self.forget(&id(&claim));
         let found = self.answer.wins(&claim);
         self.board.add(claim, found)?;

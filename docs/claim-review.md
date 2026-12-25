@@ -9,7 +9,7 @@ No way was found to win without the item's key, to forge a winning verdict, or t
 
 ## State
 
-Findings 1, 3 and 4 are fixed here, and 10 by 7a1260c on `master`. The others are open.
+Findings 1, 3, 4 and 7 are fixed here, and 10 by 7a1260c on `master`. The others are open.
 
 - `module/`, `tools/claim.py` and `tools/publish.sh` changed. `game/hunt.json` needs no new signature, but claims and
   verdicts have a new form: the old and new game and judge do not understand each other. Ship them together **with a new
@@ -34,8 +34,8 @@ Each test asserts the safe behaviour. Those of open findings are marked ignored 
     cargo test --offline --no-fail-fast
     cargo test --offline --no-fail-fast -- --ignored
 
-On 2026-12-25 the normal run passed, with the nine tests of findings 1, 3 and 4 and of the saved count, and the nine others failed. A fix
-should remove the `ignore` line of its test.
+On 2026-12-25 the normal run passed, with the eleven tests of findings 1, 3, 4 and 7, of the saved count and of the
+upper-case signature. The seven others are ignored. A fix should remove the `ignore` line of its test.
 
 ## Findings, worst first
 
@@ -137,12 +137,12 @@ message. No money is lost.
 - Test: `saves_from_two_threads_never_leave_a_broken_progress_file`
 - Fix: lock around the save, use a unique temporary name, and keep a file that does not parse.
 
-### 7. Medium: the judge and `glassworks-chain read` can name different winners
+### 7. Fixed, was medium: the judge and `glassworks-chain read` could name different winners
 
-The judge rejects a padded claim and `read` accepts it, so the public check can contradict the signed verdict.
+The judge rejected a padded claim and `read` accepted it, so the public check could contradict the signed verdict.
 
 - Test: `f6_the_judge_and_the_public_read_command_name_the_same_winner`
-- Fix: move the check for the exact bytes into `Hunt::judge`.
+- Fixed: the check for the exact bytes is in `Hunt::judge`, which both use.
 
 ### 8. Medium: blocks the node leaves out are never judged (read)
 
@@ -191,7 +191,8 @@ A file cut short by a crash stops the game at every start, and removing it by ha
   players did not learn of the winner. Now every winner below the count is queued as a repeat after a restart. Still so:
   wrong claims that far below the count, and claims between the chain's end and the count, are only answered when asked
   again.
-- A signature in upper case still passes, so a claim has two spellings: `f7_a_claim_has_exactly_one_spelling`
+- Fixed: a signature in upper case passed, so a claim had two spellings: `f7_a_claim_has_exactly_one_spelling`. Now
+  `wire.rs` refuses upper case in every signature, as it did in keys.
 - A failed chain read starts again from `from_slot` (read).
 
 ## Commit, then reveal (finding 2)

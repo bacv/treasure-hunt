@@ -216,7 +216,6 @@ fn f5_a_verdict_of_an_earlier_hunt_cannot_be_replayed_to_hide_the_treasure_of_th
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn f6_the_judge_and_the_public_read_command_name_the_same_winner() {
     let answer = answer(7, "5a");
     let hunt = hunt_of(&answer);
@@ -247,7 +246,6 @@ fn f6_the_judge_and_the_public_read_command_name_the_same_winner() {
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn f7_a_claim_has_exactly_one_spelling() {
     let answer = answer(7, "5a");
     let mut relay = judge(&answer);

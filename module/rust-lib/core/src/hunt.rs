@@ -144,7 +144,10 @@ impl Hunt {
         let Body::Claim { world, key, proof } = body else {
             return None;
         };
-        if world != self.world || !wire::verify_hex(&key, &self.claim_message(&player), &proof) {
+        if world != self.world
+            || !wire::is_compact(bytes)
+            || !wire::verify_hex(&key, &self.claim_message(&player), &proof)
+        {
             return None;
         }
         Some(Claim { player, key })
