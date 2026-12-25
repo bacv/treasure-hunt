@@ -22,6 +22,15 @@ const MARK_LINES := {
 	"star": "Treasure: a chalk star was pinned on it like a medal.",
 	"wave": "Treasure: a chalk wave runs across it."
 }
+const OPEN_ROOMS := {
+	"furnace_hall": "where the great fire stood and the windows are tallest",
+	"yard": "under the open sky, where the trucks once turned"
+}
+const HALF_LINES := {
+	"east": ["Treasure: west half of its room, toward the sunset.", "Treasure: east half of its room, away from the sunset."],
+	"south": ["Treasure: north half of its room, away from the sun.", "Treasure: south half of its room, toward the sun."]
+}
+const COUNT_LINE := "Treasure: %d alike there. %s, take number %d."
 const CLEAR := 5
 const LEVEL := 1
 const COUNTS := [
@@ -66,6 +75,12 @@ const FLAVOUR := [
 	"Glass remembers the breath that made it.",
 	"The rats have formed a union."
 ]
+
+static func room_line(type: String) -> String:
+	return "Treasure: seek %s." % (OPEN_ROOMS[type] if OPEN_ROOMS.has(type) else Catalog.ROOMS[type].riddle)
+
+static func kind_line(kind: String) -> String:
+	return "Treasure: find %s." % Catalog.KINDS[kind].riddle
 
 static func choose_treasure(world: Dictionary, secret: String) -> String:
 	var rng := Rng.new(secret, "treasure/" + world.seed)
@@ -145,7 +160,7 @@ static func ordinal(target: Dictionary, twins: Array) -> Dictionary:
 	if best.is_empty():
 		return {}
 	var rank := 1 + twins.filter(func(other): return comes_before(best, other, target)).size()
-	return {"on": "order", "value": target.id, "text": "Treasure: %d alike there. %s, take number %d." % [twins.size() + 1, best.text, rank]}
+	return {"on": "order", "value": target.id, "text": COUNT_LINE % [twins.size() + 1, best.text, rank]}
 
 static func matches(world: Dictionary, item: Dictionary, clue: Dictionary) -> bool:
 	match clue.on:
@@ -178,24 +193,19 @@ static func build(world: Dictionary, treasure_id: String, secret: String) -> Dic
 			target = item
 	assert(not target.is_empty())
 	var room: Dictionary = world.rooms[target.room]
-	var room_line: String
-	match room.type:
-		"furnace_hall": room_line = "where the great fire stood and the windows are tallest"
-		"yard": room_line = "under the open sky, where the trucks once turned"
-		_: room_line = Catalog.ROOMS[room.type].riddle
 	var clues := [
-		{"on": "room", "value": room.type, "text": "Treasure: seek %s." % room_line},
-		{"on": "kind", "value": target.kind, "text": "Treasure: find %s." % Catalog.KINDS[target.kind].riddle},
+		{"on": "room", "value": room.type, "text": room_line(room.type)},
+		{"on": "kind", "value": target.kind, "text": kind_line(target.kind)},
 		{"on": "colour", "value": target.colour, "text": COLOUR_LINES[target.colour]},
 		{"on": "mark", "value": target.mark, "text": MARK_LINES[target.mark]}
 	]
 	var alike := candidates(world, clues)
 	if not unsure(world, target, 0):
 		var east := half(world, target, 0)
-		clues.append({"on": "east", "value": east, "text": "Treasure: %s." % ("east half of its room, away from the sunset" if east == 1 else "west half of its room, toward the sunset")})
+		clues.append({"on": "east", "value": east, "text": HALF_LINES.east[east]})
 	if not unsure(world, target, 1):
 		var south := half(world, target, 1)
-		clues.append({"on": "south", "value": south, "text": "Treasure: %s." % ("south half of its room, toward the sun" if south == 1 else "north half of its room, away from the sun")})
+		clues.append({"on": "south", "value": south, "text": HALF_LINES.south[south]})
 	if alike.size() > 1:
 		var twins: Array = world.items.filter(func(item): return item.id in alike and item.id != treasure_id)
 		var last := ordinal(target, twins)
