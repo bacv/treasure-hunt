@@ -179,6 +179,8 @@ On 2026-12-25, one x86_64 machine without ADX, so node, chain client and the blo
 | Case | Result |
 |---|---|
 | Chain inside the released `blockchain_module` 0.4.4. Claims posted by `glassworks-chain post`-style helpers from separate wallets, judge without `interim`, `kill -9` of the judge in between | verdicts to a second `delivery_module` host in chain order, two finders placed 1 and 2, salt only in their verdicts |
+| Claims paid and posted by `tools/claim.py` (`post.rs`, `wallet_fund_tx`, `submit_signed_transaction`) on a chain inside `blockchain_module` 0.4.4: one wrong, two right | the judge read all three, verdicts over messaging in chain order, places 1 and 2 for the finders, salt only for them |
+| Two `treasure_hunt` hosts with the real game, judge with `interim` on a 0.4.0 chain | both claims posted and judged; both HUDs showed the result, also after a restart of the game |
 | The interim poster before the merge of the sealed answer: 37 claims in 3 s on a 0.4.0 node, one script alone | all final and announced after 1976 s, each once on the channel, the other host got all 37 verdicts, the treasure claim second |
 
 Run by hand on a node inside `blockchain_module`: add `qemu-x86_64 -cpu max` around `usr/bin/logos_host` of an extracted logosctl AppImage if the CPU has no ADX.
