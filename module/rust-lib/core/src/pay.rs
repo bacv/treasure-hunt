@@ -89,8 +89,15 @@ fn number(value: &Value) -> Option<u64> {
 
 impl Payer {
     pub fn open(path: PathBuf, call: Call) -> std::io::Result<Self> {
-        let paid = match std::fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes)?,
+        let mut damaged = false;
+        let paid: BTreeMap<String, Value> = match std::fs::read(&path) {
+            Ok(bytes) => serde_json::from_slice(&bytes).or_else(|error| {
+                eprintln!("treasure_hunt: the payments file is damaged: {error}");
+                damaged = true;
+                std::fs::rename(&path, path.with_extension("damaged"))?;
+                let before = std::fs::read(path.with_extension("before")).unwrap_or_default();
+                Ok::<_, std::io::Error>(serde_json::from_slice(&before).unwrap_or_default())
+            })?,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
             Err(error) => return Err(error),
         };
@@ -101,7 +108,7 @@ impl Payer {
         let saved = queue.len();
         let queue: VecDeque<_> = queue
             .into_iter()
-            .filter(|(item, _)| !paid.contains_key(item))
+            .filter(|(item, _)| !damaged && !paid.contains_key(item))
             .filter_map(|(item, claim)| Some((item, hex::decode(claim).ok()?)))
             .collect();
         let stale = queue.len() < saved;
@@ -116,6 +123,9 @@ impl Payer {
         };
         if stale {
             payer.save_queue();
+        }
+        if damaged {
+            payer.save()?;
         }
         Ok(payer)
     }
@@ -166,6 +176,9 @@ impl Payer {
     }
 
     fn save(&self) -> std::io::Result<()> {
+        let before = self.path.with_extension("before");
+        let _ = std::fs::remove_file(&before);
+        let _ = std::fs::hard_link(&self.path, before);
         write_private(&self.path, json!(self.paid).to_string().as_bytes())
     }
 

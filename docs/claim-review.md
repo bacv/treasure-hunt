@@ -28,7 +28,7 @@ because its money is spent. Nothing is paid again by itself, but a player who cl
 
 ## Unrun, check before merging
 
-State on 2026-12-25 with the fixes of a third review. The core tests (97, with 8
+State on 2026-12-25 with the fixes of a third review. The core tests (99, with 7
 ignored), the Godot generation and solvability tests and the walk check pass on this machine. Not run:
 
 - Anything on a chain with the fixes after a385685, including `tests/live_chain.rs`, which is ignored without a local
@@ -52,7 +52,7 @@ Each test asserts the safe behaviour. Those of open findings are marked ignored 
     cargo test --offline --no-fail-fast
     cargo test --offline --no-fail-fast -- --ignored
 
-On 2026-12-25 the normal run passed: 97 tests, and 8 ignored. Four of those are open findings, and
+On 2026-12-25 the normal run passed: 99 tests, and 7 ignored. Three of those are open findings, and
 `tests/live_chain.rs` needs a local chain. A fix should remove the `ignore` line of its test.
 
 ## Findings, worst first
@@ -262,7 +262,9 @@ a hunt with a prize.
 
 ### 12. Medium: the payments file is not synced before the payment is sent
 
-A file cut short by a crash stops the game at every start, and removing it by hand leads to a second payment.
+Fixed: a file cut short by a crash stopped the game at every start. Files are now flushed to the disk before they replace
+the old one. If the payments file is damaged anyway, the game sets it aside, goes on with the copy from before the last
+change, and pays none of the waiting claims by itself. The player is told which claims have no payment record.
 
 - Test: `a_payments_file_cut_short_by_a_crash_does_not_stop_the_hunt_for_good` (shows the failed start; the missing
   sync is read)
