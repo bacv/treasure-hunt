@@ -22,6 +22,7 @@ var glass: Glass
 var stones: Stones
 var mcp: Mcp
 var mate: Mate
+var lessons: Lessons
 var since_told := 0.0
 
 
@@ -62,6 +63,7 @@ func _ready() -> void:
 		open_menu(false))
 	player.edge = look.edge()
 	hud.posting_chosen.connect(func(on: bool) -> void:
+		lessons.did("post")
 		if link:
 			link.send({"t": "post_all", "on": on}))
 	hud.name_chosen.connect(func(called: String) -> void:
@@ -90,6 +92,9 @@ func _ready() -> void:
 	stones.main = self
 	add_child(stones)
 	crew.acted.connect(stones.hear)
+	lessons = Lessons.new()
+	lessons.main = self
+	add_child(lessons)
 	settings.changed.connect(on_setting)
 	settings.values.quality = ["automatic", "low", "medium", "high"].find(argument("quality", "high")) if argument("quality") or argument("shots") else settings.values.quality
 	settings.values.agent = settings.values.agent or argument("agent") != "" and argument("agent").get_slice(":", 1) in [argument("role"), argument("agent")]
@@ -201,6 +206,7 @@ func inspect(on: bool) -> void:
 	if on:
 		opened = player.target
 		hunt.inspect(opened)
+		lessons.did("read" if opened.type == "hint" else "inspect")
 		hud.show_thing(opened, 0.0)
 
 
@@ -228,6 +234,7 @@ func show_treasure(thing: Dictionary, fresh: bool) -> void:
 
 func on_said(text: String) -> void:
 	hud.add_line("You", text)
+	lessons.did("talk")
 	remember("Your teammate says: %s" % text)
 	if link:
 		link.send({"t": "chat", "text": text})
@@ -288,14 +295,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			inspect(true)
 	elif event.is_action_pressed("pick"):
 		stones.pick_up()
+		lessons.did("pick")
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not player.inspecting:
 		stones.aim()
+		lessons.did("throw")
 	elif event.is_action_pressed("lamp"):
 		player.lamp.visible = not player.lamp.visible
+		lessons.did("lamp")
 	elif event.is_action_pressed("notebook"):
 		hud.notebook.visible = not hud.notebook.visible
 		if hud.notebook.visible:
 			hud.pages.text = notes()
+			lessons.did("notebook")
 	elif event.is_action_pressed("talk"):
 		hud.open_chat()
 		get_viewport().set_input_as_handled()
