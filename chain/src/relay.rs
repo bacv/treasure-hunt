@@ -6,7 +6,9 @@ use glassworks_net::wire;
 use lb_zone_sdk::adapter::NodeHttpClient;
 use lb_zone_sdk::key_management_system_service::keys::{Ed25519Key, ZkPublicKey};
 use lb_zone_sdk::node_types::{ChannelId, Inscription};
-use lb_zone_sdk::sequencer::{Error, Event, FinalizedOp, SequencerConfig, ZoneSequencer};
+use lb_zone_sdk::sequencer::{
+    Error, Event, FinalizedOp, SequencerChannelView, SequencerConfig, ZoneSequencer,
+};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, VecDeque};
@@ -17,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc::{Sender, channel};
+use tokio::sync::watch::Receiver;
 
 const PAUSE_MS: u64 = 5_000;
 const SENT_KEEP: usize = 1024;
@@ -30,6 +33,8 @@ struct Setup {
     funding: ZkPublicKey,
     #[serde(default = "default_fee")]
     max_tx_fee: u64,
+    #[serde(default = "default_unmined")]
+    unmined: usize,
     hunt: PathBuf,
     organiser_key: PathBuf,
     channel_key: PathBuf,
@@ -42,6 +47,10 @@ struct Setup {
 
 const fn default_fee() -> u64 {
     1_000_000
+}
+
+const fn default_unmined() -> usize {
+    1
 }
 
 struct Store {
@@ -63,6 +72,8 @@ struct Service {
     post_at: u64,
     send_at: u64,
     sent: VecDeque<(String, usize)>,
+    view: Receiver<SequencerChannelView>,
+    max_unmined: usize,
     dropped: BTreeMap<&'static str, u64>,
 }
 
@@ -208,10 +219,23 @@ impl Service {
         }
     }
 
+    fn unmined(&self) -> usize {
+        let history = self.sequencer.channel_history().unwrap_or_default();
+        let view = self.view.borrow();
+        let tip = view.channel.as_ref().map(|channel| channel.tip_message);
+        history
+            .iter()
+            .rev()
+            .filter_map(|tx| tx.inscription())
+            .take_while(|info| Some(info.this_msg) != tip)
+            .count()
+    }
+
     async fn post(&mut self) -> Result<(), Failure> {
         while self.settled
             && self.sequencer.is_connected()
             && now_ms() >= self.post_at
+            && self.unmined() < self.max_unmined
             && let Some(post) = self.relay.next(now_ms())
         {
             let data = Inscription::new_unchecked(post.bytes().to_vec());
@@ -279,6 +303,7 @@ pub async fn run(file: &str) -> Result<(), Failure> {
     let sequencer =
         ZoneSequencer::init_with_config(channel_id, signer, node(&setup.node)?, config, None);
     let view = sequencer.subscribe_channel_view();
+    let mined_view = view.clone();
     let delivery = Delivery {
         command: setup.logosctl,
         config: setup.delivery.to_string(),
@@ -300,6 +325,8 @@ pub async fn run(file: &str) -> Result<(), Failure> {
         post_at: 0,
         send_at: 0,
         sent: VecDeque::new(),
+        view: mined_view,
+        max_unmined: setup.unmined,
         dropped: BTreeMap::new(),
     };
     let mut tick = tokio::time::interval(Duration::from_secs(1));
