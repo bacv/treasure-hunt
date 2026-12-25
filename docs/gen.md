@@ -37,7 +37,8 @@ What one note gives away on the default world (217 items, each taken once as the
 - No rule fits 4 of 22016 treasures with a look-alike in 1000 other seeds. `Hints.build` then stops on its assert: publish with another secret. It fits every item of the default world.
 - The notebook says that the sun stands in the south-west in the late afternoon. That is all a player needs for the west, east, north and south halves that the notes name.
 - Every clue starts with "Treasure:" and no idle line does, so a reader can tell them apart. No clue says what the treasure is not. A clue is never taller on paper than the space `spots.gd` keeps for it.
-- `game/hunt.json` still carries the wording from before this mark. It stays solvable. New wording needs a reissue with `tools/publish.sh`, and until then `--run=solve`, which matches wall texts against `Hints.build`, finds no clues.
+- Seen on screen, not fixable in `hints.gd`: the post of a yard board (`hunt.gd` `add_spot`) stands in front of the third line of its text, and the notebook runs off a 1280x720 screen (`hud.gd`).
+- **Reissue required.** `game/hunt.json` still carries the wording from before this mark. It stays solvable. New wording needs a reissue with `tools/publish.sh`, and until then `--run=solve`, which matches wall texts against `Hints.build`, finds no clues.
 
 ## What a cheater can still do
 

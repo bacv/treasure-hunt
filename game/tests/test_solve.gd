@@ -327,7 +327,7 @@ func clue_lines() -> Array:
 	return out
 
 func test_height() -> void:
-	for paper in [["note", 0.40, 0.0011, 0.18], ["graffiti", 1.95, 0.0048, 0.77], ["tag", 1.2, 0.0030, 0.49]]:
+	for paper in [["note", 0.40, 0.0011, 0.18], ["graffiti", 1.95, 0.0048, 0.77], ["tag", 1.2, 0.0030, 0.49], ["yard board", 1.35, 0.0028, 0.80]]:
 		var tallest := 0.0
 		for line: String in clue_lines():
 			var tall := height(line, paper[1], paper[2])
