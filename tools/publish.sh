@@ -4,20 +4,21 @@ cd "$(dirname "$0")/.."
 CLI=${CLI:-$PWD/.work/target/release/glassworks-cli}
 mem=${MEM_KIB:-32768}
 steps=${STEPS:-400}
+keys=${HUNT_KEYS:-$PWD/.work}
 umask 077
-mkdir -p .work
+mkdir -p .work "$keys"
 for name in secret organiser; do
-  [[ -s .work/$name ]] || od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > ".work/$name"
+  [[ -s $keys/$name ]] || od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$keys/$name"
 done
-HUNT_SECRET=$(< .work/secret) godot --headless --path game --script ../tools/publish.gd -- "$PWD/.work/answer"
+HUNT_SECRET=$(< "$keys/secret") godot --headless --path game --script ../tools/publish.gd -- "$PWD/.work/answer"
 mapfile -t lines < .work/answer
-"$CLI" announce "$(< .work/organiser)" "${lines[0]}" "${lines[1]}" "${lines[2]}" "$mem" "$steps" "${lines[@]:3}" > .work/announcement
+"$CLI" announce "$(< "$keys/organiser")" "${lines[0]}" "${lines[1]}" "${lines[2]}" "$mem" "$steps" "${lines[@]:3}" > .work/announcement
 size=$(stat -c %s .work/announcement 2>/dev/null || stat -f %z .work/announcement)
 if ((size > 4097)); then
   echo "the announcement is $size bytes, the limit is 4096" >&2
   exit 1
 fi
-python3 - "$("$CLI" pubkey "$(< .work/organiser)")" <<'E'
+python3 - "$("$CLI" pubkey "$(< "$keys/organiser")")" <<'E'
 import json
 import sys
 from pathlib import Path
