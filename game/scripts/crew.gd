@@ -8,9 +8,12 @@ const SILENCE := 16.0
 const STEP := 0.2
 const FRESH := 0.08
 const SWIFT := 0.05
-const PATIENCE := 3.0
+const PATIENCE := 1.5
 const AHEAD := 0.25
 const KEPT := 96
+const RECENT := 96
+const HURRY := 2.0
+const EASE := 0.7
 
 signal joined(who: String)
 signal departed(who: String)
@@ -92,6 +95,7 @@ func take(who: Dictionary, path: Array[Dictionary]) -> void:
 		who.stamped = stamped
 		who.base = lag
 		who.gap = STEP
+		who.needs = [] as Array[float]
 		who.spread = STEP
 		who.wait = STEP + FRESH
 		who.from = path[0]
@@ -101,7 +105,14 @@ func take(who: Dictionary, path: Array[Dictionary]) -> void:
 	who.base = minf(who.base, lag)
 	if not still:
 		var needed := clock - newest - float(who.base)
-		who.spread = maxf(who.spread, minf(needed, PATIENCE))
+		var batched: bool = path[-1].t - path[0].t > 0.5
+		var needs: Array[float] = who.needs
+		needs.append(clampf(needed, 0.0, PATIENCE if stamped else 1.5 * PATIENCE))
+		while needs.size() > (RECENT / 4 if batched else RECENT):
+			needs.pop_front()
+		var sorted := needs.duplicate()
+		sorted.sort()
+		who.spread = sorted[int((0.5 if batched or not stamped else 0.97) * (sorted.size() - 1) + 0.5)]
 	for one in path:
 		if one.t <= who.from.t:
 			continue
@@ -140,7 +151,7 @@ func welcome(id: String, called: String) -> Dictionary:
 	tag.modulate = Color(0.95, 0.93, 0.86)
 	tag.visibility_range_end = 26.0
 	body.add_child(tag)
-	return {"body": body, "tag": tag, "name": called, "from": {}, "queue": [] as Array[Dictionary], "quiet": 0.0, "stamped": false, "base": 0.0, "gap": STEP, "spread": STEP, "wait": STEP + FRESH, "head": 0.0}
+	return {"body": body, "tag": tag, "name": called, "from": {}, "queue": [] as Array[Dictionary], "quiet": 0.0, "stamped": false, "base": 0.0, "gap": STEP, "needs": [] as Array[float], "spread": STEP, "wait": STEP + FRESH, "head": 0.0}
 
 
 func speaker(id: String, called: String) -> Dictionary:
@@ -171,11 +182,17 @@ func _process(delta: float) -> void:
 
 func walk(one: Dictionary, delta: float) -> void:
 	var queue: Array[Dictionary] = one.queue
-	one.spread = maxf(one.gap, one.spread - 0.03 * delta)
-	var target: float = one.spread + minf(FRESH, one.gap * 0.6)
-	one.wait = move_toward(one.wait, target, delta * (0.5 if target > one.wait else 0.08))
+	var target: float = maxf(one.gap, one.spread) + minf(FRESH, one.gap * 0.6)
+	one.wait = move_toward(one.wait, target, delta * (0.5 if target > one.wait else 0.15))
 	var due: float = clock - one.base - one.wait
-	one.head = maxf(one.head, due)
+	var last: Dictionary = one.from if queue.is_empty() else queue[-1]
+	if absf(due - one.head) > (PATIENCE if one.stamped else 1.5 * PATIENCE):
+		one.head = due
+	else:
+		var next: float = one.head + delta * clampf(1.0 + (due - one.head), EASE, HURRY)
+		if last.speed > 0.1:
+			next = minf(next, last.t + AHEAD)
+		one.head = maxf(one.head, next)
 	while not queue.is_empty() and queue[0].t <= one.head:
 		one.before = one.from
 		one.from = queue.pop_front()
@@ -205,6 +222,6 @@ func walk(one: Dictionary, delta: float) -> void:
 			speed = 0.0
 			state = state if state != "air" else "ground"
 	var gap: float = one.body.position.distance_to(at)
-	one.body.position = at if gap > 4.0 else one.body.position.move_toward(at, clampf(gap * 10.0, 9.0, 12.0) * delta)
+	one.body.position = at if gap > 4.0 else one.body.position.move_toward(at, clampf(gap * 10.0, 4.0, 7.0) * delta)
 	one.body.rotation.y = lerp_angle(one.body.rotation.y, yaw, 1.0 - exp(-delta * 20.0))
 	one.body.animate(state, speed, delta)
