@@ -21,7 +21,10 @@ void vertex() {
 
 void fragment() {
 	vec4 t = texture(albedo_map, UV);
-	float mip = textureQueryLod(albedo_map, UV).x;
+	vec2 texel = UV * vec2(textureSize(albedo_map, 0));
+	vec2 across = dFdx(texel);
+	vec2 down = dFdy(texel);
+	float mip = max(0.5 * log2(max(dot(across, across), dot(down, down))), 0.0);
 	if (t.a * (1.0 + mip * 0.25) < 0.45) {
 		discard;
 	}
