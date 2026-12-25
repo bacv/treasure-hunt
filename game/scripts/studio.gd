@@ -88,7 +88,7 @@ func run() -> void:
 		var v: Array = views[view]
 		camera.look_at_from_position(v[0], v[1])
 		main.player.place(v[2], v[3])
-		main.look.adapt(v[0], (v[1] - v[0]).normalized(), 100.0)
+		main.look.adapt(v[0], 100.0)
 		await frames(40 if Look.mode == "realtime" else 6)
 		var start := Time.get_ticks_usec()
 		await frames(5)
