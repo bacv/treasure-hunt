@@ -75,6 +75,9 @@ pub fn public_hex(key: &SigningKey) -> String {
 }
 
 pub fn verify_hex(key: &str, message: &[u8], signature: &str) -> bool {
+    if key.bytes().any(|c| c.is_ascii_uppercase()) {
+        return false;
+    }
     let Ok(key) = hex::decode(key) else {
         return false;
     };

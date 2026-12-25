@@ -19,6 +19,7 @@ var slots: Dictionary
 var rooms: Array = []
 var materials := {}
 var faces := {}
+var solids: Array[MeshInstance3D] = []
 var gate: Array = []
 var air: ShaderMaterial
 var sun: DirectionalLight3D
@@ -102,6 +103,7 @@ func dress(node: MeshInstance3D) -> void:
 			total += node.mesh.surface_get_array_index_len(i) / 3
 			ends.append(total)
 		faces[part] = ends
+		solids.append(node)
 		node.create_trimesh_collision()
 
 

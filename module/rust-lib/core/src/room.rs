@@ -11,6 +11,7 @@ pub const CHAT_MAX_CHARS: usize = 280;
 pub const NAME_MAX_CHARS: usize = 24;
 pub const MAX_PEERS: usize = 64;
 pub const PATH_MAX: usize = 16;
+const MAX_GONE: usize = 256;
 const COORD_LIMIT: f32 = 1000.0;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -79,6 +80,7 @@ pub struct Room {
     pub heartbeat_ms: u64,
     pub budget: Budget,
     peers: BTreeMap<String, Peer>,
+    gone: BTreeMap<String, u64>,
     chat: VecDeque<Line>,
     last_seq: u64,
     sent: Option<(Sample, u64)>,
@@ -114,6 +116,7 @@ impl Room {
             heartbeat_ms: 10_000,
             budget,
             peers: BTreeMap::new(),
+            gone: BTreeMap::new(),
             chat: VecDeque::new(),
             last_seq: 0,
             sent: None,
@@ -244,7 +247,8 @@ impl Room {
                 seq,
                 path,
             } if world == self.world && live && seq.abs_diff(now_ms) <= CLOCK_SKEW_MS => {
-                let old = self.peers.get(&from).is_some_and(|peer| peer.seq >= seq);
+                let old = self.peers.get(&from).is_some_and(|peer| peer.seq >= seq)
+                    || self.gone.get(&from).is_some_and(|left| *left >= seq);
                 self.expire(now_ms);
                 let full = self.peers.len() >= MAX_PEERS && !self.peers.contains_key(&from);
                 let end = path.last().copied();
@@ -268,7 +272,15 @@ impl Room {
                     path,
                 }
             }
-            Body::Leave { world, seq } if world == self.world && live => {
+            Body::Leave { world, seq }
+                if world == self.world && live && seq.abs_diff(now_ms) <= CLOCK_SKEW_MS =>
+            {
+                self.gone
+                    .retain(|_, left| left.abs_diff(now_ms) <= CLOCK_SKEW_MS);
+                if self.gone.len() < MAX_GONE || self.gone.contains_key(&from) {
+                    let left = self.gone.entry(from.clone()).or_insert(seq);
+                    *left = seq.max(*left);
+                }
                 if self.peers.get(&from).is_some_and(|peer| peer.seq < seq) {
                     self.peers.remove(&from);
                     Heard::Left(from)
@@ -340,6 +352,40 @@ mod tests {
             Heard::Left(a.me())
         );
         assert!(b.peers(T + 2100).is_empty());
+    }
+
+    #[test]
+    fn a_move_that_arrives_after_leave_does_not_bring_the_peer_back() {
+        let (mut a, mut b) = (room(1), room(2));
+        let first = a.movement(path(1.0), T).unwrap().unwrap();
+        let late = a.movement(path(2.0), T + 1400).unwrap().unwrap();
+        let leave = a.leave(T + 1500);
+        assert!(matches!(
+            b.receive(&first, true, T + 100),
+            Heard::Move { .. }
+        ));
+        assert_eq!(b.receive(&leave, true, T + 2000), Heard::Left(a.me()));
+        assert_eq!(b.receive(&late, true, T + 7000), Heard::Nothing);
+        assert!(b.peers(T + 7000).is_empty());
+        let back = a.movement(path(3.0), T + 8000).unwrap().unwrap();
+        assert!(matches!(
+            b.receive(&back, true, T + 8100),
+            Heard::Move { .. }
+        ));
+    }
+
+    #[test]
+    fn a_sender_cannot_be_renamed_by_changing_the_case_of_its_key() {
+        let (mut a, mut b) = (room(1), room(2));
+        let good = String::from_utf8(a.say("hello", T).unwrap()).unwrap();
+        let renamed = good.replace(&a.me(), &a.me().to_uppercase());
+        assert_ne!(renamed, good);
+        assert_eq!(b.receive(renamed.as_bytes(), true, T), Heard::Nothing);
+        assert_eq!(a.receive(renamed.as_bytes(), true, T), Heard::Nothing);
+        assert!(matches!(
+            b.receive(good.as_bytes(), true, T),
+            Heard::Chat(_)
+        ));
     }
 
     #[test]
