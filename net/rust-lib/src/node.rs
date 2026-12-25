@@ -5,13 +5,13 @@ use logos_rust_sdk::LogosError;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
-use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::delivery_module::DeliveryModuleClient;
 
 const KEPT_CLAIMS: usize = 256;
+const KINDS: [&str; 3] = ["chat", "move", "claims"];
 
 #[derive(Default)]
 pub struct State {
@@ -23,15 +23,22 @@ pub struct State {
     pub failed: u64,
     listening: bool,
     started: bool,
+    subscribed: Option<String>,
 }
 
 #[derive(Default)]
 pub struct Job {
     pub running: Option<(String, u32, u32)>,
     pub done: BTreeMap<String, [u8; 32]>,
+    pub run: u64,
 }
 
 impl Job {
+    pub fn stop(&mut self) {
+        self.run += 1;
+        self.running = None;
+    }
+
     pub fn json(&self) -> Value {
         json!({
             "running": self.running.as_ref().map(|(item, step, steps)| json!({
@@ -46,7 +53,6 @@ impl Job {
 pub struct Shared {
     pub state: Mutex<State>,
     pub job: Mutex<Job>,
-    pub cancel: AtomicBool,
 }
 
 impl Shared {
@@ -102,7 +108,16 @@ fn subscribe(shared: &Arc<Shared>) {
     let Some(world) = shared.state().room.as_ref().map(|r| r.world.clone()) else {
         return;
     };
-    for kind in ["chat", "move", "claims"] {
+    let previous = shared.state().subscribed.replace(world.clone());
+    if let Some(previous) = previous.filter(|p| *p != world) {
+        for kind in KINDS {
+            let topic = wire::topic(&previous, kind);
+            if let Err(error) = outcome(crate::modules().delivery_module.unsubscribe(&topic)) {
+                eprintln!("glassworks_net: unsubscribe {topic}: {error}");
+            }
+        }
+    }
+    for kind in KINDS {
         let delivery = crate::modules().delivery_module;
         let topic = wire::topic(&world, kind);
         if let Err(error) = outcome(delivery.subscribe(&topic)) {

@@ -9,6 +9,7 @@ pub const CHAT_KEEP: usize = 100;
 pub const CHAT_MAX_CHARS: usize = 280;
 pub const NAME_MAX_CHARS: usize = 24;
 pub const MAX_PEERS: usize = 64;
+const MAX_GONE: usize = 256;
 const COORD_LIMIT: f32 = 100_000.0;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -74,6 +75,7 @@ pub struct Room {
     pub heartbeat_ms: u64,
     pub budget: Budget,
     peers: BTreeMap<String, Peer>,
+    gone: BTreeMap<String, u64>,
     chat: VecDeque<Line>,
     last_seq: u64,
     sent: Option<(Pose, u64)>,
@@ -103,6 +105,7 @@ impl Room {
             heartbeat_ms: 10_000,
             budget,
             peers: BTreeMap::new(),
+            gone: BTreeMap::new(),
             chat: VecDeque::new(),
             last_seq: 0,
             sent: None,
@@ -215,7 +218,8 @@ impl Room {
                 anim,
             } if world == self.world && live && seq.abs_diff(now_ms) <= CLOCK_SKEW_MS => {
                 let sane = p.iter().all(|c| c.is_finite() && c.abs() < COORD_LIMIT);
-                let old = self.peers.get(&from).is_some_and(|peer| peer.seq >= seq);
+                let old = self.peers.get(&from).is_some_and(|peer| peer.seq >= seq)
+                    || self.gone.get(&from).is_some_and(|left| *left >= seq);
                 self.expire(now_ms);
                 let full = self.peers.len() >= MAX_PEERS && !self.peers.contains_key(&from);
                 if !sane || !yaw.is_finite() || old || full {
@@ -232,7 +236,15 @@ impl Room {
                 self.peers.insert(from, peer);
                 true
             }
-            Body::Leave { world, seq } if world == self.world && live => {
+            Body::Leave { world, seq }
+                if world == self.world && live && seq.abs_diff(now_ms) <= CLOCK_SKEW_MS =>
+            {
+                self.gone
+                    .retain(|_, left| left.abs_diff(now_ms) <= CLOCK_SKEW_MS);
+                if self.gone.len() < MAX_GONE || self.gone.contains_key(&from) {
+                    let left = self.gone.entry(from.clone()).or_insert(seq);
+                    *left = seq.max(*left);
+                }
                 let current = self.peers.get(&from).is_some_and(|peer| peer.seq < seq);
                 if current {
                     self.peers.remove(&from);
@@ -301,6 +313,21 @@ mod tests {
         assert_eq!(b.peers(T + 1200)[&a.me()].p[0], 2.0);
         assert!(b.receive(&a.leave(T + 2000), true, T + 2100));
         assert!(b.peers(T + 2100).is_empty());
+    }
+
+    #[test]
+    fn a_move_that_arrives_after_leave_does_not_bring_the_peer_back() {
+        let (mut a, mut b) = (room(1), room(2));
+        let first = a.movement(pose(1.0), T).unwrap();
+        let late = a.movement(pose(2.0), T + 1000).unwrap();
+        let leave = a.leave(T + 1500);
+        assert!(b.receive(&first, true, T + 100));
+        assert!(b.receive(&leave, true, T + 2000));
+        assert!(!b.receive(&late, true, T + 7000));
+        assert!(b.peers(T + 7000).is_empty());
+        let back = a.movement(pose(3.0), T + 8000).unwrap();
+        assert!(b.receive(&back, true, T + 8100));
+        assert_eq!(b.peers(T + 8100).len(), 1);
     }
 
     #[test]

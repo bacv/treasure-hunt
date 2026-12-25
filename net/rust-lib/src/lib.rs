@@ -4,7 +4,6 @@ use glassworks_net::hunt::{self, Hunt};
 use glassworks_net::room::{Budget, Pose, Room};
 use glassworks_net::wire;
 use node::Shared;
-use std::sync::atomic::Ordering;
 use std::sync::{Arc, MutexGuard};
 
 pub trait GlassworksNetModule: Send + 'static {
@@ -53,7 +52,11 @@ impl GlassworksNetModule for GlassworksNet {
             Err(error) => return format!("no player key: {error}"),
         };
         let room = Room::new(&world, &name, key, Budget::new(600, 600, 20));
-        self.state().room = Some(room);
+        {
+            let mut state = self.state();
+            state.room = Some(room);
+            state.claims.clear();
+        }
         match node::connect(&self.shared, &world, &preset) {
             Ok(()) => "joining".to_owned(),
             Err(error) => {
@@ -140,12 +143,17 @@ impl GlassworksNetModule for GlassworksNet {
     }
 
     fn load_hunt(&mut self, announcement: String, organiser: String) -> bool {
-        let hunt = Hunt::open(announcement.as_bytes(), &organiser);
-        let loaded = hunt.is_some();
-        if loaded {
-            self.state().hunt = hunt;
+        let Some(hunt) = Hunt::open(announcement.as_bytes(), &organiser) else {
+            return false;
+        };
+        let mut job = self.shared.job.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.state();
+        if state.hunt.as_ref() != Some(&hunt) {
+            job.stop();
+            job.done.clear();
+            state.hunt = Some(hunt);
         }
-        loaded
+        true
     }
 
     fn inspect(&mut self, item: String) -> String {
@@ -159,20 +167,27 @@ impl GlassworksNetModule for GlassworksNet {
         if job.running.is_some() {
             return "busy".to_owned();
         }
+        job.run += 1;
+        let run = job.run;
         job.running = Some((item.clone(), 0, hunt.pow.steps));
         drop(job);
-        self.shared.cancel.store(false, Ordering::SeqCst);
         let shared = Arc::clone(&self.shared);
         std::thread::spawn(move || {
             let start = hunt::item_hash(&hunt.world, &hunt.seed, &item);
             let result = hunt::work(start, &hunt.pow, |step| {
                 let mut job = shared.job.lock().unwrap_or_else(|e| e.into_inner());
+                if job.run != run {
+                    return false;
+                }
                 if let Some(running) = job.running.as_mut() {
                     running.1 = step;
                 }
-                !shared.cancel.load(Ordering::SeqCst)
+                true
             });
             let mut job = shared.job.lock().unwrap_or_else(|e| e.into_inner());
+            if job.run != run {
+                return;
+            }
             job.running = None;
             if let Some(result) = result {
                 job.done.insert(item, result);
@@ -182,8 +197,10 @@ impl GlassworksNetModule for GlassworksNet {
     }
 
     fn cancel(&mut self) -> bool {
-        self.shared.cancel.store(true, Ordering::SeqCst);
-        true
+        let mut job = self.shared.job.lock().unwrap_or_else(|e| e.into_inner());
+        let running = job.running.is_some();
+        job.stop();
+        running
     }
 
     fn claim(&mut self, item: String) -> String {
