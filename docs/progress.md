@@ -1,35 +1,48 @@
 # Progress
 
-Updated 2026-12-24 17:50 EST. Deadline 2026-12-25 05:58 EST.
+Updated 2026-12-24 19:25 EST. Deadline 2026-12-25 05:58 EST.
+
+Work is on branch `world`, in the worktree `~/code/logos/treasure-hunt-world`. It replaces `master` once its light is baked.
 
 ## Done
-- Godot 4.8 Forward+ runs here on llvmpipe (software), so screenshots are real but slow (about 0.35 s per frame at 960x540).
-- Light pipeline: Blender Cycles (CPU) bakes sun, bounce and sky separately; `tools/compose.py` denoises and mixes them.
-- Look-test hall and yard with a walking, jumping, climbing character: `game/`.
-- Proven in Basecamp: the `glassworks` app opens in the real sandbox, Play starts Godot from the Rust module `treasure_hunt`,
-  and the game reports back. Rerun with `BASECAMP=<standalone build> LOGOS_QT_MCP=<logos-qt-mcp build> tools/basecamp.sh test`.
+- Milestone 1: `reports/milestone-1.md`.
+- Basecamp starts the game from the Rust module on Linux arm64. Rerun with
+  `BASECAMP=<standalone build> LOGOS_QT_MCP=<logos-qt-mcp build> tools/basecamp.sh test`.
+- The whole building: 13 rooms and the yard are built from k-op1's seeded plan by `tools/world.py`, `rooms.py`, `pieces.py`
+  and `items.py`. 217 items can be inspected, 30 hints are on the walls.
+- Game checks: `godot --headless --path game --fixed-fps 60 -- --run=drill`, all pass.
+- One module for work (Argon2, one core), signed claims, chat and presence: `module/rust-lib/core`, 17 tests.
+- Two real game clients meet, talk, work an item and post a claim: `tools/meet.sh test` (no Logos network yet).
+- Sound, notebook, menu with the all-or-none posting switch and the PS1 look.
 
 ## Doing
-- Put the real game in place of `hello/` in the package.
-- Look test: high quality bake, comparison with real-time light and PS1 shading.
+- Draft light bake of the full building, then fix what looks wrong, then the high quality bake.
+- Building `delivery_module` here from source, to test over the real Logos messaging module.
 
 ## Next
-- `reports/milestone-1.md`.
+- Two Basecamp or logoscore instances with `delivery_module` talking to each other.
+- Report 2 (gameplay) after the full building is lit and checked in screenshots.
+- Channel relay (k-op2), x86_64 packages (k-fb1), reachability of items (k-op1).
+
+## Blockers and limits
+- No GPU on this machine: all pictures are drawn by the CPU, a few frames per second.
+- No macOS machine: nothing is tested there.
+
+## How to rebuild
+- `. ~/.local/opt/th-tools/env.sh` puts Blender and Godot on the path on this machine.
+- `tools/build.sh all` makes textures, geometry and light. `SIZE` and `SPP` set the quality.
+- `tools/publish.sh` chooses the treasure and signs the hunt. Its secrets are in `.work/`, which is not in git: keep
+  `.work/secret` and `.work/organiser`, or nobody can prove who runs the hunt.
+- `tools/meet.sh` starts two players locally. `tools/shoot.sh baked <views>` takes pictures.
 
 ## How the game runs in Basecamp
 - An app's QML may import only QtQuick, QtQml, QtCore and two Qt.labs modules, and may not load native plugins.
   So neither QtQuick3D nor an embedded Godot can run in the view.
 - `app/` (package `glassworks`) is a small QML launcher with a C++ backend. It depends on `module/` (package
   `treasure_hunt`), which starts Godot as its own window and talks to it over a local socket with a one-time token.
-- The `.lgx` format keeps executable bits. Godot is shipped as released, unmodified, so the macOS signature stays valid
-  (not tested on macOS).
 
-## Conventions for everyone who adds content
+## Conventions
 - Blender is Z up, Godot is Y up: Blender (x, y, z) is Godot (x, z, -y).
 - Every texture kind is a file in `game/textures`; every mesh surface is named in `game/world/slots.json`.
-- Static geometry is lit by light maps. Anything placed at run time (items, players) uses
-  `game/shaders/actor.gdshader`, which reads the baked light volumes, and casts a real shadow into the sun patches.
-- The world is baked, so room geometry is generated at build time from the world seed. Items, hints, hashes and the
-  treasure are chosen at run time from the seed.
-- Tools: `~/.local/opt/th-tools/env.sh` on this machine puts Blender and Godot on the path. `tools/build.sh` rebuilds the
-  world and light, `tools/shoot.sh <look> [views] [size]` takes screenshots.
+- `game/world/plan.json` comes from `tools/plan.gd`. Change the seed in `world_gen.gd`, then rebuild everything.
+- The world is baked. Notes and players at run time use `game/shaders/actor.gdshader`, which reads the light volumes.

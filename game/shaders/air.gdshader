@@ -28,7 +28,7 @@ void fragment() {
 	float dt = len / float(steps);
 	float t = dt * texelFetch(blue_noise, ivec2(FRAGCOORD.xy) % ivec2(64), 0).r;
 	float c = dot(ray, -sun_direction);
-	float forward = 0.36 / pow(1.64 - 1.6 * c, 1.5);
+	float forward = 0.32 / pow(1.36 - 1.2 * c, 1.5);
 	float phase = 0.30 + 1.05 * forward;
 	vec3 light = vec3(0.0);
 	float through = 1.0;
@@ -37,7 +37,7 @@ void fragment() {
 		vec3 drift = p * 0.35 + vec3(time_of_play * 0.03, time_of_play * 0.01, 0.0);
 		float dust = 0.72 + 0.28 * sin(drift.x * 2.1 + sin(drift.y * 3.7)) * sin(drift.z * 2.6 + drift.y * 1.9);
 		vec4 ambient = ambient_and_room(p);
-		float d = density * dust * mix(0.35, mix(1.25, 0.7, clamp(p.y / 9.0, 0.0, 1.0)), ambient.a);
+		float d = density * dust * mix(0.12, mix(1.25, 0.7, clamp(p.y / 9.0, 0.0, 1.0)), ambient.a);
 		float absorb = exp(-d * dt);
 		vec3 s = sun_color * sun_at(p) * phase * 0.5 + ambient.rgb * 0.85;
 		light += through * (1.0 - absorb) * s;
@@ -45,8 +45,8 @@ void fragment() {
 		t += dt;
 	}
 	float beyond = max(far - reach, 0.0);
-	float haze = 1.0 - exp(-min(beyond, 400.0) * 0.0042);
-	light += through * haze * (vec3(0.62, 0.70, 0.74) + sun_color * 0.05 * forward);
+	float haze = 1.0 - exp(-min(beyond, 400.0) * 0.0024);
+	light += through * haze * (vec3(0.50, 0.62, 0.72) + sun_color * 0.04 * forward);
 	through *= 1.0 - haze;
 	ALBEDO = light;
 	ALPHA = 1.0 - through;
