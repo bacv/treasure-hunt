@@ -47,7 +47,7 @@ Every player has the same package, so everyone sees the same building. A new hun
 
 ## Work, claims and cheating
 
-- Inspecting an item starts Argon2 on one core: 32 MiB, 400 passes, about 10 s. The result is a signing key. For the
+- Inspecting an item starts Argon2 on one core: 32 MiB, 400 steps, about 10 s. The result is a signing key. For the
   treasure, the public part of that key is the one in `hunt.json`. For all others it is not.
 - A claim is signed with that key over the player's own key, so a claim cannot be copied by another player.
 - Players post the claims of all items they worked on, or none. The switch is in the menu and is off at first.
