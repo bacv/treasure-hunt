@@ -65,6 +65,7 @@ pub struct Session {
     inner: Mutex<Inner>,
     work: Mutex<Work>,
     wake: Condvar,
+    saving: Mutex<()>,
     network: Sender<Packet>,
     store: PathBuf,
 }
@@ -208,6 +209,7 @@ impl Session {
                 ..Work::default()
             }),
             wake: Condvar::new(),
+            saving: Mutex::new(()),
             network,
             store,
         });
@@ -435,7 +437,9 @@ impl Session {
         {
             let mut inner = lock(&self.inner);
             let Inner { posted, judged, .. } = &mut *inner;
-            posted.retain(|item, _| judged.contains_key(item) || payer.knows(item));
+            posted.retain(|item, _| {
+                judged.contains_key(item) || payer.knows(item) || payer.waits(item)
+            });
             inner.payer = Some(orders);
             inner.settled = payer.settled().into_iter().collect();
         }
@@ -544,6 +548,7 @@ impl Session {
     }
 
     fn save(&self) {
+        let _saving = lock(&self.saving);
         let done: BTreeMap<String, String> = lock(&self.work)
             .done
             .iter()

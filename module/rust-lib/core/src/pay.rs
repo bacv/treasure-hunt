@@ -52,16 +52,29 @@ impl Payer {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
             Err(error) => return Err(error),
         };
+        let queue: Vec<(String, String)> = std::fs::read(path.with_extension("queue"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        let queue = queue
+            .into_iter()
+            .filter(|(item, _)| !paid.contains_key(item))
+            .filter_map(|(item, claim)| Some((item, hex::decode(claim).ok()?)))
+            .collect();
         Ok(Self {
             call,
             path,
             paid,
-            queue: VecDeque::new(),
+            queue,
         })
     }
 
     pub fn knows(&self, item: &str) -> bool {
         self.paid.contains_key(item)
+    }
+
+    pub fn waits(&self, item: &str) -> bool {
+        self.queue.iter().any(|(queued, _)| queued == item)
     }
 
     pub fn settled(&self) -> Vec<String> {
@@ -73,8 +86,21 @@ impl Payer {
     }
 
     pub fn order(&mut self, item: String, claim: Vec<u8>) {
-        if !self.knows(&item) && !self.queue.iter().any(|(queued, _)| *queued == item) {
+        if !self.knows(&item) && !self.waits(&item) {
             self.queue.push_back((item, claim));
+            self.save_queue();
+        }
+    }
+
+    fn save_queue(&self) {
+        let queue: Vec<(&String, String)> = self
+            .queue
+            .iter()
+            .map(|(item, claim)| (item, hex::encode(claim)))
+            .collect();
+        let path = self.path.with_extension("queue");
+        if let Err(error) = write_private(&path, json!(queue).to_string().as_bytes()) {
+            eprintln!("treasure_hunt: cannot save the waiting claims: {error}");
         }
     }
 
@@ -198,9 +224,7 @@ impl Payer {
             return Some(Channel::Ours(slot));
         }
         let unused = tip.bytes().all(|c| c == b'0');
-        let allowed = state["accredited_keys"]
-            .as_array()?
-            .contains(&payload["signer"]);
+        let allowed = state["accredited_keys"].as_array()?.as_slice() == [payload["signer"].clone()];
         Some(if unused && allowed {
             Channel::Free
         } else {
@@ -216,6 +240,7 @@ impl Payer {
             Channel::Ours(slot) => {
                 one["seen"] = json!(one["seen"].as_u64().unwrap_or(tip));
                 one["gone"] = json!(0);
+                one["taken"] = Value::Null;
                 let done = last_final >= slot;
                 if done {
                     one["final"] = json!(true);
@@ -226,13 +251,20 @@ impl Payer {
                     item: item.to_owned(),
                 });
             }
-            Channel::Taken(slot) if last_final < slot => {
-                one["seen"] = Value::Null;
-                self.paid.insert(item.to_owned(), one);
-                return None;
+            Channel::Taken(slot) => {
+                let since = one["taken"].as_u64().unwrap_or(tip);
+                one["taken"] = json!(since);
+                if last_final < slot.min(since) {
+                    one["seen"] = Value::Null;
+                    self.paid.insert(item.to_owned(), one);
+                    return None;
+                }
+                true
             }
-            Channel::Taken(_) => true,
-            Channel::Free => false,
+            Channel::Free => {
+                one["taken"] = Value::Null;
+                false
+            }
         };
         one["seen"] = Value::Null;
         let notes = self.notes(one["wallet"].as_str()?).ok()?;
@@ -246,8 +278,10 @@ impl Payer {
             one["gone"].as_u64().unwrap_or(0) + 1
         };
         one["gone"] = json!(gone);
+        let missing = (!payable).then(|| one["missing"].as_u64().unwrap_or(tip));
+        one["missing"] = json!(missing);
         self.paid.insert(item.to_owned(), one);
-        if gone >= u64::from(GONE) {
+        if gone >= u64::from(GONE) && missing.is_some_and(|since| last_final > since) {
             self.paid.remove(item);
             return Some(Event::Unsent {
                 item: item.to_owned(),
@@ -314,6 +348,7 @@ impl Payer {
                 Ok(fee) => Event::Paid { item, fee },
                 Err(why) => Event::Unsent { item, why },
             });
+            self.save_queue();
         }
         events
     }
@@ -561,7 +596,14 @@ mod tests {
             chain.pool.clear();
             chain.notes = BTreeMap::from([("02".repeat(32), 9_000)]);
         }
-        let events: Vec<_> = (0..GONE).flat_map(|_| payer.step()).collect();
+        let mut events: Vec<_> = (0..2 * GONE).flat_map(|_| payer.step()).collect();
+        assert_eq!(events, []);
+        {
+            let mut chain = chain.lock().unwrap();
+            chain.slot = 1;
+            chain.lib = 1;
+        }
+        events.extend(payer.step());
         assert!(matches!(&events[..], [Event::Unsent { .. }]));
         payer.order("a".into(), b"claim".to_vec());
         assert!(matches!(&payer.step()[..], [Event::Paid { .. }]));

@@ -9,7 +9,7 @@ No way was found to win without the item's key, to forge a winning verdict, or t
 
 ## State
 
-Findings 1, 3, 4 and 7 are fixed here, and 10 by 7a1260c on `master`. The others are open.
+Findings 1, 3, 4, 7 and 9 are fixed here, and 10 by 7a1260c on `master`. The others are open.
 
 - `module/`, `tools/claim.py` and `tools/publish.sh` changed. `game/hunt.json` needs no new signature, but claims and
   verdicts have a new form: the old and new game and judge do not understand each other. Ship them together **with a new
@@ -25,6 +25,20 @@ Findings 1, 3, 4 and 7 are fixed here, and 10 by 7a1260c on `master`. The others
 Pass: a paid claim is reported final, and only one payment is made. If 1 fails, claims stay "sent". If only 2 fails, a
 claim that is on the chain is reported "not sent" shortly after finality ("the money was used for something else"),
 because its money is spent. Nothing is paid again by itself, but a player who claims again pays twice.
+
+## Unrun on `k-op1/claim-forget`, check before merging
+
+State at d5e430b on 2026-12-25. The core tests pass on this machine. Not run:
+
+- Anything on a chain with the six fixes after a385685, including `tests/live_chain.rs`, which is ignored without a
+  local chain.
+- A channel created with the keys `[theirs, ours]`: that the node then refuses our inscription, and the form in which
+  `get_channel_state` gives `accredited_keys` through `blockchain_module`. The payer now needs exactly `[our signer]`.
+- A channel reconfigured after it was taken: that `tip_slot` moves and `tip_message` stays.
+- The chain crate tests, on any machine with the real SDK (they die with SIGILL without ADX), and a full build of the
+  chain crate. `cargo check` passed with an empty RocksDB archive, so linking is unproven. The new timeout test ran only
+  with a stand-in SDK. `docs/claim-review/chain-review.rs` has never been compiled.
+- The Godot tests and the walk check on this head.
 
 ## Running the tests
 
@@ -52,6 +66,15 @@ who inscribes to it first owns the channel, and the victim's transaction becomes
 - Fixed: a claim counts as on chain only while the channel's last message is its own inscription, and as final when
   that slot is final. A channel taken by another is paid for again, once that is final and our money is still unspent.
   If the new payment cannot be made, the claim goes back to "worked".
+- Fixed on `k-op1/claim-squat`: a channel made in front of ours with the keys `[theirs, ours]` counted as free, so the
+  refused transaction was sent for ever and every later claim waited behind it. A channel without an inscription is now
+  free only when our key is its only key. Tests: `tests/review_channel.rs`. The node's rule that only the first key may
+  inscribe is read from source 445493b and not run.
+- Fixed on `k-op1/claim-reconfig`: an owner who reconfigured the channel moved `tip_slot` each time, so it was never
+  final and the claim was never paid again. The payer now saves the chain slot where it first saw the channel taken and
+  waits for that or for `tip_slot`, whichever is earlier. Left over: if a fork removes the take and it is mined again
+  between two looks at the channel, or while the game is closed, the claim can be paid again before the take is final,
+  and another fork could then cost a second fee.
 - Still possible: taking the channel delays a claim by one finality each time, at one fee to the attacker, and it can be
   done to each new attempt. Claims queued behind it wait too. The delayed claim also ranks later, so with finding 2 a
   copier can get in front. Only commit, then reveal, closes this for the order of winners.
@@ -89,6 +112,12 @@ and `publish.sh` keeps the organiser key.
 - Fixed: `hunt.treasure` is in the claim's signature, the verdict and the name of the payments file, and `publish.sh`
   makes a new secret each time, keeping the old one and its answer if the publish fails.
 
+### Found by the second review, fixed on `k-op1/claim-queue`
+
+A claim waiting for the change of an earlier payment was only in memory. After a restart it was back to "worked", with no
+payment and no message. Waiting claims are now saved beside the payments file and paid after a restart. Test:
+`tests/review_queue.rs`.
+
 ### 4. Fixed, was high: claims that took no work delayed the winner's verdict
 
 Any Ed25519 key passes as an item key, and verdicts were sent one at a time in board order. With N junk claims ahead,
@@ -111,15 +140,19 @@ the winner waited for N verdicts. The cost to the attacker is only the fee of ea
   - The judge handles messages in the order they arrive, so up to 1,024 waiting claim messages, junk too, are checked
     before it sees that a send has ended.
 - Still possible, before that: every inscription up to the last final block is read and checked before any verdict is
-  sent, without a limit on their number. A restart reads again from `from_slot`, and so does a failed read of the first
-  scan. Junk on the chain makes this longer, by a check for each and not by a send. With `interim`, a winning claim
-  from messaging also waits for the posts not yet mined (one by default).
+  sent, without a limit on their number. A restart reads again from `from_slot`. Junk on the chain makes this longer,
+  by a check for each and not by a send. With `interim`, a winning claim from messaging also waits for the posts not yet
+  mined (one by default).
 - Junk still delays the verdicts of honest wrong claims, one send each. Their repeats also wait behind repeats of
   junk, which anyone can ask for without a fee: 2 s for each junk entry, as before this change.
 - Not built, for the user to decide: the organiser works all 217 items once (about 40 minutes) and the judge drops
   claims with other keys. This removes the free junk, but not junk from someone who worked the items.
 
 ### 5. Medium: a short fork or a slow wallet makes the game forget a claim that can still be mined, then pay again
+
+Fixed on `k-op1/claim-forget`: a claim is now handed back only when its money has been missing for 12 steps and a block
+later than the first miss is final. So "not sent" comes about one finality later than before, and claims queued behind it
+wait as long. Still possible: a wallet that leaves the money out of its list for longer than that.
 
 After 12 steps without the input note, `pay.rs` deletes the record. The player claims again, and both transactions can
 be mined. The steps are not time: every queued claim adds one, so 36 s can shrink to nothing.
@@ -130,6 +163,9 @@ be mined. The steps are not time: every queued claim adds one, so 36 s can shrin
 - Fix: keep the record until its inputs are spent by another transaction in a final block.
 
 ### 6. Medium: two saves at once can leave a broken progress file, which is then read as empty
+
+Fixed on `k-op1/save-race`: saves of one session take turns, so an older state cannot overwrite a newer one either. Still
+open: a file that does not parse is read as empty progress without a message.
 
 All threads write the same temporary file without a lock. A file that does not parse becomes empty progress without a
 message. No money is lost.
@@ -149,14 +185,23 @@ The judge rejected a padded claim and `read` accepted it, so the public check co
 `finalized` in `chain/src/main.rs` does not check parent links or that the range ends at the last final block, and the
 next slot only moves forward.
 
-### 9. Medium: a node that stops answering hangs the judge (read)
+### 9. Fixed, was medium: a node that stopped answering hung the judge
 
-The HTTP client has no timeout, and the chain read is awaited inside the only loop, so verdicts, saving and SIGTERM wait.
-Fix: a timeout around the read.
+The HTTP client has no timeout, and the chain read was awaited inside the only loop, so verdicts, saving and SIGTERM
+waited.
 
-For 8 and 9, `docs/claim-review/chain-review.rs` holds two tests with a stand-in node. **They have never run:** the
-chain crate compiled here but its test program dies with SIGILL on this CPU, which has no ADX. To run them on a machine
-with ADX, copy the file to `chain/src/review.rs`, add `#[cfg(test)] mod review;` to `main.rs`, and run
+- Test: `a_node_that_stops_answering_does_not_hang_the_read_of_the_chain` in `chain/src/main.rs`
+- Fixed: each request for the chain read, and the funding of a post, fails after 30 s and is tried again. The read runs
+  beside the loop, at most 1,000 slots at a time, so verdicts, messages, saving and SIGTERM go on.
+- With `interim`, no post is made and the channel is not followed while a read runs, as before. While the node does not
+  answer a funding request, the loop still waits for it, up to 30 s each time, but SIGTERM stops the judge at once.
+- Run only with a stand-in for the Logos SDK and the node: there, the old judge did not stop on SIGTERM and sent 7 of 16
+  verdicts, and the new one stopped at once, sent all 16 and went on when the node answered again. **Never run with the
+  real SDK**, with which it only passed `cargo check`.
+
+The chain crate's test program dies with SIGILL on this CPU, which has no ADX, so the test above and the one for 8 in
+`docs/claim-review/chain-review.rs` need a machine with ADX. For 9, run `cargo test` in `chain/`. For 8, which **has
+never run**, copy the file to `chain/src/review.rs`, add `#[cfg(test)] mod review;` to `main.rs`, and run
 `cargo test review`. The stand-in's answers may need correcting first.
 
 ### 10. Fixed in 7a1260c, was medium: a player who pays could not ask again for a lost verdict (read)
@@ -193,7 +238,7 @@ A file cut short by a crash stops the game at every start, and removing it by ha
   again.
 - Fixed: a signature in upper case passed, so a claim had two spellings: `f7_a_claim_has_exactly_one_spelling`. Now
   `wire.rs` refuses upper case in every signature, as it did in keys.
-- A failed chain read starts again from `from_slot` (read).
+- Fixed with 9: a failed chain read started again from `from_slot`. Now it goes on from the last 1,000 slots it read.
 
 ## Commit, then reveal (finding 2)
 

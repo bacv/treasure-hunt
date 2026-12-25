@@ -7,7 +7,6 @@ use std::sync::mpsc::channel;
 use std::sync::Arc;
 
 #[test]
-#[ignore = "open review finding"]
 fn saves_from_two_threads_never_leave_a_broken_progress_file() {
     let dir = std::env::temp_dir().join(format!("review-pay-{}-race", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
