@@ -224,11 +224,15 @@ func open_way(from: Vector3, to: Vector3) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = capsule
 	query.exclude = [main.player.get_rid()]
-	query.transform = Transform3D(Basis(), from + Vector3(0, 0.03 + capsule.height / 2.0, 0))
-	if not space.intersect_shape(query, 1).is_empty():
-		return false
-	query.motion = to - from
-	return query.motion.length() < 0.01 or space.cast_motion(query)[0] >= 1.0
+	for way: Array in [[from, to], [to, from]]:
+		query.motion = Vector3.ZERO
+		query.transform = Transform3D(Basis(), way[0] + Vector3(0, 0.03 + capsule.height / 2.0, 0))
+		if not space.intersect_shape(query, 1).is_empty():
+			return false
+		query.motion = way[1] - way[0]
+		if query.motion.length() >= 0.01 and space.cast_motion(query)[0] < 1.0:
+			return false
+	return true
 
 
 func nearest(points: PackedVector3Array, polygons: Array[PackedInt32Array], p: Vector3) -> int:
