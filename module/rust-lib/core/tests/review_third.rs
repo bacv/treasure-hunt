@@ -63,7 +63,6 @@ fn a_claim_that_is_the_last_message_of_its_channel_becomes_final_whatever_form_t
 }
 
 #[test]
-#[ignore = "open: a second key that inscribes after our claim makes the game call it not sent"]
 fn a_claim_on_the_chain_is_not_handed_back_when_a_second_key_inscribes_after_it() {
     let chain = chain();
     let path = folder("inscribed-over").join("paid.json");
