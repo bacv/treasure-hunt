@@ -16,6 +16,16 @@ Findings 1 and 3 are fixed here, and 10 by 7a1260c on `master`. The others are o
   publish**, not during a running hunt, because claims already paid do not count under the new form.
 - The payments file is now one per hunt. A payment still under way for an earlier hunt is no longer followed.
 
+**Check on a chain before merging** (`pay.rs`, `post.rs` `message_id`). Both are read from node source 445493b only:
+
+1. `get_channel_state` through `blockchain_module` returns `tip_message` as 64 hex characters, `tip_slot` as a number
+   and `accredited_keys` as hex.
+2. `message_id` (Blake2b-256 of the inscribe operation without its opcode byte) equals the node's `tip_message`.
+
+Pass: a paid claim is reported final, and only one payment is made. If 1 fails, claims stay "sent". If only 2 fails,
+every claim looks taken and **is paid for again each time the last one is final**, so stop the test after the first
+repeat.
+
 ## Running the tests
 
 Each test asserts the safe behaviour. Those of open findings are marked ignored and fail.
