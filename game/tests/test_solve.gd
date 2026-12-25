@@ -381,6 +381,7 @@ func test_default_secrets() -> void:
 	var world := WorldGen.generate(WorldGen.DEFAULT_SEED)
 	var reached := reachable(world)
 	var chosen := {}
+	var at_home := {}
 	for n in SECRETS:
 		var secret := "%s-%d" % [SECRET, n]
 		var treasure := Hints.choose_treasure(world, secret)
@@ -388,6 +389,13 @@ func test_default_secrets() -> void:
 		var tag := "default world, secret %d: " % n
 		check_hunt(world, treasure, secret, tag)
 		check_places(world, treasure, secret, reached, tag)
+		var home: int = WorldGen.item_by_id(world, treasure).room
+		var texts: Dictionary = Hints.build(world, treasure, secret).pack.texts
+		if world.spots.any(func(spot): return spot.room == home and not parse(texts[spot.id]).is_empty()):
+			at_home[home] = true
+	for room in world.rooms.size():
+		if world.spots.any(func(spot): return spot.room == room) and world.items.any(func(item): return item.room == room):
+			check(at_home.has(room), "default world: a clue never hangs in the room of the treasure, room %d" % room)
 	print("default world: %d secrets solved, %d different treasures" % [SECRETS, chosen.size()])
 	finished += 1
 

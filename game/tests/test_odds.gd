@@ -116,6 +116,7 @@ func hunt(solver: Solver, treasure: String, secret: String, group: String) -> vo
 		notes[id] = texts[id]
 		if notes.size() in NOTES:
 			measure(solver, treasure, notes, group, "notes", notes.size(), tag)
+		check(treasure in solver.sharp(notes), tag + "the treasure is lost after %d notes" % notes.size())
 		if Solver.is_clue(texts[id]):
 			clues += 1
 			measure(solver, treasure, notes, group, "clues", clues, tag)

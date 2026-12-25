@@ -16,7 +16,7 @@ Test: `tools/test_gen.sh` (needs Godot 4 on PATH or `GODOT`).
 
 ## Can the hunt be solved
 
-Test: `timeout 600 godot --headless --path game --script res://tests/test_solve.gd` (about 30 s, exit code 1 on failure). It reads the note texts as a player would, without the clue data, and checks that they leave exactly the treasure: every item and 2200 secrets on the default world, 200 other seeds, and the published `game/hunt.json`. It never prints the published answer. It also checks that rooms connect, that the compass words agree with the sun in `look.gd`, and that the announcement stays under 4096 bytes (largest seen: 1874). `--run=walk` checks the real geometry.
+Test: `timeout 600 godot --headless --path game --script res://tests/test_solve.gd` (about 30 s, exit code 1 on failure). It reads the note texts as a player would, without the clue data, and checks that they leave exactly the treasure: every item and 2200 secrets on the default world, 200 other seeds, and the published `game/hunt.json`. It never prints the published answer. It also checks that rooms connect, that the compass words agree with the sun in `look.gd`, and that the announcement stays under 4096 bytes (largest seen: 1863). `--run=walk` checks the real geometry.
 
 What one note gives away on the default world (217 items, each taken once as the treasure):
 
@@ -29,7 +29,7 @@ What one note gives away on the default world (217 items, each taken once as the
 | East or west half | 112.5 | 112 to 113 | 48.2 % |
 | North or south half | 114.6 | 112 to 117 | 47.2 % |
 
-- 5.95 of the 30 notes are clues. The best 2.7 of them are enough on average; in random order it takes 4.1 clues, or 18.2 notes with the idle ones. This assumes a player who knows every item in the world.
+- 5.95 of the 30 notes are clues. The best 2.7 of them are enough on average; in random order it takes 4.1 clues, or 18.3 notes with the idle ones. This assumes a player who knows every item in the world.
 - Room, kind, colour, mark and the counting clue always single out the treasure. The half clues only save looking: the test solves every hunt without them too, so nobody has to judge where the middle of a room is.
 - A half clue is left out when the treasure lies across that middle line or has its middle within 0.5 m of it (30 of 217 items, 13.8 %).
 - A counting clue is added when another item in the room has the same kind, colour and mark (20 of 217 items). It counts all of them in the room, whatever the half clues say, so the number in the note is the number the player sees.
@@ -38,7 +38,7 @@ What one note gives away on the default world (217 items, each taken once as the
 - The notebook says that the sun stands in the south-west in the late afternoon. That is all a player needs for the west, east, north and south halves that the notes name.
 - Every clue starts with "Treasure:" and no idle line does, so a reader can tell them apart. No clue says what the treasure is not. A clue is never taller on paper than the space `spots.gd` keeps for it.
 - Seen on screen, not fixable in `hints.gd`: the post of a yard board (`hunt.gd` `add_spot`) stands in front of the third line of its text, and the notebook runs off a 1280x720 screen (`hud.gd`).
-- **Reissue required.** `game/hunt.json` still carries the wording from before this mark. It stays solvable. New wording needs a reissue with `tools/publish.sh`, and until then `--run=solve`, which matches wall texts against `Hints.build`, finds no clues.
+- **Reissue required.** `game/hunt.json` still carries the wording from before this mark and the old layout, with no clue in the room of the treasure. It stays solvable. New wording and the shuffled layout need a reissue with `tools/publish.sh`, and until then `--run=solve`, which matches wall texts against `Hints.build`, finds no clues.
 
 ## What a good guess is worth
 
@@ -46,7 +46,7 @@ Test: `timeout 400 godot --headless --path game --script res://tests/test_odds.g
 
 Assumptions: the player knows every item and its place, every item is equally likely to be the treasure, notes are read in random order, nobody else claims. Costs are in g, the gas of one claim. No figure for g is known.
 
-- **Reader** uses only the clue texts seen. **Sharp** also uses what the code gives away, listed below.
+- **Reader** uses only the clue texts seen (and, for a counting clue, the rule that a count is only written when the look-alikes can be told apart). **Sharp** also uses what the code gives away, listed below.
 - With N items left, one claim on any of them wins with chance 1/N. Claiming until it wins takes (N+1)/2 claims on average. That is also the break-even prize in g for someone who keeps claiming.
 - In brackets: the same when sharp claims the likeliest item first instead of a random one.
 
@@ -108,7 +108,7 @@ Each is checked in every hunt. Mean items left on the default world:
 - **Half clue.** It is only written when the treasure is clear of the middle line, so items near that line are ruled out. `Hints.matches` lets them pass. Writing it for them too would be unfair to players.
 - **Way of counting.** The counting clue uses the clearest direction for the treasure, which rarely rules out more.
 - **Unread notes.** The item fixes which clues exist. An item is ruled out when more of its clues are missing than notes are unread.
-- **Placement, closed.** Clues are shuffled over all spots, the treasure's room included, so neither a clue nor an idle note says anything about the room. Before, clues went to other rooms first, which ruled rooms out.
+- **Placement, closed by the next reissue.** Clues are shuffled over all spots, the treasure's room included, so neither a clue nor an idle note says anything about the room. The published hunt still has the old layout, where clues went to other rooms first, which ruled rooms out. `test_solve.gd` checks that every room can get a clue when the treasure is in it and that the room of every clue can be reached through doors; `--run=walk` checks the real geometry at all 30 spots.
 
 ### What it means for the prize
 
