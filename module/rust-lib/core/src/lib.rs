@@ -1,5 +1,6 @@
 pub mod game;
 pub mod hunt;
+pub mod lan;
 pub mod pay;
 pub mod post;
 pub mod relay;

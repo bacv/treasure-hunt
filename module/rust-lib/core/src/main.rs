@@ -14,7 +14,8 @@ const USAGE: &str = "usage:
   glassworks-cli claim <player-seed-hex> <world> <seed> <treasure> <item> <mem-kib> <steps>
   glassworks-cli judge <organiser-public-hex> <hunt-file> <answer-file>   (claim on stdin)
   glassworks-cli fund <channel-seed-hex> <wallet-public-hex> <claim-file> <max-fee>   (prints the request for wallet_fund_tx)
-  glassworks-cli sign <channel-seed-hex> <wallet-public-hex> <claim-file>   (reply of wallet_fund_tx on stdin, prints the transaction)";
+  glassworks-cli sign <channel-seed-hex> <wallet-public-hex> <claim-file>   (reply of wallet_fund_tx on stdin, prints the transaction)
+  glassworks-cli near <hunt-file> <store-dir> <name> <seconds> <per-second> <feed-ms>   (walks in a circle and measures what arrives over the local network)";
 
 fn key(hex_seed: &str) -> Result<SigningKey, Failure> {
     let seed: [u8; 32] = hex::decode(hex_seed)?
@@ -37,6 +38,73 @@ fn pow(mem: &str, steps: &str) -> Result<PowParams, Failure> {
         mem_kib: mem.parse()?,
         steps: steps.parse()?,
     })
+}
+
+fn near(
+    file: &str,
+    store: &str,
+    name: &str,
+    seconds: u64,
+    rate: u64,
+    feed: u64,
+) -> Result<(), Failure> {
+    use glassworks_net::session::{self, Session};
+    let (hunt, organiser) = session::open_hunt(&std::fs::read_to_string(file)?)
+        .ok_or("the hunt file is not signed by its organiser")?;
+    let (network, _unsent) = std::sync::mpsc::channel();
+    let session = Session::start(hunt, organiser, name, store.as_ref(), network)?;
+    let config = glassworks_net::lan::Config::from_env().ok_or("GLASSWORKS_LAN is off")?;
+    session.nearby(config)?;
+    let (game, heard) = std::sync::mpsc::channel();
+    session.attach(game);
+    let start = Instant::now();
+    let listener = std::thread::spawn(move || {
+        let (mut lags, mut gaps, mut last, mut first) = (Vec::new(), Vec::new(), None, None);
+        for message in heard {
+            if message["t"] != "peer" {
+                continue;
+            }
+            let now = session::now_ms();
+            first.get_or_insert(start.elapsed().as_millis());
+            for time in message["times"].as_array().into_iter().flatten() {
+                let time = time.as_u64().unwrap_or(now);
+                lags.push(now.saturating_sub(time));
+                gaps.extend(last.replace(time).map(|before| time.saturating_sub(before)));
+            }
+        }
+        (lags, gaps, first)
+    });
+    let mut sent = 0u64;
+    while start.elapsed().as_secs() < seconds {
+        let turn = start.elapsed().as_secs_f32();
+        let at = serde_json::json!([8.0 * turn.cos(), 0.1, 8.0 * turn.sin(), turn % 3.0, 0, 2.5]);
+        let stone = sent
+            .is_multiple_of(rate.max(1))
+            .then(|| serde_json::json!({"k": "stone", "n": sent}));
+        let extra: Vec<_> = stone.into_iter().collect();
+        session.from_game(&serde_json::json!({"t": "pos", "at": at, "feed": feed, "extra": extra}));
+        sent += 1;
+        std::thread::sleep(std::time::Duration::from_micros(1_000_000 / rate.max(1)));
+    }
+    session.detach();
+    let (mut lags, mut gaps, first) = listener.join().map_err(|_| "the listener failed")?;
+    lags.sort_unstable();
+    gaps.sort_unstable();
+    let at = |list: &[u64], share: usize| list.get(list.len() * share / 100).copied().unwrap_or(0);
+    println!(
+        "{name}: sent {sent}, shown {} in {seconds} s, first after {} ms, lag ms median {} p95 {} worst {}, gap ms median {} p95 {} worst {}, {}",
+        lags.len(),
+        first.unwrap_or(0),
+        at(&lags, 50),
+        at(&lags, 95),
+        lags.last().copied().unwrap_or(0),
+        at(&gaps, 50),
+        at(&gaps, 95),
+        gaps.last().copied().unwrap_or(0),
+        session.summary()
+    );
+    session.close();
+    Ok(())
 }
 
 fn main() -> Result<(), Failure> {
@@ -119,6 +187,16 @@ fn main() -> Result<(), Failure> {
             let post = Post::new(claim_text(claim)?.as_bytes(), key(seed)?.to_bytes(), wallet);
             let funded = serde_json::from_reader(std::io::stdin())?;
             println!("{}", post.sign(&funded)?);
+        }
+        ["near", file, store, name, seconds, rate, feed] => {
+            near(
+                file,
+                store,
+                name,
+                seconds.parse()?,
+                rate.parse()?,
+                feed.parse()?,
+            )?;
         }
         _ => return Err(USAGE.into()),
     }

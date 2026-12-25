@@ -92,4 +92,5 @@ After changing rooms, run `godot --headless --path game --fixed-fps 60 -- --run=
 | `tools/meet.sh solve` | reads the clues, finds the treasure, gets the verdict. Needs the secret of the hunt |
 | `tools/agent.sh` | plays through MCP as an agent, and checks that a second player sees it |
 | `tools/net.sh` | two games together over two Logos hosts |
+| `tools/near.sh` | rate and delay of the direct path between two players in two network namespaces |
 | `tools/basecamp.sh test` | the app in Basecamp |

@@ -36,6 +36,15 @@ Read off the running tool, because its help does not say it.
 - `send` always sets `ephemeral: false`. Position updates are therefore stored by Store nodes and can come back as `history`; receivers must drop those.
 - Depends on `rln_module` (and so `rln_lez_module`, `membership_allocation_client_module`) even when RLN is off. `libp2p_module` is optional.
 - Presets: `logos.dev` runs without RLN. `logos.test` needs an RLN membership to send (600 s epochs, 100 to 600 messages).
+- Mix: `logos.dev` and `logos.test` set the anonymity level `Preferred`. The node then mounts Mix, registers itself as a
+  Mix hop under its announced address, and sends through Mix once it knows 4 Mix nodes ("Message successfully sent over
+  mix"); before that it uses the plain path. `"messagingOverrides": {"anonymityLevel": "None"}` turns Mix off; `{"messagingOverrides": {"mix": false}}`
+  beside the `logos.dev` preset turns it off too: measured by a second run, 0 sends over Mix, median about 0.35 s faster.
+  The setting belongs to the node, so it covers moves, chat and claims alike. Mix keeps the service node from joining a sender's address to a message, so the module
+  leaves it on. Run on 2026-12-25 on `logos.dev`, an Edge node receiving its own messages, 90 each, 1.2 s apart, the time
+  includes 0.2 s for `logosctl`: with the default 25 went over Mix, median 0.42 s, 95 % within 0.82 s, worst 0.98 s; with
+  the level `None` median 0.42 s, 95 % within 0.54 s, worst 0.62 s. Neither run showed the delays of 6 s and more that
+  were measured earlier over 598 messages.
 - 0.4.2 also has `channelCreate/channelSend` (reliable channels). They are absent from the 0.5.0 header, so the design does not use them.
 
 ### chat_module
@@ -166,9 +175,43 @@ Signed messages on a delivery content topic, not `chat_module`: the game needs a
 - A move is sent at most once a second while moving and every 10 s while still. A peer vanishes after 30 s of silence or on `leave`.
 - `seq` is the sender's millisecond clock, forced to increase. Older moves, historic moves and moves more than 120 s from the local clock are dropped. A clock more than two minutes wrong makes a player invisible.
 - One token bucket (600 per 600 s, burst 20) covers moves and chat; moves leave 5 tokens for chat. 600 is the highest rate the `logos.test` relay registry grants, and equals one message a second. Claims and `leave` are not counted by the bucket.
-- 1 Hz means the game must interpolate. Faster updates need a network without this limit.
+- 1 Hz means the game must interpolate. Faster updates go straight between players on one local network, see below.
 - A move that arrives after its sender's later `leave` is dropped, because delivery can be seconds late and out of order.
 - At most 64 peers are kept. There is no anti-cheat for positions.
+
+### Direct path on a local network
+Code: `core/src/lan.rs` (packets, handshake, limits), `core/src/room.rs` (order, duplicates), `core/src/session.rs` (socket).
+
+- Players on one local network send each other positions over UDP, one sample a packet, as often as the game tells the
+  module (20 a second). Messaging goes on unchanged for chat, claims, players elsewhere, and as the fallback.
+- No address is ever put into a message. A player announces itself by multicast to `239.255.71.87` and by broadcast, on
+  the ports 47806 to 47813, with TTL 1, and only when the sending address is private or link-local. Each module takes the
+  first free port of these, so eight can run on one machine. Everything else is unicast with TTL 1 to such
+  an address, and packets from any other address are dropped unread. IPv4 only.
+- Packet: `GWL1`, 8 bytes of world tag, the player key, a signature, a JSON frame, at most 1200 bytes. The signature covers
+  the world and the frame under its own domain, so a packet is useless in another world or as a message.
+- Each run of the module draws a random session number, and for every player it hears a random question. `hello {sid}`
+  is the announcement. `greet {sid, ask, echo, seq}` carries the sender's question and repeats the one it was asked. A
+  player is sent positions, and heard, only after a greeting that repeats the question put to it, with a growing `seq`,
+  and only from the address that greeting came from. A player not heard for 30 s is forgotten and asked a new question, so
+  a recording opens nothing later. A restarted player is asked again at its new address before the old one is given up.
+- `pos {sid, seq, time, at, name, extra}` and `bye {sid, seq}`. `seq` must grow, so repeated and late packets are dropped.
+- Limits: 80 packets a second from one address and 2000 in all before any signature is checked, 256 addresses, 64 players.
+  A player not heard for 3 s is no longer sent to; the handshake repeats every second.
+- Every sample has the sender's clock time in ms. A move message carries them as `times`, beside `path`, and the number of its
+  first extra as `en`; older clients ignore both. The receiver keeps, for each player, the newest time it has shown and the
+  numbers of the extras it has passed on, and drops what it has seen, whichever way it came. So the direct path is used while
+  it works and messaging takes over by itself when it stops.
+- An extra (stone, pane, agent trail) rides in three direct packets and in the next move message, and is shown once.
+- The game gets `peer {id, name, path, times, seq, extra}`. `seq` grows with every message of a player. A game that says
+  nothing gets a sample every 0.2 s, as before; `"feed": <ms>` in its `pos` asks for more, down to 20 ms. `link.gd` sends
+  it when the crew has a `feed` value in seconds.
+- `GLASSWORKS_LAN=off` turns the path off, `loopback` keeps it on this machine for tests.
+
+Not defended: someone on the same local network learns which address plays under which key, can hold packets back, and
+can flood until the limits make the players fall back to messaging. A firewall
+that drops incoming UDP leaves only messaging. Everyone in the same world on the local network is found, also a test run
+of somebody else: use `GLASSWORKS_LAN=loopback` or `tools/near.sh` for tests on a shared machine.
 
 ### Network (choice 3)
 `logos.dev` by default, because it needs no RLN membership. It is the integration fleet and may break. `logos.test` needs memberships and funds, which need the user's approval.
@@ -195,6 +238,30 @@ Found in the full run, not fixed:
 
 Not run: `logos.dev`, `logos.test` or RLN; two machines; Basecamp; a chain with a fork; a wallet with several notes; history from a Store node.
 
+## What was run: the direct path
+On 2026-12-25, one machine. Delay is the time from the sender's module taking a sample to the receiver's module handing it
+to the game, both on one clock.
+
+| Case | Result |
+|---|---|
+| `cargo test` in `core` | 119 pass, 7 need a chain and are skipped. The session tests use real UDP on loopback. |
+| `tools/near.sh`: two processes in two network namespaces on a virtual cable, private addresses, found by multicast and broadcast, 20 samples a second for 20 s | 393 of 396 shown, the first after 0.15 s. Delay: median 1 ms, worst 3 ms. Gap between samples: median 51 ms, worst 52 ms. |
+| The same with 5 ms delay and 10 % loss on the cable, 30 s | 534 and 532 of 595 shown. Delay: median 6 ms, worst 9 ms. Gap: 95 % within 101 ms, worst 202 ms. All 29 extras arrived, each shown once. |
+| The same with public addresses | nobody found, no packet left either side |
+| Two processes on loopback, 30 s | 586 of 595 shown. Delay: median 1 ms, worst 3 ms. |
+| `tools/meet.sh test` with both paths, the stand-in for messaging delayed by 600 ms, on the graphics card of this machine | all checks pass; 28 and 30 samples came direct, none over the stand-in, 8 of its copies were dropped on each side |
+| Two games without a window walking for 55 s (`--run=soak`), the stand-in delayed by 600 ms | each got 1030 samples direct, about 19 a second, and showed 265 (one every 0.2 s); none was taken from the slow path and 290 of its copies were dropped |
+| `--run=drill`, `--run=tour` | pass |
+| The module crate against the generated provider code of an earlier build | compiles |
+
+Not run: two real machines, Wi-Fi, a firewall, Windows or macOS, the packaged module (`tools/net.sh`, no disk space for
+the build), real messaging together with the direct path, a crew that asks for the fast feed.
+
+The crew of today plays one sample every 0.2 s and speeds up only above 8 waiting samples. A model of its `walk` says:
+fed 20 samples a second it would run 1.2 s behind and skip 8 of them a second, fed one every 0.2 s over the direct path
+0.23 s behind, and over messaging as measured (median 0.61 s, 5 % at 6.1 s) 2.5 s behind. So the module thins the feed
+until the crew asks for more with `feed` and uses `times`.
+
 ## Open
 - Players without a node trust the verdicts of the organiser. A winning one must open the sealed answer, and anyone with the answer and a node can check the places with `glassworks-chain read`.
 - The judge and `read` ask for 1000 slots at a time, from `from_slot` at every start. A long hunt needs a stored checkpoint.
@@ -207,4 +274,7 @@ Not run: `logos.dev`, `logos.test` or RLN; two machines; Basecamp; a chain with 
 - The module lists `delivery_module` 0.4.2 in `dependencies`. Basecamp needs it and its RLN modules installed. They are in the public catalog.
 - The delivery config is `logos.dev`, or the file named in `GLASSWORKS_DELIVERY_CONFIG`.
 - `tools/net.sh` tests two hosts on a private two-node cluster. `tools/meet.sh test` tests the same without Logos.
+- `tools/near.sh` runs two players in two network namespaces joined by a virtual cable and prints rate and delay of the
+  direct path. `NET=203.0.113` gives them public addresses, and nothing may be sent then. `NETEM="delay 5ms loss 10%"`
+  makes the cable worse. `MEET_MOVE_DELAY_MS=600 tools/meet.sh test` delays the moves of the stand-in for messaging.
 - The organiser judge (`chain/`) reads claims from the chain and announces verdicts.

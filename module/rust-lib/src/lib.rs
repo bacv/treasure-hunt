@@ -2,6 +2,7 @@ mod chain;
 mod node;
 
 use glassworks_net::game::Game;
+use glassworks_net::lan;
 use glassworks_net::session::{self, Session};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -68,6 +69,9 @@ impl TreasureHunt {
         session
             .pay_with(chain::caller())
             .map_err(|e| format!("cannot read the payments: {e}"))?;
+        if let Some(Err(error)) = lan::Config::from_env().map(|config| session.nearby(config)) {
+            eprintln!("treasure_hunt: no local network path: {error}");
+        }
         if let Err(error) = node::connect(&session, packets) {
             session.link(&format!("offline: {error}"));
         }
