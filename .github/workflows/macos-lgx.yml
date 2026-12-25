@@ -1,0 +1,64 @@
+name: macos-lgx
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, world]
+
+concurrency:
+  group: macos-lgx-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lgx:
+    name: lgx (${{ matrix.system }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: aarch64-darwin
+            runner: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the baked world is committed
+        run: |
+          missing=0
+          for f in game/light/volume.json game/light/sun.bin game/light/amb.bin game/light/dir.bin game/world/world.glb game/world/slots.json game/hunt.json; do
+            if [ ! -s "$f" ]; then echo "::error::missing $f (bake it with tools/build.sh and commit it; CI has no Blender)"; missing=1; fi
+          done
+          exit $missing
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
+            extra-substituters = https://cache.nix.logos.co/public
+            extra-trusted-public-keys = public:zaDAOkd+E3cQyFm9J7qejQYd9HoLJc1SJvnk68hNWeI=
+
+      - name: Nix version
+        run: nix --version
+
+      - name: Build the app and module packages
+        run: |
+          nix build --print-build-logs --system ${{ matrix.system }} .#lgx-portable -o out-app
+          nix build --print-build-logs --system ${{ matrix.system }} .#module-lgx-portable -o out-module
+
+      - name: Collect
+        run: |
+          mkdir dist
+          cp -L out-app/*.lgx out-module/*.lgx dist/
+          ( cd dist && shasum -a 256 *.lgx > SHA256SUMS && ls -la && cat SHA256SUMS )
+          for f in dist/*.lgx; do echo "== $f"; tar -tzf "$f" | grep -E '^(manifest.json|variants/[^/]+/?)$' || true; done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glassworks-lgx-${{ matrix.system }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
