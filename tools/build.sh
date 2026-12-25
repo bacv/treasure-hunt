@@ -15,6 +15,7 @@ if [[ $step == all || $step == world ]]; then
   $PY tools/textures.py game/textures "$FONT"
   $BL -P tools/world.py -- "$WORK" | grep -E "UV2|TRIS"
   $BL -P tools/actor.py > /dev/null
+  godot --headless --path game --import > /dev/null 2>&1
 fi
 if [[ $step == all || $step == bake ]]; then
   $BL -P tools/bake.py -- "$WORK" "$SIZE" "$SPP" | grep -E "BAKE|VOLUME|TOTAL"
@@ -22,4 +23,5 @@ fi
 if [[ $step == all || $step == bake || $step == compose ]]; then
   $PY tools/compose.py "$WORK" game/light 1.0 "$SUN"
   $PY tools/imports.py
+  godot --headless --path game --import > /dev/null 2>&1
 fi

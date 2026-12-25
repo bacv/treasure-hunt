@@ -6,6 +6,7 @@ const INK := Color(0.13, 0.10, 0.08)
 const PALE := Color(0.93, 0.91, 0.84)
 
 signal resumed
+signal freed
 signal posting_chosen(all: bool)
 signal said(text: String)
 signal name_chosen(called: String)
@@ -16,6 +17,9 @@ var title: Label
 var writing: Label
 var bar: ProgressBar
 var verdict: Label
+var banner: VBoxContainer
+var agent_row: HBoxContainer
+var agent_text: LineEdit
 var corner: Label
 var toast: Label
 var notebook: PanelContainer
@@ -120,6 +124,8 @@ func build_notebook() -> void:
 	pages.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	pages.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pages.custom_minimum_size = Vector2(560, 0)
+	var sunlight := label(15, Color(INK, 0.7), inside)
+	sunlight.text = "Late afternoon. The sun stands in the south-west."
 
 
 func build_menu() -> void:
@@ -130,7 +136,7 @@ func build_menu() -> void:
 	var goal := label(16, PALE, inside)
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	goal.custom_minimum_size = Vector2(520, 0)
-	goal.text = "One thing in this factory hides the treasure. Notes and graffiti tell you which one it is not. Inspect a thing, and your computer works to find out. Everyone in the factory is looking for the same one."
+	goal.text = "One thing in this factory hides the treasure. A few of the notes and graffiti describe it, the others are only scribbles. Inspect a thing, and your computer works to find out. Everyone in the factory is looking for the same one."
 	network = label(15, Color(PALE, 0.75), inside)
 	network.text = "Playing alone. Start from Basecamp to play with others."
 	called = LineEdit.new()
@@ -157,10 +163,24 @@ func build_menu() -> void:
 	setting(grid, "mouse", "Mouse speed", slider("mouse", 0.3, 2.5))
 	setting(grid, "fullscreen", "Full screen (F11)", switch("fullscreen"))
 	setting(grid, "ps1", "Old console look", switch("ps1"))
+	setting(grid, "agent", "Let my AI agent join me (MCP)", switch("agent"))
 	settings.changed.connect(show_setting)
+	agent_row = HBoxContainer.new()
+	agent_row.visible = false
+	inside.add_child(agent_row)
+	agent_text = LineEdit.new()
+	agent_text.editable = false
+	agent_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	agent_row.add_child(agent_text)
+	var copy := Button.new()
+	copy.text = "Copy command"
+	copy.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(agent_text.text)
+		copy.text = "Copied")
+	agent_row.add_child(copy)
 	var keys := label(15, Color(PALE, 0.75), inside)
-	keys.text = "WASD move     Shift run     Space jump and climb\nE inspect     Tab notebook     F lamp     T talk     Esc menu"
-	for pair: Array in [["Play", func() -> void: resumed.emit()], ["Leave", func() -> void: get_tree().quit()]]:
+	keys.text = "WASD move     Shift run     Space jump and climb\nE inspect     Q pick up a stone     Left click throw     Tab notebook     F lamp     T talk     Esc menu"
+	for pair: Array in [["Play", func() -> void: resumed.emit()], ["I am stuck", func() -> void: freed.emit()], ["Leave", func() -> void: get_tree().quit()]]:
 		var button := Button.new()
 		button.text = pair[0]
 		button.custom_minimum_size = Vector2(0, 44)
@@ -258,6 +278,26 @@ func add_line(who: String, text: String) -> void:
 	fade.tween_interval(14.0)
 	fade.tween_property(line, "modulate:a", 0.0, 2.0)
 	fade.tween_callback(line.queue_free)
+
+
+func crown(heading: String, text: String) -> void:
+	if banner == null:
+		banner = VBoxContainer.new()
+		banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		banner.position.y = 90
+		add_child(banner)
+		var grand := label(44, Color(1.0, 0.86, 0.56), banner)
+		grand.add_theme_color_override("font_outline_color", Color(0.10, 0.05, 0.02, 0.9))
+		grand.add_theme_constant_override("outline_size", 14)
+		label(20, PALE, banner)
+	banner.get_child(0).text = heading
+	banner.get_child(1).text = text
+	banner.modulate.a = 0.0
+	var tween := create_tween()
+	tween.tween_property(banner, "modulate:a", 1.0, 1.2)
+	tween.tween_interval(9.0)
+	tween.tween_property(banner, "modulate:a", 0.0, 2.0)
 
 
 func announce(text: String) -> void:

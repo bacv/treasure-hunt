@@ -52,6 +52,8 @@ func flood(seeds: Array, rise: float) -> Dictionary:
 		head += 1
 		for step: Vector3 in [Vector3(CELL, 0, 0), Vector3(-CELL, 0, 0), Vector3(0, 0, CELL), Vector3(0, 0, -CELL)]:
 			var n := p + step
+			if main.look.deep(n) > 0.001:
+				continue
 			var tops := [p.y + 0.4]
 			if rise > 0.4:
 				tops.append(p.y + rise)
@@ -229,10 +231,12 @@ func buried(thing: Dictionary) -> bool:
 			spot = one
 	if main.hunt.world.rooms[spot.room].outdoor:
 		return false
-	var turn: float = spot.yaw * PI / 2.0
+	var home: Vector3 = main.hunt.WorldGen.metres(spot.pos)
+	var kept: Array = main.hunt.spots.get(spot.id, [home.x, home.y, home.z, spot.yaw])
+	var turn: float = kept[3] * PI / 2.0
 	var out := Vector3(sin(turn), 0, cos(turn))
 	var side := Vector3(out.z, 0, -out.x)
-	var at: Vector3 = main.hunt.WorldGen.metres(spot.pos) + out * 0.075
+	var at := Vector3(kept[0], kept[1], kept[2]) + out * 0.03
 	var covered := 0
 	for x: float in [-0.2, 0.0, 0.2]:
 		for y: float in [-0.12, 0.0, 0.12]:

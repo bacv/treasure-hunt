@@ -2,7 +2,7 @@ extends Node3D
 
 const KEYS := {
 	"forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
-	"jump": [KEY_SPACE], "run": [KEY_SHIFT], "inspect": [KEY_E], "notebook": [KEY_TAB], "talk": [KEY_T, KEY_ENTER], "lamp": [KEY_F],
+	"jump": [KEY_SPACE], "run": [KEY_SHIFT], "inspect": [KEY_E], "notebook": [KEY_TAB], "talk": [KEY_T, KEY_ENTER], "lamp": [KEY_F], "pick": [KEY_Q],
 }
 
 var look: Look
@@ -13,8 +13,16 @@ var hud: Hud
 var grade: ShaderMaterial
 var opened := {}
 var crew: Crew
+var reveal: Reveal
+var crowned := ""
 var settings: Settings
 var quality: Quality
+var ears: Ears
+var glass: Glass
+var stones: Stones
+var mcp: Mcp
+var mate: Mate
+var lessons: Lessons
 var since_told := 0.0
 
 
@@ -27,15 +35,19 @@ func argument(key: String, fallback := "") -> String:
 
 func _ready() -> void:
 	bind_keys()
+	DisplayServer.window_set_title("Glassworks")
 	settings = Settings.new(not argument("shots") and not argument("run"))
 	Look.mode = argument("look", "baked")
 	look = Look.new()
 	add_child(look)
+	look.woods = Woods.new(look.site)
+	look.add_child(look.woods)
 	hunt = Hunt.new()
 	add_child(hunt)
 	look.world = hunt.world
 	hunt.asked.connect(on_asked)
 	hunt.worked.connect(on_worked)
+	hunt.told.connect(func(thing: Dictionary) -> void: remember("Your team read %s in the %s: \"%s\"" % [thing.id, thing.room, thing.text]))
 	player = Player.new()
 	player.position = Vector3(7.5, 0.1, 0.4)
 	player.yaw = 1.35
@@ -47,7 +59,12 @@ func _ready() -> void:
 	hud.settings = settings
 	add_child(hud)
 	hud.resumed.connect(func() -> void: open_menu(false))
+	hud.freed.connect(func() -> void:
+		player.rescue()
+		open_menu(false))
+	player.edge = look.edge()
 	hud.posting_chosen.connect(func(on: bool) -> void:
+		lessons.did("post")
 		if link:
 			link.send({"t": "post_all", "on": on}))
 	hud.name_chosen.connect(func(called: String) -> void:
@@ -66,15 +83,26 @@ func _ready() -> void:
 	quality = Quality.new()
 	quality.main = self
 	add_child(quality)
-	var ears := Ears.new()
+	ears = Ears.new()
 	ears.main = self
 	add_child(ears)
+	glass = Glass.new()
+	glass.main = self
+	add_child(glass)
+	stones = Stones.new()
+	stones.main = self
+	add_child(stones)
+	crew.acted.connect(stones.hear)
+	lessons = Lessons.new()
+	lessons.main = self
+	add_child(lessons)
 	settings.changed.connect(on_setting)
 	settings.values.quality = ["automatic", "low", "medium", "high"].find(argument("quality", "high")) if argument("quality") or argument("shots") else settings.values.quality
+	settings.values.agent = settings.values.agent or argument("agent") != "" and argument("agent").get_slice(":", 1) in [argument("role"), argument("agent")]
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "witness"]:
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
 		node.main = self
 		add_child(node)
@@ -111,6 +139,8 @@ func on_setting(key: String, value: Variant) -> void:
 			quality.choose(value)
 		"ps1":
 			set_ps1(value)
+		"agent":
+			open_door(value)
 		"mouse":
 			player.turning = value
 		"volume":
@@ -118,6 +148,34 @@ func on_setting(key: String, value: Variant) -> void:
 		"fullscreen":
 			if DisplayServer.get_name() != "headless" and not argument("shots") and not argument("run"):
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if value else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+func open_door(on: bool) -> void:
+	if on and mcp == null:
+		var file := "user://agent.key"
+		var key := FileAccess.get_file_as_string(file) if FileAccess.file_exists(file) else ""
+		if key.length() < 32:
+			key = Crypto.new().generate_random_bytes(20).hex_encode()
+			var out := FileAccess.open(file, FileAccess.WRITE)
+			out.store_string(key)
+			out.close()
+			FileAccess.set_unix_permissions(file, 0x180)
+		mcp = Mcp.new(argument("agent", str(Mcp.PORT)).to_int(), key)
+		mcp.main = self
+		add_child(mcp)
+		hud.agent_text.text = mcp.command()
+	elif not on and mcp:
+		mcp.queue_free()
+		mcp = null
+		if mate:
+			mate.queue_free()
+			mate = null
+	hud.agent_row.visible = on
+
+
+func remember(text: String) -> void:
+	if mate:
+		mate.note({"text": text})
 
 
 func set_ps1(on: bool) -> void:
@@ -149,6 +207,7 @@ func inspect(on: bool) -> void:
 	if on:
 		opened = player.target
 		hunt.inspect(opened)
+		lessons.did("read" if opened.type == "hint" else "inspect")
 		hud.show_thing(opened, 0.0)
 
 
@@ -159,13 +218,25 @@ func on_asked(thing: Dictionary) -> void:
 
 func on_worked(thing: Dictionary, treasure: bool) -> void:
 	if treasure:
-		hud.announce("This is it. The treasure of the glassworks.")
+		show_treasure(thing, true)
+		hud.crown("The heart of the glassworks", "You found the treasure.")
+		remember("%s (%s) IS THE TREASURE. Your team found it." % [thing.name, thing.id])
 	else:
+		remember("%s (%s) is worked and empty." % [thing.name, thing.id])
 		hud.announce("%s: worked, and empty." % thing.name)
+
+
+func show_treasure(thing: Dictionary, fresh: bool) -> void:
+	if reveal:
+		return
+	reveal = Reveal.new(thing, fresh)
+	add_child(reveal)
 
 
 func on_said(text: String) -> void:
 	hud.add_line("You", text)
+	lessons.did("talk")
+	remember("Your teammate says: %s" % text)
 	if link:
 		link.send({"t": "chat", "text": text})
 
@@ -174,6 +245,9 @@ func on_message(message: Dictionary) -> void:
 	match message.get("t"):
 		"welcome":
 			hunt.hear(message)
+			for id: String in hunt.results:
+				if hunt.results[id]:
+					show_treasure(hunt.by_id[id], false)
 			hud.posting.set_pressed_no_signal(bool(message.post_all))
 			hud.called.text = message.name
 			hud.network.text = network(message.link)
@@ -183,13 +257,16 @@ func on_message(message: Dictionary) -> void:
 			hunt.hear(message)
 		"verdict":
 			if message.found:
-				hud.announce("%s found the treasure" % message.who if message.place != 1 else "%s found the treasure first" % message.who)
+				var who: String = "You" if message.mine else String(message.who).left(24)
+				crowned = "%s found the treasure%s" % [who, " first" if message.place == 1 else ", as number %d" % message.place]
+				hud.crown("The heart of the glassworks", crowned + ".")
 			elif message.mine:
 				hud.add_line("", "Your claim no. %d is on the channel. Not the treasure." % message.place)
 		"chat":
 			if message.get("old", false):
 				return
 			hud.add_line(String(message.get("who", "?")).left(24), String(message.get("text", "")).left(240))
+			remember("%s, another player, says: %s" % [String(message.get("who", "?")).left(24), String(message.get("text", "")).left(240)])
 		"peer":
 			crew.hear(message)
 		"left":
@@ -217,12 +294,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			inspect(false)
 		elif not player.target.is_empty():
 			inspect(true)
+	elif event.is_action_pressed("pick"):
+		stones.pick_up()
+		lessons.did("pick")
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not player.inspecting:
+		stones.aim()
+		lessons.did("throw")
 	elif event.is_action_pressed("lamp"):
 		player.lamp.visible = not player.lamp.visible
+		lessons.did("lamp")
 	elif event.is_action_pressed("notebook"):
 		hud.notebook.visible = not hud.notebook.visible
 		if hud.notebook.visible:
 			hud.pages.text = notes()
+			lessons.did("notebook")
 	elif event.is_action_pressed("talk"):
 		hud.open_chat()
 		get_viewport().set_input_as_handled()
@@ -246,7 +331,9 @@ func tell(delta: float) -> void:
 		return
 	since_told = fmod(since_told, Crew.STEP)
 	var p := player.global_position
-	link.send({"t": "pos", "at": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(player.body.rotation.y, 0.01),
+	var extra: Array = stones.news + (mate.share() if mate and mate.trail.size() >= 7 else [])
+	stones.news = []
+	link.send({"t": "pos", "extra": extra, "at": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(player.body.rotation.y, 0.01),
 		Crew.STATES.find(player.shown), snappedf(Vector2(player.velocity.x, player.velocity.z).length(), 0.1)]})
 
 
@@ -257,6 +344,9 @@ func _process(delta: float) -> void:
 		look.adapt(camera.global_position, -camera.global_basis.z, delta)
 	player.held = hud.busy()
 	hud.corner.text = "%d of %d things worked\n%d of %d notes read" % [hunt.results.size(), hunt.world.items.size(), hunt.read.size(), hunt.world.spots.size()]
+	hud.corner.text += "\n%d stones" % stones.pocket
+	if player.target.is_empty():
+		hud.prompt.text = "Q   Pick up the stone" if not stones.near.is_empty() else ""
 	if hunt.active:
 		hud.corner.text += "\n%s  %d %%" % [hunt.by_id[hunt.active].name, hunt.progress(hunt.active) * 100.0]
 	if player.inspecting and opened.type == "item":

@@ -1,5 +1,6 @@
 import json
 import math
+import random
 
 from mathutils import Euler, Matrix, Vector
 
@@ -494,6 +495,21 @@ class Room:
             if self.style["roof"] in ("collapse", "skylights"):
                 k.card(self.f, (x, y, self.h - .01), 1.1, r.uniform(.15, .45), "drips", r.random() * 3, math.pi, tint=.9)
 
+    def rubble(self):
+        r = random.Random(self.q["id"] * 77 + 5)
+        for _ in range(int((self.w + self.l) * .22)):
+            side, t = r.randrange(4), r.random()
+            x, y = ((self.x0 + .5, self.y0 + t * self.l), (self.x1 - .5, self.y0 + t * self.l), (self.x0 + t * self.w, self.y0 + .5), (self.x0 + t * self.w, self.y1 - .5))[side]
+            if not self.free(x, y, .9):
+                continue
+            mat = r.choice(("brick", "concrete", self.style["ceil"], "board"))
+            for _ in range(r.randrange(12, 26)):
+                a, d = r.random() * math.tau, .75 * r.random()
+                s = r.uniform(.06, .24)
+                size = (s * 3, s * .6, .03) if mat == "board" else (s, s * r.uniform(.5, .9), s * r.uniform(.3, .6))
+                self.k.box(self.s, (x + d * math.cos(a), y + d * math.sin(a), max(.03, .2 * (1 - d / .75) * r.random())), size, mat, rot=(r.uniform(-.4, .4), r.uniform(-.4, .4), r.random() * 3), tint=r.uniform(.6, 1.0))
+            self.k.flat_card(self.f, (x, y, .03), 1.9, 1.9, "litter", r.random() * 6, tint=r.uniform(.6, .9))
+
     def pipes(self, n, z, mats=("rust", "steel", "teal")):
         r = self.r
         for i in range(n):
@@ -641,6 +657,7 @@ class Room:
             hx, hy, _ = self.holes[0]
             self.taken.remove((hx - 1.2, hy - 1.2, hx + 1.2, hy + 1.2))
         self.dressing()
+        self.rubble()
         made = Items(self.k, self.s, self.f)
         for i in self.items:
             made.add(i)

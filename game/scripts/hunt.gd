@@ -8,6 +8,7 @@ const INKS := [Color(0.50, 0.05, 0.13), Color(0.06, 0.07, 0.09), Color(0.86, 0.8
 const PATCHES := [Color(0.72, 0.68, 0.58), Color(0.70, 0.52, 0.16), Color(0.09, 0.13, 0.12), Color(0.66, 0.72, 0.66)]
 
 signal asked(item: Dictionary)
+signal told(thing: Dictionary)
 signal worked(item: Dictionary, treasure: bool)
 signal learned(text: String)
 
@@ -81,6 +82,8 @@ func add_spot(spot: Dictionary, text: String) -> void:
 	var middle := at + (Vector3(0, 1.2, 0) if outdoor else Vector3.ZERO)
 	var thing := {"id": spot.id, "type": "hint", "low": middle - Vector3(0.5, 0.4, 0.5), "high": middle + Vector3(0.5, 0.4, 0.5),
 		"name": {"note": "Pinned note", "graffiti": "Graffiti", "tag": "Scrawl"}[spot.kind], "text": text, "room": world.rooms[spot.room].name}
+	if not outdoor:
+		thing.out = holder.basis.z.round()
 	things.append(thing)
 	by_id[spot.id] = thing
 
@@ -135,6 +138,7 @@ func inspect(thing: Dictionary) -> void:
 		if not read.has(thing.id):
 			read[thing.id] = true
 			learned.emit(thing.text)
+			told.emit(thing)
 	elif not results.has(thing.id):
 		asked.emit(thing)
 

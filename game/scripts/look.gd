@@ -22,6 +22,8 @@ var materials := {}
 var faces := {}
 var solids: Array[MeshInstance3D] = []
 var gate: Array = []
+var site: Array = []
+var woods: Woods
 var world: Dictionary
 var grade: ShaderMaterial
 var mood: Dictionary = Moods.NONE
@@ -62,6 +64,7 @@ static func bind_globals() -> void:
 	set_global("volume_size", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(info.amb[0], info.amb[1], info.amb[2]))
 	set_global("sun_color", RenderingServer.GLOBAL_VAR_TYPE_VEC3, SUN_COLOR)
 	set_global("sun_direction", RenderingServer.GLOBAL_VAR_TYPE_VEC3, SUN_DIRECTION.normalized())
+	set_global("site", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(-38, -91.3, 108.4, 32))
 	set_global("focus_low", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
 	set_global("focus_high", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
 	set_global("ps1", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0 if mode == "ps1" else 0.0)
@@ -78,6 +81,8 @@ func _ready() -> void:
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/slots.json"))
 	slots = map.parts
 	gate = map.gate
+	site = map.site
+	RenderingServer.global_shader_parameter_set("site", Vector4(site[0], -site[3], site[2], -site[1]))
 	for part: String in slots:
 		var r: Variant = slots[part].room
 		if r != null and not rooms.has(r):
@@ -127,6 +132,8 @@ func make_material(part: String, kind: String) -> ShaderMaterial:
 	var texture: Texture2D = load("res://textures/%s.png" % kind)
 	if kind == "panes":
 		material.shader = load("res://shaders/pane.gdshader")
+	elif kind == "glass":
+		material.shader = load("res://shaders/glass.gdshader")
 	elif kind in LEAVES:
 		material.shader = load("res://shaders/leaf.gdshader")
 		material.set_shader_parameter("translucency", 0.65 if kind in SWAY else 0.0)
@@ -162,6 +169,27 @@ func realtime_material(kind: String) -> StandardMaterial3D:
 		material.backlight_enabled = true
 		material.backlight = Color(0.8, 0.8, 0.7)
 	return material
+
+
+func add_motes() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 7
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = true
+	many.mesh = QuadMesh.new()
+	many.instance_count = 900
+	for i in many.instance_count:
+		many.set_instance_transform(i, Transform3D())
+		many.set_instance_custom_data(i, Color(random.randf(), random.randf(), random.randf(), random.randf()))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = many
+	node.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000))
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/mote.gdshader")
+	node.material_override = material
+	add_child(node)
 
 
 func add_sun() -> void:
@@ -229,6 +257,7 @@ func add_air() -> void:
 	material.render_priority = 100
 	material.set_shader_parameter("blue_noise", load("res://textures/bluenoise.png"))
 	air = material
+	add_motes()
 	quad.material_override = material
 	add_child(quad)
 
@@ -239,6 +268,14 @@ func surface_kind(part: String, face: int) -> String:
 		if face < ends[i]:
 			return slots[part].materials[i]
 	return ""
+
+
+func edge() -> Rect2:
+	return Rect2(site[0], -site[3], site[2] - site[0], site[3] - site[1]).grow(62.0)
+
+
+func deep(p: Vector3) -> float:
+	return smoothstep(2.0, 20.0, maxf(maxf(site[0] - p.x, p.x - site[2]), maxf(-site[3] - p.z, p.z + site[1])))
 
 
 func indoors(p: Vector3) -> bool:
@@ -263,8 +300,12 @@ func eyes(eye: Vector3, ahead: Vector3) -> float:
 	return clampf(pow(USUAL / exp(sum / 4.0), 0.38), 0.9, 2.1)
 
 
+func fitting(eye: Vector3, ahead: Vector3) -> float:
+	return INSIDE * eyes(eye, ahead) if indoors(eye) else lerpf(OUTSIDE, 1.75, deep(eye))
+
+
 func adapt(eye: Vector3, ahead: Vector3, delta: float) -> void:
-	var target := INSIDE * eyes(eye, ahead) if indoors(eye) else OUTSIDE
+	var target := fitting(eye, ahead)
 	exposure = lerpf(exposure, target, 1.0 - exp(-delta * 1.6))
 	if world and grade:
 		mood = Moods.blend(mood, Moods.at(world, eye), 1.0 - exp(-delta * 2.2))

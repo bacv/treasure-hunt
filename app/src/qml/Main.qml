@@ -14,8 +14,8 @@ Rectangle {
 
     function show(value) {
         const state = JSON.parse(value);
-        root.status = state.game;
-        root.network = state.hunt ? `Network ${state.hunt.link}, ${state.hunt.peers} other players, ${state.hunt.worked} items worked` : "";
+        root.status = state.game.startsWith("running on ") ? `Open in its own window, drawn by ${state.game.slice(11)}` : state.game;
+        root.network = state.hunt ? `Network: ${state.hunt.link}. Other players: ${state.hunt.peers}. Things worked: ${state.hunt.worked}.` : "";
     }
 
     color: Theme.palette.background
@@ -36,18 +36,43 @@ Rectangle {
         onTriggered: logos.watch(root.backend.refresh(), root.show, error => root.status = error)
     }
 
+    Image {
+        anchors.fill: parent
+        source: Qt.resolvedUrl("cover.jpg")
+        fillMode: Image.PreserveAspectCrop
+    }
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0.0; color: "#e60b0f0c" }
+            GradientStop { position: 0.45; color: "#990b0f0c" }
+            GradientStop { position: 1.0; color: "#000b0f0c" }
+        }
+    }
+
     ColumnLayout {
-        anchors.centerIn: parent
+        anchors.left: parent.left
+        anchors.leftMargin: Math.max(32, parent.width * 0.07)
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(440, parent.width - 64)
         spacing: Theme.spacing.large
 
         LogosText {
-            Layout.alignment: Qt.AlignHCenter
             text: "Glassworks"
-            font.pixelSize: 40
+            color: "#f2e6c8"
+            font.pixelSize: 52
+        }
+        LogosText {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: "#d8d2bf"
+            font.pixelSize: 16
+            text: "One thing in this abandoned glass factory hides a treasure. A few of the notes on its walls describe it. Search alone or with everyone else who is inside right now."
         }
         LogosButton {
             objectName: "play"
-            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: 180
             text: "Play"
             variant: LogosButton.Variant.Primary
             enabled: root.ready
@@ -55,12 +80,14 @@ Rectangle {
         }
         LogosText {
             objectName: "status"
-            Layout.alignment: Qt.AlignHCenter
+            color: "#d8d2bf"
             text: root.status
         }
         LogosText {
             objectName: "network"
-            Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: "#d8d2bf"
             text: root.network
         }
     }

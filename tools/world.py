@@ -1,5 +1,6 @@
 import json
 import math
+import random
 import os
 import sys
 from pathlib import Path
@@ -10,6 +11,7 @@ from mathutils import Euler, Matrix, Vector
 sys.path.insert(0, str(Path(__file__).parent))
 import rooms
 from items import Items
+import land
 from kit import Kit, make_materials
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -452,28 +454,50 @@ GATE = gate()
 
 
 def height(x, y):
-    d = max(0, SITE[0] + 6 - x, x - SITE[2] + 6, SITE[1] + 6 - y, y - SITE[3] + 6)
     near = min((max(q["x0"] - x, x - q["x1"], q["y0"] - y, y - q["y1"], 0) for q in INDOOR), default=9)
     bump = .10 * math.sin(x * .6) * math.cos(y * .45) + .02 * math.sin(x * 1.7 + y)
     on = YARD["x0"] < x < YARD["x1"] and YARD["y0"] < y < YARD["y1"]
-    return bump * min(1, near / 4) * (.25 if on else 1) + .012 * d * d - .05
+    return land.carve(bump * min(1, near / 4) * (.25 if on else 1) + land.roll(x, y, SITE) - .05, x, y)
+
+
+GAPS = ((SITE[0], -16.8, 3.2), (SITE[0], land.creek(SITE[0]), 4.5), (SITE[2], land.creek(SITE[2]), 4.5), (SITE[0], 80, 3.4), (30, SITE[1], 3.0), (60, SITE[3], 3.4), (SITE[2], 40, 3.4))
+
+
+def camp(x, y, pad):
+    return min(math.hypot(x - q[0], y - q[1]) for q in (land.CHILL, land.TENT)) < pad
 
 
 def outside():
     c = 2.0
     pad = 26
+    state = r.getstate()
     xs = range(int((SITE[0] - pad) // c), int((SITE[2] + pad) // c) + 1)
     ys = range(int((SITE[1] - pad) // c), int((SITE[3] + pad) // c) + 1)
     ty = YARD["y0"] + 3.2
     end = X1 + 5
+    k.mute = True
     for i in xs:
         for j in ys:
             x, y = i * c, j * c
             if any(q["x0"] < x and x + c < q["x1"] and q["y0"] < y and y + c < q["y1"] for q in INDOOR):
                 continue
-            pts = [(x + a, y + b, height(x + a, y + b)) for a, b in ((0, 0), (c, 0), (c, c), (0, c))]
-            m = "gravel" if abs(y + 1 - ty) < 3 and x < end else "ground"
-            k.face(GROUND, pts, [(p[0] / 3, p[1] / 3) for p in pts], m, r.uniform(.94, 1.06))
+            r.uniform(.94, 1.06)
+    k.mute = False
+    own = random.Random(5)
+    for i in range(int((SITE[0] - 8) // c), int((SITE[2] + 8) // c) + 1):
+        for j in range(int((SITE[1] - 8) // c), int((SITE[3] + 8) // c) + 1):
+            x, y = i * c, j * c
+            if any(q["x0"] < x and x + c < q["x1"] and q["y0"] < y and y + c < q["y1"] for q in INDOOR):
+                continue
+            n = 3 if abs(y + 1 - land.creek(x + 1)) < 5 else 1
+            for u in range(n):
+                for v in range(n):
+                    e = c / n
+                    px, py = x + u * e, y + v * e
+                    pts = [(px + a, py + b, height(px + a, py + b)) for a, b in ((0, 0), (e, 0), (e, e), (0, e))]
+                    wet = land.creek_distance(px + e / 2, py + e / 2) < 1.9
+                    m = "gravel" if wet or abs(y + 1 - ty) < 3 and x < end else "ground"
+                    k.face(GROUND, pts, [(p[0] / 3, p[1] / 3) for p in pts], m, own.uniform(.94, 1.06) * (.6 if wet else 1))
     for x in range(-4, 6):
         k.box(O, (x * 4.4, -12.0, -.13), (4.36, 3.0, .3), "cement", rot=(r.uniform(-.008, .008), r.uniform(-.008, .008), 0), tint=r.uniform(.85, 1.05))
     gx, gy = GATE["x"], FIRST["y0"]
@@ -508,11 +532,13 @@ def fence():
             p, q = a.lerp(b, i / n), a.lerp(b, (i + 1) / n)
             m = (p + q) / 2
             yaw = math.atan2(q.y - p.y, q.x - p.x)
+            k.mute = any(math.hypot(m.x - g[0], m.y - g[1]) < g[2] for g in GAPS)
             k.box(O, (m.x, m.y, height(m.x, m.y) + .85), (2.5, .05, 1.8), "board", rot=(r.uniform(-.05, .05), r.uniform(-.015, .015), yaw), tint=r.uniform(.45, .75))
             for _ in range(2):
                 e = p.lerp(q, r.random())
                 k.card(WILD, (e.x + r.uniform(-.7, .7), e.y + r.uniform(-.7, .7), height(e.x, e.y) + r.uniform(.3, 1.3)), 2.3, 2.1, "leaves", r.random() * 6, r.uniform(-.5, .5), base=False, tint=r.uniform(.6, 1.0))
             k.box(O, (p.x, p.y, height(p.x, p.y) + .95), (.12, .12, 2.0), "wood", rot=(0, 0, yaw))
+    k.mute = False
 
 
 def forest():
@@ -522,14 +548,20 @@ def forest():
         x, y = r.uniform(x0 - 20, x1 + 20), r.uniform(y0 - 20, y1 + 20)
         out = max(x0 - x, x - x1, y0 - y, y - y1)
         if 1.5 < out < 18:
+            near = 1.5 + (out - 1.5) * .28
+            x, y = (x0 - near if x < x0 else x1 + near if x > x1 else x), (y0 - near if y < y0 else y1 + near if y > y1 else y)
+            k.mute = land.creek_distance(x, y) < 3 or any(math.hypot(x - g[0], y - g[1]) < g[2] + 1 for g in GAPS)
             tree(x, y, r.uniform(9, 14), r.uniform(.18, .28), r.uniform(2.4, 3.6), 13)
+            k.mute = False
             n += 1
     n = 0
     for _ in range(4000):
         x, y = r.uniform(x0 + 2, x1 - 2), r.uniform(y0 + 2, y1 - 2)
         if n == 40 or built(x, y, 2.6) or (y0 + 8 < y < -9.5 and x < GATE["x"] + 20 and r.random() < .93) or math.hypot(x - GATE["x"], y - GATE["y"]) < 11 or not clear(x, y, 1.0):
             continue
+        k.mute = land.creek_distance(x, y) < 3 or camp(x, y, 4.5)
         tree(x, y, r.uniform(7, 12), r.uniform(.15, .25), r.uniform(1.9, 2.9), 15)
+        k.mute = False
         n += 1
 
 
@@ -546,9 +578,11 @@ def meadow(gx, gy):
         if built(x, y, .45) or (on_slab and r.random() < .97) or (rail and r.random() < .9) or not clear(x, y, .05):
             continue
         s = r.uniform(.45, 1.2) * (.7 if y > y1 - 14 or walked else 1)
+        k.mute = land.creek_distance(x, y) < 1.8 or camp(x, y, 2.6)
         k.card(WILD, (x, y, height(x, y) - .04), s * 1.3, s, "grass" if r.random() < .88 else "fern", r.random() * 3, r.uniform(-.15, .15), tint=r.uniform(.75, 1.15))
         if walked:
             k.card(WILD, (x, y, height(x, y) - .04), s * 1.3, s, "grass" if r.random() < .88 else "fern", r.random() * 3 + 1.5, r.uniform(-.15, .15), tint=r.uniform(.75, 1.15))
+    k.mute = False
     for _ in range(90):
         x, y = r.uniform(-22, 30), r.uniform(-14.4, -13.4)
         if clear(x, y, .8):
@@ -652,6 +686,16 @@ for q in INDOOR[1:]:
     layout.append(rooms.Room(k, plan, q, plant, tree).build())
 layout += [dict(group=GROUND, room=None, portals=[]), dict(group=O, room=None, portals=[])]
 
+k.r = random.Random(1234)
+site = land.Camp(k, O, WILD, height)
+site.workers()
+site.hobo()
+site.banks(SITE[0] - 7, SITE[2] + 7, height)
+old = r
+r = k.r
+tree(land.CHILL[0] - 3.4, land.CHILL[1] + 2.0, 9.5, .26, 3.4, 26)
+tree(land.TENT[0] + 3.4, land.TENT[1] + 2.6, 11, .3, 3.2, 22)
+r = old
 obs = k.build(make_materials(ROOT / "game/textures"))
 
 
