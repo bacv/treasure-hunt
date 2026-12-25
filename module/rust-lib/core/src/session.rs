@@ -65,6 +65,7 @@ pub struct Session {
     inner: Mutex<Inner>,
     work: Mutex<Work>,
     wake: Condvar,
+    saving: Mutex<()>,
     network: Sender<Packet>,
     store: PathBuf,
 }
@@ -208,6 +209,7 @@ impl Session {
                 ..Work::default()
             }),
             wake: Condvar::new(),
+            saving: Mutex::new(()),
             network,
             store,
         });
@@ -544,6 +546,7 @@ impl Session {
     }
 
     fn save(&self) {
+        let _saving = lock(&self.saving);
         let done: BTreeMap<String, String> = lock(&self.work)
             .done
             .iter()

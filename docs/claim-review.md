@@ -140,6 +140,9 @@ be mined. The steps are not time: every queued claim adds one, so 36 s can shrin
 
 ### 6. Medium: two saves at once can leave a broken progress file, which is then read as empty
 
+Fixed on `k-op1/save-race`: saves of one session take turns, so an older state cannot overwrite a newer one either. Still
+open: a file that does not parse is read as empty progress without a message.
+
 All threads write the same temporary file without a lock. A file that does not parse becomes empty progress without a
 message. No money is lost.
 
