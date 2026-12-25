@@ -28,7 +28,7 @@ because its money is spent. Nothing is paid again by itself, but a player who cl
 
 ## Unrun, check before merging
 
-State on 2026-12-25 with the fixes of a third review. The core tests (99, with 7
+State on 2026-12-25 with the fixes of a third review. The core tests (103, with 7
 ignored), the Godot generation and solvability tests and the walk check pass on this machine. Not run:
 
 - Anything on a chain with the fixes after a385685, including `tests/live_chain.rs`, which is ignored without a local
@@ -52,7 +52,7 @@ Each test asserts the safe behaviour. Those of open findings are marked ignored 
     cargo test --offline --no-fail-fast
     cargo test --offline --no-fail-fast -- --ignored
 
-On 2026-12-25 the normal run passed: 99 tests, and 7 ignored. Three of those are open findings, and
+On 2026-12-25 the normal run passed: 103 tests, and 7 ignored. Three of those are open findings, and
 `tests/live_chain.rs` needs a local chain. A fix should remove the `ignore` line of its test.
 
 ## Findings, worst first
@@ -163,6 +163,11 @@ Stand-in chain only. Tests: `tests/review_third.rs`.
   the payment (`get_blocks`) and looks for the claim itself. Found means final, not found in all of them means not sent,
   and no answer means wait. Checked on a local chain with a rival who inscribes on top, and through the packaged module.
   The "never landed" case ran on the stand-in chain only.
+- Fixed: the slot from which those blocks are read was not saved with the payment but at the next look, and then as the
+  last 120 slots. A game closed right after paying, or with a payments file from before that fix, missed a claim mined
+  earlier, said "not sent", and claiming again paid a second fee. Now the slot is saved with the payment. A record
+  without it is searched from slot 0, up to 3,000 slots a look, which takes long on an old chain, and later claims wait.
+  Stand-in chain only. Test: `tests/review_start.rs`.
 
 ### 4. Fixed, was high: claims that took no work delayed the winner's verdict
 
