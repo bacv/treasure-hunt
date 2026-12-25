@@ -38,10 +38,10 @@ const SIDE_WORDS := {
 	"where the sun sets": ["x", -1],
 	"farther from the north star": ["z", 1],
 	"nearer the north star": ["z", -1],
-	"east half, away from the sunset": ["x", 1],
-	"west half, toward the sunset": ["x", -1],
-	"south half, toward the sun": ["z", 1],
-	"north half, away from the sun": ["z", -1]
+	"east half of its room, away from the sunset": ["x", 1],
+	"west half of its room, toward the sunset": ["x", -1],
+	"south half of its room, toward the sun": ["z", 1],
+	"north half of its room, away from the sun": ["z", -1]
 }
 const COUNT_WORDS := {
 	"from the west": ["x", ""],
@@ -320,8 +320,8 @@ func clue_lines() -> Array:
 		out.append("Treasure: seek %s." % riddle)
 	for riddle in kind_words:
 		out.append("Treasure: find %s." % riddle)
-	for side in ["east half, away from the sunset", "west half, toward the sunset", "south half, toward the sun", "north half, away from the sun"]:
-		out.append("Treasure: %s of its room." % side)
+	for side in ["east half of its room, away from the sunset", "west half of its room, toward the sunset", "south half of its room, toward the sun", "north half of its room, away from the sun"]:
+		out.append("Treasure: %s." % side)
 	for way in Hints.COUNTS:
 		out.append("Treasure: 8 alike there. %s, take number 8." % way.text)
 	return out

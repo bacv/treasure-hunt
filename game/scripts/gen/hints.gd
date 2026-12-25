@@ -192,10 +192,10 @@ static func build(world: Dictionary, treasure_id: String, secret: String) -> Dic
 	var alike := candidates(world, clues)
 	if not unsure(world, target, 0):
 		var east := half(world, target, 0)
-		clues.append({"on": "east", "value": east, "text": "Treasure: %s of its room." % ("east half, away from the sunset" if east == 1 else "west half, toward the sunset")})
+		clues.append({"on": "east", "value": east, "text": "Treasure: %s." % ("east half of its room, away from the sunset" if east == 1 else "west half of its room, toward the sunset")})
 	if not unsure(world, target, 1):
 		var south := half(world, target, 1)
-		clues.append({"on": "south", "value": south, "text": "Treasure: %s of its room." % ("south half, toward the sun" if south == 1 else "north half, away from the sun")})
+		clues.append({"on": "south", "value": south, "text": "Treasure: %s." % ("south half of its room, toward the sun" if south == 1 else "north half of its room, away from the sun")})
 	if alike.size() > 1:
 		var twins: Array = world.items.filter(func(item): return item.id in alike and item.id != treasure_id)
 		var last := ordinal(target, twins)
