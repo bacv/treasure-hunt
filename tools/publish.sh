@@ -12,7 +12,10 @@ for name in secret organiser; do
 done
 HUNT_SECRET=$(< "$keys/secret") godot --headless --path game --script ../tools/publish.gd -- "$PWD/.work/answer"
 mapfile -t lines < .work/answer
-"$CLI" announce "$(< "$keys/organiser")" "${lines[0]}" "${lines[1]}" "${lines[2]}" "$mem" "$steps" "${lines[@]:3}" > .work/announcement
+"$CLI" announce "$(< "$keys/organiser")" "${lines[0]}" "${lines[1]}" "${lines[2]}" "$mem" "$steps" "${lines[@]:3}" > .work/both
+sed -n 1p .work/both > .work/announcement
+sed -n 2p .work/both > "$keys/answer.json"
+rm .work/both
 size=$(stat -c %s .work/announcement 2>/dev/null || stat -f %z .work/announcement)
 if ((size > 4097)); then
   echo "the announcement is $size bytes, the limit is 4096" >&2

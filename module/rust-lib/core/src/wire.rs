@@ -53,6 +53,8 @@ pub enum Body {
         key: String,
         found: bool,
         place: u32,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        salt: String,
     },
 }
 

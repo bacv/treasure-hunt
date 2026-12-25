@@ -8,12 +8,12 @@ const ALL := [
 	["notebook", "Press Tab to open the notebook with everything the team has read."],
 	["jump", "Press Space to jump."],
 	["climb", "Jump at a crate, a bench or a window sill to climb onto it. There is also a ladder in the Furnace Hall."],
-	["inspect", "Stand before a thing and press E. The computer then works on it with one core for about ten seconds, and shows whether it hides the treasure. The work goes on while you walk away."],
+	["inspect", "Stand before a thing and press E. The computer then works on it with one core for about ten seconds. Without this work nobody can claim it. The work goes on while you walk away."],
 	["lamp", "Press F for the hand lamp. Some corners are dark."],
 	["pick", "Press Q beside a stone on the floor to pick it up. You can hold six."],
 	["throw", "Click the left mouse button to throw a stone. Every window pane breaks, and all players see and hear it."],
 	["talk", "Press T, type and press Enter to talk. You hear it, and so does everyone in the factory."],
-	["post", "In the menu (Esc) you can choose to post your work. Then the results of all things you worked on are sent as claims, never only some of them."],
+	["claim", "After a thing is worked, press C on its sheet, or open the notebook with Tab and tick what to claim: some, all or none. Every claim costs gas. Only a claim shows whether it was the treasure."],
 ]
 const STORY := """Glassworks is a treasure hunt for several people in an abandoned glass factory, with an old forest around it.
 
@@ -21,11 +21,11 @@ THE GOAL. One of the 217 things in the factory hides the treasure, the heart of 
 
 THE CLUES. There are 30 notes, graffiti and scrawls on the walls. About six are true and describe the thing: the room it is in, what kind of thing it is, its colour, the chalk mark on it, and in which half of the room it stands. They are riddles. The rest are nonsense, left by workers. Several true clues together leave only one thing. The sun rises in the east; now, late in the afternoon, it stands in the south-west.
 
-THE WORK. Nobody can tell from outside whether a thing hides the treasure, and the program does not know it either. Inspecting a thing starts a calculation that takes one processor core about ten seconds or more. Only the result shows it. So reading the clues saves time against working through all 217 things.
+THE WORK. Before a thing can be claimed, the player's computer must work on it: a calculation on one processor core for about ten seconds or more, started by inspecting the thing. The work does not show whether the thing is the treasure. It only makes a claim possible.
 
-THE CLAIMS. The result of the work is a key. A player who has it can sign a claim that nobody can copy. A player posts the claims for all things they worked on, or for none, so failed tries are visible too. The switch is in the menu and is off at first.
+THE CLAIMS. A claim says: I think this is the treasure. The player chooses which worked things to claim: some, all or none. Every claim costs gas, the fee for writing on the blockchain. Someone who claims everything can lose more than they win, so the clues are worth money. Only after a claim is on the channel does the organiser's answer come: the treasure, or not. The organiser has fixed the answer before the hunt, sealed, so it cannot be changed later. Nobody can copy another player's claim.
 
-LOGOS. The game starts from Logos Basecamp, an app that runs small programs called modules on your own computer. There is no game server. Positions, chat and claims travel between the players through Logos messaging. Claims are meant to be written to a channel on the Logos blockchain, where everyone can check them; that last step is still being built.
+LOGOS. The game starts from Logos Basecamp, an app that runs small programs called modules on your own computer. There is no game server. Positions, chat and claims travel between the players through Logos messaging. Claims are written to a channel on the Logos blockchain, where everyone can check them. In this early version that last step is still being built, and claims cost nothing yet.
 
 THE PLACE. The Furnace Hall is in the west, twelve more rooms are to the east and north, and a yard with rails and a creek is to the south. Workers left a table by the creek. Someone has put up a tent in the far north-west corner. The forest beyond the fence is dark, and nothing of the hunt is hidden there."""
 

@@ -38,8 +38,9 @@ The look depends on light, so light is computed offline by a path tracer and onl
 Baking needs the geometry in advance, so there are two layers:
 
 1. The building, its machines, plants and all items are generated from the world seed at build time, then baked.
-2. The hunt is a small signed file, `game/hunt.json`: the texts of the notes, the settings of the work, and the public key
-   that belongs to the treasure. It decides which item is the treasure, but does not say which.
+2. The hunt is a small signed file, `game/hunt.json`: the texts of the notes, the settings of the work, and a sealed
+   answer (a salted hash). It fixes which item is the treasure, but does not say which, and nobody can test a guess
+   against it at home.
 
 Every player has the same package, so everyone sees the same building. A new hunt needs a new `hunt.json`, made with
 `tools/publish.sh`, and no new bake. A new building needs a new bake and a new release.
@@ -47,15 +48,27 @@ Every player has the same package, so everyone sees the same building. A new hun
 
 ## Work, claims and cheating
 
-- Inspecting an item starts Argon2 on one core: 32 MiB, 400 steps, about 10 s. The result is a signing key. For the
-  treasure, the public part of that key is the one in `hunt.json`. For all others it is not.
+- Inspecting an item starts Argon2 on one core: 32 MiB, 400 steps, about 10 s. The result is a signing key. Without it
+  nobody can claim the item. The work does not show whether the item is the treasure.
 - A claim is signed with that key over the player's own key, so a claim cannot be copied by another player.
-- Players post the claims of all items they worked on, or none. The switch is in the menu and is off at first.
-- **What a cheater can do:** the item list follows from the public seed, so a program can work through all 217 items without
-  walking or reading, in about 40 minutes on one core at 11 s each, or faster on several. The one-core limit binds our game,
-  not a modified one. Notes make an honest player faster than that, they do not stop the program.
-- A stronger rule would need a server or the organiser to reveal parts of the hunt over time.
-- Nobody can prove that a player worked on an item and hid it. "All or none" is a rule of our game, not of the channel.
+- **The player chooses what to claim: some, all or none.** Every claim costs gas. Someone who claims everything can lose
+  more than the prize, so a good guess from the notes is worth money.
+- The answer comes only after the claim: the organiser signs a verdict. A winning verdict opens the sealed answer from
+  `hunt.json`, so every player can check that the treasure was fixed before the hunt.
+
+What the design does not solve:
+
+- **A program can do the work for all 217 items** without walking or reading, in about 40 minutes on one core at 11 s each.
+  That alone gains nothing, because it still does not know which one to claim. Claiming one after the other until it wins
+  takes 109 claims on average. So the prize should be well below 109 times the gas of a claim.
+- **The notes come from tables in the source**, so a program can also solve the riddles and claim once. Gas does not stop
+  that. Handwritten notes for a real hunt would.
+- **Wrong claims help everybody.** They are public, so a player who worked on the same item learns for free that it is empty.
+- **The organiser knows the answer** and could tell a friend. They could also answer "not the treasure" to a right claim.
+  Publishing the salt when the hunt ends makes that visible.
+
+**Not true yet:** in the current relay the organiser pays for all claims, so a claim costs the player nothing. How the
+player pays is open, see `docs/logos.md`.
 
 ## Presence and chat
 

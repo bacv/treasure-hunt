@@ -12,7 +12,10 @@ Work is on `master`. `world` is the same commit.
   guide over MCP, an old forest with a creek and two camps. The user wants features first and polish later.
 
 ## Doing
-- k-op2: the relay from the claims topic to a local chain. Written, not pushed yet, two load checks failed.
+- Rule from the user: the player chooses what to claim, because claims cost gas. The answer comes only after the claim. Done
+  in the game and the Rust core.
+- k-op2: the relay from the claims topic to a local chain. Pushed, two load checks fail, and it needs the new rule. Who pays
+  for a claim is open: today it is the organiser.
 - k-fb1: frame times with the forest on an Intel HD 4600.
 
 ## Next

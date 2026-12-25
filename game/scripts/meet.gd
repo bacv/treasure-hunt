@@ -53,7 +53,7 @@ func run() -> void:
 	var crate: Dictionary = main.hunt.by_hash[main.hunt.world.items[3 if role == "Ada" else 4].hash]
 	main.hunt.inspect(crate)
 	check("works an item", await until(func() -> bool: return main.hunt.results.has(crate.id), 120.0), main.hunt.results)
-	main.link.send({"t": "post_all", "on": true})
+	main.claim([crate.id])
 	if main.argument("board"):
 		check("sees the claim on the board", await until(func() -> bool: return main.hud.log_box.get_children().any(func(l: Label) -> bool: return "is on the channel" in l.text), 30.0), main.hud.log_box.get_child_count())
 	DirAccess.make_dir_recursive_absolute(main.argument("out"))

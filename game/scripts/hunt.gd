@@ -9,7 +9,8 @@ const PATCHES := [Color(0.72, 0.68, 0.58), Color(0.70, 0.52, 0.16), Color(0.09, 
 
 signal asked(item: Dictionary)
 signal told(thing: Dictionary)
-signal worked(item: Dictionary, treasure: bool)
+signal worked(item: Dictionary)
+signal judged(item: Dictionary, treasure: bool)
 signal learned(text: String)
 
 var world: Dictionary
@@ -152,7 +153,7 @@ func hear(message: Dictionary) -> void:
 		"welcome":
 			for one: Dictionary in message.done:
 				if by_hash.has(one.item):
-					results[by_hash[one.item].id] = bool(one.treasure)
+					results[by_hash[one.item].id] = String(one.state)
 		"work":
 			if by_hash.has(message.item):
 				active = by_hash[message.item].id
@@ -160,6 +161,14 @@ func hear(message: Dictionary) -> void:
 		"done":
 			if by_hash.has(message.item):
 				var thing: Dictionary = by_hash[message.item]
-				results[thing.id] = bool(message.treasure)
+				results[thing.id] = String(message.state)
 				active = ""
-				worked.emit(thing, results[thing.id])
+				worked.emit(thing)
+		"sent":
+			if by_hash.has(message.item):
+				results[by_hash[message.item].id] = "sent"
+		"verdict":
+			if message.get("item") is String and by_hash.has(message.item):
+				var thing: Dictionary = by_hash[message.item]
+				results[thing.id] = "treasure" if message.found else "empty"
+				judged.emit(thing, bool(message.found))

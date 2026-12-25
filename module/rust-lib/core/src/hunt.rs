@@ -1,6 +1,7 @@
 use crate::wire::{self, Body, PowParams};
 use argon2::{Algorithm, Argon2, Block, Params, Version};
 use ed25519_dalek::{Signer, SigningKey};
+use serde::{Deserialize, Serialize};
 
 pub const DEFAULT_POW: PowParams = PowParams {
     mem_kib: 32 * 1024,
@@ -20,7 +21,29 @@ pub struct Hunt {
 pub struct Claim {
     pub player: String,
     pub key: String,
-    pub found: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Answer {
+    pub salt: String,
+    pub key: String,
+}
+
+impl Answer {
+    pub fn commitment(&self) -> String {
+        hex::encode(wire::tagged(
+            b"glassworks/treasure/v2",
+            &[self.salt.as_bytes(), self.key.as_bytes()],
+        ))
+    }
+
+    pub fn fits(&self, hunt: &Hunt) -> bool {
+        self.salt.len() >= 32 && self.commitment() == hunt.treasure
+    }
+
+    pub fn wins(&self, claim: &Claim) -> bool {
+        self.key == claim.key
+    }
 }
 
 pub fn item_hash(world: &str, seed: &str, item: &str) -> [u8; 32] {
@@ -120,8 +143,7 @@ impl Hunt {
         if world != self.world || !wire::verify_hex(&key, &claim_message(&world, &player), &proof) {
             return None;
         }
-        let found = key == self.treasure;
-        Some(Claim { player, key, found })
+        Some(Claim { player, key })
     }
 }
 
@@ -138,12 +160,19 @@ mod tests {
         work(item_hash("w", "s", item), &FAST, |_| true).unwrap()
     }
 
+    fn answer() -> Answer {
+        Answer {
+            salt: "5a".repeat(32),
+            key: wire::public_hex(&item_key(&solve("vase"))),
+        }
+    }
+
     fn hunt() -> Hunt {
         Hunt {
             world: "w".into(),
             seed: "s".into(),
             pow: FAST,
-            treasure: wire::public_hex(&item_key(&solve("vase"))),
+            treasure: answer().commitment(),
             hints: vec!["under glass".into()],
         }
     }
@@ -178,8 +207,21 @@ mod tests {
         let hunt = hunt();
         let right = claim("w", &player(1), &solve("vase"));
         let wrong = claim("w", &player(1), &solve("crate"));
-        assert!(hunt.judge(&right).unwrap().found);
-        assert!(!hunt.judge(&wrong).unwrap().found);
+        assert!(answer().fits(&hunt));
+        assert!(answer().wins(&hunt.judge(&right).unwrap()));
+        assert!(!answer().wins(&hunt.judge(&wrong).unwrap()));
+    }
+
+    #[test]
+    fn the_hunt_and_the_work_together_do_not_show_the_treasure() {
+        let hunt = hunt();
+        let key = wire::public_hex(&item_key(&solve("vase")));
+        assert!(!String::from_utf8(hunt.seal(&player(9))).unwrap().contains(&key));
+        let guess = Answer {
+            salt: String::new(),
+            key,
+        };
+        assert!(!guess.fits(&hunt));
     }
 
     #[test]
