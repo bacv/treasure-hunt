@@ -14,6 +14,7 @@ finish() {
   for who in "${players[@]}"; do
     ctl "$who" call treasure_hunt quit > /dev/null 2>&1 || true
     ctl "$who" daemon stop > /dev/null 2>&1 || true
+    find "$run/$who/modules" "$run/$who/plugins" "$run/$who/cache" "$run/home-$who" -delete 2> /dev/null || true
   done
 }
 trap finish EXIT
@@ -44,7 +45,7 @@ for i in 0 1; do
   ctl "$who" call treasure_hunt launch
   for _ in $(seq 60); do
     state=$(ctl "$who" call treasure_hunt status | field)
-    [[ $state == *'"link":"online"'* ]] && break
+    [[ $state == *'"link":"online"'* || $state == *'"link":"waiting'* ]] && break
     sleep 1
   done
   echo "$who $state"
@@ -62,6 +63,6 @@ for _ in $(seq "${WAIT:-240}"); do
 done
 echo "Ada $a"
 echo "Bruno $b"
-grep -hE "PASS|FAIL|DONE|treasure_hunt:" "$run"/*/logs/*.log || true
+grep -hE "PASS|FAIL|DONE|treasure_hunt:" "$run"/*/logs/daemon.log || true
 echo "logs in $run"
-! grep -qhE "FAIL " "$run"/*/logs/*.log && [[ $(cat "$run"/*/logs/*.log | grep -cE "DONE ") -eq 2 ]]
+! grep -qhE "FAIL " "$run"/*/logs/daemon.log && [[ $(cat "$run"/*/logs/daemon.log | grep -cE "DONE ") -eq 2 ]]

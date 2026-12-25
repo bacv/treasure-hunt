@@ -8,7 +8,7 @@
 
   inputs = {
     logos-module-builder.url = "github:logos-co/logos-module-builder";
-    delivery_module.url = "github:logos-co/logos-delivery-module/6fa2014c7d98e0d564f2c0b37a988046cf3cf288";
+    delivery_module.url = "github:logos-co/logos-delivery-module/c35b100c7837d4ba4b4b324097fd28bbe70ac2ca";
   };
 
   outputs = inputs@{ logos-module-builder, ... }:

@@ -43,6 +43,8 @@ func hear(message: Dictionary) -> void:
 		people[id].body.position = path[0].at
 		joined.emit(people[id].name)
 	var who: Dictionary = people[id]
+	who.name = String(message.get("name", who.name)).left(24)
+	who.tag.text = who.name
 	who.queue.append_array(path)
 	while who.queue.size() > 24:
 		who.from = who.queue.pop_front()
@@ -62,7 +64,7 @@ func welcome(id: String, called: String) -> Dictionary:
 	tag.modulate = Color(0.95, 0.93, 0.86)
 	tag.visibility_range_end = 26.0
 	body.add_child(tag)
-	return {"body": body, "name": called, "from": {}, "queue": [] as Array[Dictionary], "along": 0.0, "quiet": 0.0}
+	return {"body": body, "tag": tag, "name": called, "from": {}, "queue": [] as Array[Dictionary], "along": 0.0, "quiet": 0.0}
 
 
 func leave(id: String) -> void:

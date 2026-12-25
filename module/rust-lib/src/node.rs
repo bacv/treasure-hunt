@@ -22,6 +22,14 @@ fn note(session: &Session, state: &str) {
     session.link(state);
 }
 
+fn word(status: &str) -> &'static str {
+    if status == "Disconnected" {
+        "waiting for other nodes"
+    } else {
+        "online"
+    }
+}
+
 fn config() -> String {
     std::env::var("GLASSWORKS_DELIVERY_CONFIG")
         .ok()
@@ -37,13 +45,23 @@ fn subscribe(session: &Session) {
             return;
         }
     }
-    note(session, "online");
+    let status = outcome(crate::modules().delivery_module.get_connection_status());
+    note(session, word(status.ok().as_ref().and_then(Value::as_str).unwrap_or("Disconnected")));
 }
 
 pub fn connect(session: &Arc<Session>, packets: Receiver<Packet>) -> Result<(), String> {
     let mut delivery = crate::modules().delivery_module;
     let messages = delivery.on_message_received().map_err(|e| e.to_string())?;
     let started = delivery.on_node_started().map_err(|e| e.to_string())?;
+    let changes = delivery.on_connection_state_changed().map_err(|e| e.to_string())?;
+    let watcher = Arc::clone(session);
+    std::thread::spawn(move || {
+        for event in changes {
+            if let Some(e) = DeliveryModuleClient::decode_connection_state_changed(&event) {
+                note(&watcher, word(&e.connection_status));
+            }
+        }
+    });
     let inbox = Arc::clone(session);
     std::thread::spawn(move || {
         for event in messages {
