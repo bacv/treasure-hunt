@@ -10,4 +10,4 @@ if [ -z "${DISPLAY:-}" ]; then
   exit 1
 fi
 godot --path game --import --headless > /dev/null 2>&1 || true
-godot --path game --audio-driver Dummy --disable-vsync --resolution "$size" -- --look="$look" --shots="$out" --only="$only" ${QUALITY:+--quality=$QUALITY} ${LAMP:+--lamp=1} ${CLEAN:+--clean=1} 2>&1 | grep -vE "^(Godot|Vulkan|OpenGL|$)"
+godot --path game --audio-driver Dummy --disable-vsync --resolution "$size" -- --look="$look" --shots="$out" --only="$only" ${QUALITY:+--quality=$QUALITY} ${LAMP:+--lamp=1} ${CLEAN:+--clean=1} ${WIND:+--wind=$WIND} 2>&1 | grep -vE "^(Godot|Vulkan|OpenGL|$)"

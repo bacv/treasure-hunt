@@ -25,7 +25,9 @@ X0, X1, Y0, Y1, H = -22.0, 22.0, -10.0, 10.0, 9.0
 BAY = 5.5
 HOLE = (11.0, 16.5, -2.5, 5.0)
 S, P, O, F, G, B = "shell", "props", "outside", "shell_leaf", "shell_glass", "floor"
-GROUND, WILD = "ground", "outside_leaf"
+GROUND, WILD, CROWN = "ground", "outside_leaf", "crown_leaf"
+CROWNS = []
+grow = random.Random(77)
 plan = rooms.load(ROOT / "game/world/plan.json")
 HALL = plan["rooms"][0]
 YARD = next(q for q in plan["rooms"] if q["outdoor"])
@@ -420,7 +422,7 @@ def tree(x, y, h, rad, crown, cards, group=O, lean=None, leaf=WILD):
         d = pts[i + 1] - pts[i]
         q = d.to_track_quat("Z", "Y").to_euler()
         k.lathe(group, pts[i], [(rad * (1.25 if i == 0 else 1 - .8 * i / n), 0), (rad * (1 - .8 * (i + 1) / n), d.length)], "bark", 7, tuple(q), .9, (False, False))
-    tips = []
+    tips, boughs = [], []
     for i in range(10):
         t = .32 + .066 * i + r.uniform(-.03, .03)
         b = pts[0].lerp(pts[-1], t)
@@ -428,11 +430,50 @@ def tree(x, y, h, rad, crown, cards, group=O, lean=None, leaf=WILD):
         e = b + Vector((math.cos(a), math.sin(a), r.uniform(.2, .6))) * crown * (1.25 - .75 * t) * r.uniform(.75, 1.1)
         k.tube(group, b, e, rad * .28, "bark", 4, .8, (False, False))
         tips += [e, b.lerp(e, .6)]
+        boughs.append((b, e, t))
     tips.append(pts[-1])
     for q in range(cards * 2):
         c = tips[q % len(tips)] + Vector((r.gauss(0, .3), r.gauss(0, .3), r.gauss(0, .3))) * crown * .55
         s = crown * r.uniform(.55, .95)
-        k.card(leaf, c, s, s, "leaves", r.random() * math.tau, r.uniform(-1.3, 1.3), r.uniform(-.6, .6), base=False, tint=r.uniform(.6, .8) + .4 * (c.z - pts[0].z) / h)
+        turn = r.random() * math.tau, r.uniform(-1.3, 1.3), r.uniform(-.6, .6)
+        shade = r.uniform(.6, .8)
+        if leaf != WILD:
+            k.card(leaf, c, s, s, "leaves", *turn, base=False, tint=shade + .4 * (c.z - pts[0].z) / h)
+    if leaf == WILD and not k.mute:
+        dress(pts, boughs, h, rad, crown)
+
+
+def dress(pts, boughs, h, rad, crown):
+    g = grow
+    hanging = g.random() < .45
+    for b, e, t in boughs:
+        way = (e - b).normalized()
+        for j in range(4):
+            q = .30 + .23 * j
+            out = (way + Vector((g.uniform(-.75, .75), g.uniform(-.75, .75), g.uniform(-.30, .55)))).normalized()
+            size = crown * g.uniform(.50, .78) * (1.15 - .4 * t)
+            spin = g.uniform(-.5, .5)
+            light = .52 + .30 * q + .22 * t + g.uniform(-.06, .06)
+            for turn in (0, 1.45):
+                k.frond(CROWN, b.lerp(e, q), out, size, size, spin + turn, "spray", light)
+        if hanging or g.random() < .18:
+            for q in (.55, .95):
+                at = b.lerp(e, q)
+                drop = min(g.uniform(.45, .95) * crown, at.z - pts[0].z - .9)
+                if drop > .5:
+                    k.frond(CROWN, at, (g.uniform(-.06, .06), g.uniform(-.06, .06), -1), g.uniform(.5, .8) * crown, drop, g.random() * 3, "strands", .70 + .25 * q, True)
+    for j in range(6):
+        a = j * 1.05
+        size = crown * g.uniform(.6, .8)
+        k.frond(CROWN, pts[-2].lerp(pts[-1], g.random()), (math.cos(a), math.sin(a), g.uniform(.5, 1.6)), size, size, g.random(), "spray", g.uniform(.95, 1.1))
+    if g.random() < .5:
+        for j in range(5):
+            z = g.uniform(.25, .5) * h * .8
+            spot, a = pts[0].lerp(pts[-1], z / h), j * 1.26 + g.random()
+            side = Vector((math.cos(a), math.sin(a), 0)) * rad * 1.02
+            k.frond(CROWN, spot + side, (0, 0, -1), rad * g.uniform(3.2, 4.6), z * g.uniform(.6, .98), math.atan2(side.x, side.y), "ivy", g.uniform(.5, .75), True)
+    middle = pts[0].lerp(pts[-1], .68)
+    CROWNS.append([round(middle.x, 2), round(middle.y, 2), round(middle.z, 2), round(crown * 1.2, 2)])
 
 
 def gate():
@@ -536,7 +577,7 @@ def fence():
             k.box(O, (m.x, m.y, height(m.x, m.y) + .85), (2.5, .05, 1.8), "board", rot=(r.uniform(-.05, .05), r.uniform(-.015, .015), yaw), tint=r.uniform(.45, .75))
             for _ in range(2):
                 e = p.lerp(q, r.random())
-                k.card(WILD, (e.x + r.uniform(-.7, .7), e.y + r.uniform(-.7, .7), height(e.x, e.y) + r.uniform(.3, 1.3)), 2.3, 2.1, "leaves", r.random() * 6, r.uniform(-.5, .5), base=False, tint=r.uniform(.6, 1.0))
+                k.card(WILD, (e.x + r.uniform(-.7, .7), e.y + r.uniform(-.7, .7), height(e.x, e.y) + r.uniform(.3, 1.3)), 2.3, 2.1, "spray", r.random() * 6, r.uniform(-.5, .5), base=False, tint=r.uniform(.6, 1.0))
             k.box(O, (p.x, p.y, height(p.x, p.y) + .95), (.12, .12, 2.0), "wood", rot=(0, 0, yaw))
     k.mute = False
 
@@ -587,7 +628,7 @@ def meadow(gx, gy):
         x, y = r.uniform(-22, 30), r.uniform(-14.4, -13.4)
         if clear(x, y, .8):
             for _ in range(4):
-                k.card(WILD, (x + r.uniform(-.5, .5), y + r.uniform(-.3, .3), r.uniform(.2, .7)), 1.1, 1.1, "leaves", r.random() * 6, r.uniform(-.6, .6), base=False)
+                k.card(WILD, (x + r.uniform(-.5, .5), y + r.uniform(-.3, .3), r.uniform(.2, .7)), 1.1, 1.1, "spray", r.random() * 6, r.uniform(-.6, .6), base=False)
 
 
 def exterior():
@@ -744,7 +785,7 @@ WORK.mkdir(parents=True, exist_ok=True)
 info = {q["group"]: q for q in layout}
 slots = {n: dict(materials=[m.name for m in ob.data.materials], lit=n in info, room=info.get(n, info.get(n.split("_")[0], {})).get("room")) for n, ob in obs.items()}
 OUT.mkdir(parents=True, exist_ok=True)
-(OUT / "slots.json").write_text(json.dumps(dict(parts=slots, gate=[GATE["x"], GATE["y"]], site=SITE), indent=1))
+(OUT / "slots.json").write_text(json.dumps(dict(parts=slots, gate=[GATE["x"], GATE["y"]], site=SITE, crowns=CROWNS), indent=1))
 (WORK / "layout.json").write_text(json.dumps(layout))
 bpy.ops.wm.save_as_mainfile(filepath=str(WORK / "world.blend"))
 bpy.ops.export_scene.gltf(filepath=str(OUT / "world.glb"), export_format="GLB", export_materials="PLACEHOLDER", export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_yup=True)

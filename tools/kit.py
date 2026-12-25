@@ -130,6 +130,14 @@ class Kit:
         u0, v0, u1, v1 = uv
         self.face(group, [m @ Vector(q) for q in p], [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], mat, tint)
 
+    def frond(self, group, at, way, w, h, spin, mat, tint=1.0, hang=False):
+        way = Vector(way).normalized()
+        side = way.cross(Vector((0, 0, 1)) if abs(way.z) < .95 else Vector((1, 0, 0))).normalized()
+        side = Matrix.Rotation(spin, 3, way) @ side * (w / 2)
+        at, end = Vector(at), Vector(at) + way * h
+        v0, v1 = (1, 0) if hang else (0, 1)
+        self.face(group, [at - side, at + side, end + side, end - side], [(0, v0), (1, v0), (1, v1), (0, v1)], mat, tint)
+
     def flat_card(self, group, at, w, h, mat, yaw=0.0, uv=(0, 0, 1, 1), tint=1.0):
         self.card(group, at, w, h, mat, yaw, -math.pi / 2, base=False, uv=uv, tint=tint)
 
@@ -157,7 +165,7 @@ class Kit:
         return out
 
 
-CUT = {"leaves", "ivy", "grass", "fern", "drips", "litter", "decals", "marks", "murals"}
+CUT = {"leaves", "spray", "strands", "ivy", "grass", "fern", "drips", "litter", "decals", "marks", "murals"}
 
 
 def make_materials(texdir):
@@ -201,7 +209,7 @@ def make_materials(texdir):
             tr = t.nodes.new("ShaderNodeBsdfTranslucent")
             t.links.new(mul.outputs[0], tr.inputs[0])
             add = t.nodes.new("ShaderNodeMixShader")
-            add.inputs[0].default_value = 0.55 if n in ("leaves", "ivy", "grass", "fern", "panes") else 0.0
+            add.inputs[0].default_value = 0.55 if n in ("leaves", "spray", "strands", "ivy", "grass", "fern", "panes") else 0.0
             t.links.new(dif.outputs[0], add.inputs[1])
             t.links.new(tr.outputs[0], add.inputs[2])
             clear = t.nodes.new("ShaderNodeBsdfTransparent")

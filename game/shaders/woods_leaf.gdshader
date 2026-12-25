@@ -15,12 +15,14 @@ void vertex() {
 	float bend = sway * clamp(VERTEX.y * 0.05, 0.02, 0.14);
 	world.x += sin(time_of_play * 0.9 + world.z * 0.35 + world.y * 0.2) * bend;
 	world.z += cos(time_of_play * 0.7 + world.x * 0.31) * bend;
+	world += vec3(sin(time_of_play * 2.9 + world.y * 2.1), sin(time_of_play * 3.3 + world.x * 1.9), cos(time_of_play * 2.6 + world.z * 2.2)) * 0.012 * sway;
 	POSITION = snap(PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0), VIEWPORT_SIZE);
 }
 
 void fragment() {
 	vec4 t = texture(albedo_map, UV);
-	if (t.a < 0.42) {
+	float mip = textureQueryLod(albedo_map, UV).x;
+	if (t.a * (1.0 + mip * 0.25) < 0.45) {
 		discard;
 	}
 	vec3 view = normalize(world - CAMERA_POSITION_WORLD);
