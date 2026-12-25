@@ -17,7 +17,7 @@ func wall(p: Vector3, out: Vector3, side: Vector3, half: Vector2) -> float:
 		for y: float in [-1.0, -0.33, 0.33, 1.0]:
 			var q := p + side * half.x * x + Vector3(0, half.y * y, 0)
 			var hit: Dictionary = main.player.cast(q + out * (2.1 if half.x > 0.5 else 1.1), q - out * 0.3)
-			if hit.is_empty() or hit.normal.dot(out) < 0.98:
+			if hit.is_empty() or hit.collider.collision_layer & Glass.LAYER or hit.normal.dot(out) < 0.98:
 				return INF
 			if not main.player.cast(hit.position + out * 0.02, q + out * (2.1 if half.x > 0.5 else 1.1)).is_empty():
 				return INF

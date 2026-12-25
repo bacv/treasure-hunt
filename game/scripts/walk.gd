@@ -568,7 +568,9 @@ func buried(id: String) -> bool:
 
 func bare(id: String) -> int:
 	var out := facing(id)
-	return sheet(id).filter(func(p: Vector3) -> bool: return main.player.cast(p + out * 0.005, p - out * 0.05).is_empty()).size()
+	return sheet(id).filter(func(p: Vector3) -> bool:
+		var hit: Dictionary = main.player.cast(p + out * 0.005, p - out * 0.05)
+		return hit.is_empty() or hit.collider.collision_layer & Glass.LAYER).size()
 
 
 func verify(moves: Dictionary, empty: Dictionary) -> void:
