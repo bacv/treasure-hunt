@@ -22,6 +22,17 @@ const MARK_LINES := {
 	"star": "A chalk star was pinned on it like a medal.",
 	"wave": "A chalk wave runs across it."
 }
+const CLEAR := 5
+const LEVEL := 1
+const COUNTS := [
+	{"axis": 0, "then": -1, "text": "Count from the sunset side."},
+	{"axis": 2, "then": -1, "text": "Count from the side of the north star."},
+	{"axis": 1, "then": -1, "text": "Count from the floor up."},
+	{"axis": 0, "then": 1, "text": "Count from the sunset side, the lower first in a stack."},
+	{"axis": 2, "then": 1, "text": "Count from the side of the north star, the lower first in a stack."},
+	{"axis": 0, "then": 2, "text": "Count from the sunset side; where two are level, the one on the north star side first."},
+	{"axis": 2, "then": 0, "text": "Count from the side of the north star; where two are level, the one on the sunset side first."}
+]
 const FLAVOUR := [
 	"Shift ends when the pot is empty.",
 	"Do not trust the night foreman.",
@@ -79,14 +90,40 @@ static func half(world: Dictionary, item: Dictionary, axis: int) -> int:
 	var at: int = item.pos[0] if axis == 0 else item.pos[2]
 	return 0 if 2 * at < rect[axis] + rect[axis + 2] else 1
 
+static func unsure(world: Dictionary, item: Dictionary, axis: int) -> bool:
+	var rect: Array = world.rooms[item.room].rect
+	var at: int = item.pos[0] if axis == 0 else item.pos[2]
+	return absi(2 * at - rect[axis] - rect[axis + 2]) < 2 * CLEAR
+
+static func count_axis(way: Dictionary, a: Dictionary, b: Dictionary) -> int:
+	var gap := absi(a.pos[way.axis] - b.pos[way.axis])
+	if gap >= CLEAR:
+		return way.axis
+	if way.then < 0 or gap > LEVEL or absi(a.pos[way.then] - b.pos[way.then]) < CLEAR:
+		return -1
+	if way.then == 1 and a.on != b.id and b.on != a.id:
+		return -1
+	return way.then
+
+static func comes_before(way: Dictionary, a: Dictionary, b: Dictionary) -> bool:
+	var axis := count_axis(way, a, b)
+	return a.pos[axis] < b.pos[axis]
+
+static func ordinal(target: Dictionary, twins: Array) -> Dictionary:
+	for way in COUNTS:
+		if twins.all(func(other): return count_axis(way, target, other) >= 0):
+			var rank := 1 + twins.filter(func(other): return comes_before(way, other, target)).size()
+			return {"on": "order", "value": target.id, "text": "There are %d alike. %s Take number %d." % [twins.size() + 1, way.text, rank]}
+	return {}
+
 static func matches(world: Dictionary, item: Dictionary, clue: Dictionary) -> bool:
 	match clue.on:
 		"room": return world.rooms[item.room].type == clue.value
 		"kind": return item.kind == clue.value
 		"colour": return item.colour == clue.value
 		"mark": return item.mark == clue.value
-		"east": return half(world, item, 0) == clue.value
-		"south": return half(world, item, 1) == clue.value
+		"east": return unsure(world, item, 0) or half(world, item, 0) == clue.value
+		"south": return unsure(world, item, 1) or half(world, item, 1) == clue.value
 		"order": return item.id == clue.value
 	return false
 
@@ -119,27 +156,20 @@ static func build(world: Dictionary, treasure_id: String, secret: String) -> Dic
 		{"on": "room", "value": room.type, "text": "Seek %s." % room_line},
 		{"on": "kind", "value": target.kind, "text": "What you want is %s." % Catalog.KINDS[target.kind].riddle},
 		{"on": "colour", "value": target.colour, "text": COLOUR_LINES[target.colour]},
-		{"on": "mark", "value": target.mark, "text": MARK_LINES[target.mark]},
-		{"on": "east", "value": half(world, target, 0), "text": "Keep to the half of the room where the sun %s." % ("rises" if half(world, target, 0) == 1 else "sets")},
-		{"on": "south", "value": half(world, target, 1), "text": "Keep to the half of the room %s the north star." % ("farther from" if half(world, target, 1) == 1 else "nearer")}
+		{"on": "mark", "value": target.mark, "text": MARK_LINES[target.mark]}
 	]
+	if not unsure(world, target, 0):
+		var east := half(world, target, 0)
+		clues.append({"on": "east", "value": east, "text": "Keep to the half of the room where the sun %s." % ("rises" if east == 1 else "sets")})
+	if not unsure(world, target, 1):
+		var south := half(world, target, 1)
+		clues.append({"on": "south", "value": south, "text": "Keep to the half of the room %s the north star." % ("farther from" if south == 1 else "nearer")})
 	var rest := candidates(world, clues)
 	if rest.size() > 1:
-		var same := []
-		for item in world.items:
-			if item.id in rest:
-				same.append(item)
-		same.sort_custom(func(a, b):
-			if a.pos[0] != b.pos[0]:
-				return a.pos[0] < b.pos[0]
-			if a.pos[2] != b.pos[2]:
-				return a.pos[2] < b.pos[2]
-			return a.pos[1] < b.pos[1])
-		var rank := 1
-		for i in same.size():
-			if same[i].id == treasure_id:
-				rank = i + 1
-		clues.append({"on": "order", "value": treasure_id, "text": "Of its %d twins, count from the sunset side: take number %d." % [same.size(), rank]})
+		var twins: Array = world.items.filter(func(item): return item.id in rest and item.id != treasure_id)
+		var last := ordinal(target, twins)
+		assert(not last.is_empty())
+		clues.append(last)
 	var near := []
 	var far := []
 	for spot in world.spots:
