@@ -364,6 +364,17 @@ mod tests {
     }
 
     #[test]
+    fn a_sender_cannot_be_renamed_by_changing_the_case_of_its_key() {
+        let (mut a, mut b) = (room(1), room(2));
+        let good = String::from_utf8(a.say("hello", T).unwrap()).unwrap();
+        let renamed = good.replace(&a.me(), &a.me().to_uppercase());
+        assert_ne!(renamed, good);
+        assert!(!b.receive(renamed.as_bytes(), true, T));
+        assert!(!a.receive(renamed.as_bytes(), true, T));
+        assert!(b.receive(good.as_bytes(), true, T));
+    }
+
+    #[test]
     fn forged_and_foreign_messages_are_dropped() {
         let (mut a, mut b) = (room(1), room(2));
         let good = String::from_utf8(a.say("hello", T).unwrap()).unwrap();

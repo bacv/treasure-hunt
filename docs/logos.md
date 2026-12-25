@@ -105,7 +105,9 @@ Signed messages on a delivery content topic, not `chat_module`: the game needs a
 ```
 {"b": "<body JSON as a string>", "k": "<ed25519 public hex>", "s": "<signature hex>"}
 ```
-- The signature covers the exact body string. The sender id is the key; names are labels and can be copied, so the UI should show a short key beside a name.
+- The signature covers the exact body string, not `k`, so `k` must be lowercase hex; otherwise the same message could be replayed under another spelling of the sender.
+- Anyone can replay a signed message. Chat duplicates and older moves are dropped, but a recorded move can show a departed player again for up to two minutes. The claims list keeps the last 256 and is not judged, so spam can push real claims out of it.
+- The sender id is the key; names are labels and can be copied, so the UI should show a short key beside a name.
 - Bodies: `chat {world,name,seq,text}`, `move {world,name,seq,p,yaw,anim}`, `leave {world,seq}`, `claim {world,key,proof}`, `hunt {..}`.
 - Messages over 4096 bytes are dropped. Names are cut to 24 characters and chat to 280, with control and bidi override characters removed.
 - Each player's key is 32 random bytes in `instance_persistence_path/player.key`, mode 0600.

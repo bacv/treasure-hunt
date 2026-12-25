@@ -11,7 +11,7 @@ use std::time::Duration;
 
 type Failure = Box<dyn std::error::Error>;
 
-const POST_LIMIT: Duration = Duration::from_secs(600);
+const TIME_LIMIT: Duration = Duration::from_secs(600);
 
 const USAGE: &str = "usage:
   glassworks-chain post <node-url> <channel-hex> <signing-seed-hex> <funding-pk-hex> <file>...
@@ -188,23 +188,20 @@ async fn main() -> Result<(), Failure> {
             let funding: ZkPublicKey = serde_json::from_value((*funding).into())?;
             let key = Ed25519Key::from_bytes(&bytes32(seed)?);
             let channel = ChannelId::from(bytes32(channel)?);
-            tokio::time::timeout(POST_LIMIT, post(url, channel, key, funding, files))
+            tokio::time::timeout(TIME_LIMIT, post(url, channel, key, funding, files))
                 .await
                 .map_err(|_| {
                     format!(
                         "gave up after {} s; a queued post without a finalized line may still land",
-                        POST_LIMIT.as_secs()
+                        TIME_LIMIT.as_secs()
                     )
                 })??;
         }
         ["read", url, channel, organiser, from] => {
-            read(
-                url,
-                ChannelId::from(bytes32(channel)?),
-                organiser,
-                from.parse()?,
-            )
-            .await?;
+            let channel = ChannelId::from(bytes32(channel)?);
+            tokio::time::timeout(TIME_LIMIT, read(url, channel, organiser, from.parse()?))
+                .await
+                .map_err(|_| format!("gave up after {} s", TIME_LIMIT.as_secs()))??;
         }
         _ => return Err(USAGE.into()),
     }
