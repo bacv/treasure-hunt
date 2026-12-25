@@ -25,13 +25,13 @@ const MARK_LINES := {
 const CLEAR := 5
 const LEVEL := 1
 const COUNTS := [
-	{"axis": 0, "then": -1, "text": "Count from the sunset side."},
-	{"axis": 2, "then": -1, "text": "Count from the side of the north star."},
-	{"axis": 1, "then": -1, "text": "Count from the floor up."},
-	{"axis": 0, "then": 1, "text": "Count from the sunset side, the lower first in a stack."},
-	{"axis": 2, "then": 1, "text": "Count from the side of the north star, the lower first in a stack."},
-	{"axis": 0, "then": 2, "text": "Count from the sunset side; where two stand abreast, the one on the north star side first."},
-	{"axis": 2, "then": 0, "text": "Count from the side of the north star; where two stand abreast, the one on the sunset side first."}
+	{"axis": 0, "then": -1, "text": "From the sunset side"},
+	{"axis": 2, "then": -1, "text": "From the north star side"},
+	{"axis": 1, "then": -1, "text": "From the floor up"},
+	{"axis": 0, "then": 1, "text": "From sunset, low before high"},
+	{"axis": 2, "then": 1, "text": "From the north, low before high"},
+	{"axis": 0, "then": 2, "text": "From sunset, ties north first"},
+	{"axis": 2, "then": 0, "text": "From the north, ties sunset first"}
 ]
 const FLAVOUR := [
 	"Shift ends when the pot is empty.",
@@ -145,7 +145,7 @@ static func ordinal(target: Dictionary, twins: Array) -> Dictionary:
 	if best.is_empty():
 		return {}
 	var rank := 1 + twins.filter(func(other): return comes_before(best, other, target)).size()
-	return {"on": "order", "value": target.id, "text": "There are %d alike in that room. %s Take number %d." % [twins.size() + 1, best.text, rank]}
+	return {"on": "order", "value": target.id, "text": "%d alike in that room. %s, take number %d." % [twins.size() + 1, best.text, rank]}
 
 static func matches(world: Dictionary, item: Dictionary, clue: Dictionary) -> bool:
 	match clue.on:

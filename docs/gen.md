@@ -35,7 +35,7 @@ What one note gives away on the default world (217 items, each taken once as the
 - A counting clue is added when another item in the room has the same kind, colour and mark (20 of 217 items). It counts all of them in the room, whatever the half clues say, so the number in the note is the number the player sees.
 - The count runs along the direction in which the treasure stands farthest clear of its nearest look-alike: from the sunset side, from the north star, or from the floor up, else with a rule for stacks or for two standing abreast. Clear means at least 0.5 m by the near edges and by the far edges, so counting by edges or by middles gives the same item. In 1000 seeds the gap is 3 m or more for 89 % of the counting clues.
 - No rule fits 4 of 22016 treasures with a look-alike in 1000 other seeds. `Hints.build` then stops on its assert: publish with another secret. It fits every item of the default world.
-- The game shows no compass. The sun stands 26 degrees west of south and 32 degrees up, so the north star side is the side away from the sun, and the sunset side is to the right of a player who faces the sun. The player has to take the low sun for an afternoon sun: nothing in the game says so.
+- The notebook says that the sun stands in the south-west in the late afternoon. That is all a player needs for sunset, sunrise and the north star side.
 
 ## What a cheater can still do
 

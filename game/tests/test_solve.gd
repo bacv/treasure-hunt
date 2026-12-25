@@ -40,13 +40,13 @@ const SIDE_WORDS := {
 	"nearer the north star": ["z", -1]
 }
 const COUNT_WORDS := {
-	"count from the sunset side": ["x", ""],
-	"count from the side of the north star": ["z", ""],
-	"count from the floor up": ["y", ""],
-	"count from the sunset side, the lower first in a stack": ["x", "y"],
-	"count from the side of the north star, the lower first in a stack": ["z", "y"],
-	"count from the sunset side; where two stand abreast, the one on the north star side first": ["x", "z"],
-	"count from the side of the north star; where two stand abreast, the one on the sunset side first": ["z", "x"]
+	"from the sunset side": ["x", ""],
+	"from the north star side": ["z", ""],
+	"from the floor up": ["y", ""],
+	"from sunset, low before high": ["x", "y"],
+	"from the north, low before high": ["z", "y"],
+	"from sunset, ties north first": ["x", "z"],
+	"from the north, ties sunset first": ["z", "x"]
 }
 const NAMES := ["room", "kind", "colour", "mark", "x", "z", "order"]
 const TITLES := {"room": "room", "kind": "kind", "colour": "colour", "mark": "mark", "x": "sunrise/sunset half", "z": "north star half"}
@@ -57,7 +57,7 @@ var finished := 0
 var counted := {}
 var room_words := {}
 var kind_words := {}
-var ordinal_form := RegEx.create_from_string("^There are (\\d+) alike in that room\\. (Count .+)\\. Take number (\\d+)\\.$")
+var ordinal_form := RegEx.create_from_string("^(\\d+) alike in that room\\. (From .+), take number (\\d+)\\.$")
 
 func check(ok: bool, what: String) -> void:
 	checks += 1
@@ -72,7 +72,7 @@ func _initialize() -> void:
 		room_words[Catalog.ROOMS[type].riddle] = type
 	for kind in Catalog.KINDS:
 		kind_words[Catalog.KINDS[kind].riddle] = kind
-	var tests := [test_lines, test_compass, test_default_items, test_default_secrets, test_seeds, test_published, test_size, report]
+	var tests := [test_lines, test_height, test_compass, test_default_items, test_default_secrets, test_seeds, test_published, test_size, report]
 	for test: Callable in tests:
 		var start := Time.get_ticks_msec()
 		test.call()
@@ -298,6 +298,30 @@ func test_lines() -> void:
 		check(parse(Hints.MARK_LINES[mark]) == [{"on": "mark", "value": mark}], "mark line is clear: " + mark)
 	for line in Hints.FLAVOUR:
 		check(parse(line).is_empty(), "idle line says nothing: " + line)
+	finished += 1
+
+func height(line: String) -> float:
+	var mesh := TextMesh.new()
+	mesh.text = line
+	mesh.depth = 0.0
+	mesh.font_size = 32
+	mesh.pixel_size = 0.003
+	mesh.width = 1.2 / mesh.pixel_size
+	mesh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return mesh.get_aabb().size.y
+
+func test_height() -> void:
+	var tallest := 0.0
+	for line in Hints.FLAVOUR + Hints.COLOUR_LINES.values() + Hints.MARK_LINES.values():
+		tallest = maxf(tallest, height(line))
+	for riddle in room_words:
+		tallest = maxf(tallest, height("Seek %s." % riddle))
+	for riddle in kind_words:
+		tallest = maxf(tallest, height("What you want is %s." % riddle))
+	check(tallest > 0.0, "text has a height")
+	for way in Hints.COUNTS:
+		var line := "8 alike in that room. %s, take number 8." % way.text
+		check(height(line) <= tallest + 0.001, "counting note no taller than the others: " + line)
 	finished += 1
 
 func test_compass() -> void:
