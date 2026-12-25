@@ -1,5 +1,6 @@
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from kit import Kit, make_materials
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = Path(sys.argv[-1])
+OUT = Path(os.environ.get("WORLD_OUT", ROOT / "game/world"))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 k = Kit(11)
 r = k.r
@@ -312,6 +314,30 @@ def mezzanine():
     k.box(P, (-19.58, .8, 1.15), (.05, 1.3, 2.3), "dark", tint=.8)
 
 
+def overhead():
+    for y, z, rr, mat in ((-8.4, 7.9, .22, "rust"), (-7.7, 7.6, .13, "steel"), (3.9, 7.7, .26, "steel"), (4.7, 7.95, .12, "teal"), (8.7, 7.9, .2, "rust")):
+        x0, x1 = -16.8, 10.4 if -2.5 < y < 5 else X1 - .5
+        k.tube(P, (x0, y, z), (x1, y, z), rr, mat, 10, tint=r.uniform(.95, 1.2))
+        for i in range(int((x1 - x0) / 2.75)):
+            x = x0 + 1 + i * 2.75
+            k.tube(P, (x, y, z + rr), (x, y, H), .014, "dark", 4)
+            k.box(P, (x + 1.2, y, z), (.08, rr * 2 + .08, rr * 2 + .08), mat, tint=.85)
+    for x, y0, y1, z, rr in ((-5.6, -8.4, 3.9, 7.35, .15), (4.4, -8.4, 8.7, 7.3, .18), (-14.6, -7.7, 8.7, 7.2, .16)):
+        k.tube(P, (x, y0, z), (x, y1, z), rr, "rust", 9, tint=1.15)
+        k.tube(P, (x, y0, z), (x, y0, z + .5), rr, "rust", 9)
+        k.tube(P, (x, y1, z), (x, y1, z + .6), rr, "rust", 9)
+    for x, y in ((-5.6, -3.2), (4.4, 1.0), (-14.6, 5.4)):
+        k.tube(P, (x, y, 7.3), (x, y, 5.1), .1, "steel", 8, tint=1.1)
+        k.lathe(P, (x, y, 4.9), [(.3, 0), (.26, .06), (.1, .24)], "rust", 12, tint=1.0)
+    for s in (-1, 1):
+        k.bar(P, (-16, s * 9.0, 6.9), (-6.5, s * 1.5, 8.5), .12, .16, "rust", 1.0)
+    seg = 30
+    ring = [(-11 + 6.6 * math.cos(math.tau * i / seg), 6.6 * math.sin(math.tau * i / seg), 6.1) for i in range(seg + 1)]
+    k.path(P, ring[2:24], .11, "rust", 8, 1.15)
+    for i in range(2, 24, 4):
+        k.tube(P, ring[i], (ring[i][0], ring[i][1], H), .02, "dark", 4)
+
+
 def clutter():
     base = [(-13.6, -7.5), (-3.0, -7.4), (5.6, -7.6)]
     for cx, cy in base:
@@ -482,8 +508,11 @@ def fence():
             p, q = a.lerp(b, i / n), a.lerp(b, (i + 1) / n)
             m = (p + q) / 2
             yaw = math.atan2(q.y - p.y, q.x - p.x)
-            k.box(O, (m.x, m.y, height(m.x, m.y) + 1.1), (2.5, .05, 2.3), "corrugated", rot=(r.uniform(-.05, .05), r.uniform(-.015, .015), yaw), tint=r.uniform(.8, 1.15))
-            k.box(O, (p.x, p.y, height(p.x, p.y) + 1.2), (.12, .12, 2.6), "concrete", rot=(0, 0, yaw))
+            k.box(O, (m.x, m.y, height(m.x, m.y) + .85), (2.5, .05, 1.8), "board", rot=(r.uniform(-.05, .05), r.uniform(-.015, .015), yaw), tint=r.uniform(.45, .75))
+            for _ in range(2):
+                e = p.lerp(q, r.random())
+                k.card(WILD, (e.x + r.uniform(-.7, .7), e.y + r.uniform(-.7, .7), height(e.x, e.y) + r.uniform(.3, 1.3)), 2.3, 2.1, "leaves", r.random() * 6, r.uniform(-.5, .5), base=False, tint=r.uniform(.6, 1.0))
+            k.box(O, (p.x, p.y, height(p.x, p.y) + .95), (.12, .12, 2.0), "wood", rot=(0, 0, yaw))
 
 
 def forest():
@@ -585,9 +614,11 @@ def greenery():
 def decals():
     def tag(i):
         return (i % 2 * .5, 1 - .25 * (i // 2 + 1), i % 2 * .5 + .5, 1 - .25 * (i // 2))
-    k.card(WILD, (-4, Y0 - .425, .1), 3.6, 1.35, "decals", uv=tag(0), tint=1.0, base=True)
-    k.card(WILD, (7.2, Y0 - .425, .05), 2.8, 1.1, "decals", uv=tag(3), tint=1.0)
-    k.card(WILD, (15.5, Y0 - .425, .1), 2.8, 1.05, "decals", uv=tag(1), tint=.9)
+    for n, (x, i) in enumerate(((-17.5, 0), (-12.2, 2), (-6.8, 5), (4.2, 1), (15.4, 3), (19.2, 4))):
+        k.card(WILD, (x, Y0 - .43 - .004 * n, .02), 2.9, 1.25, "murals", uv=(i % 2 / 2, 1 - (i // 2 + 1) / 3, i % 2 / 2 + .5, 1 - (i // 2) / 3), tint=1.0)
+    k.card(WILD, (X0 - .43, 0, .5), 6.4, 3.2, "murals", yaw=-math.pi / 2, uv=(0, 2 / 3, .5, 1), tint=1.0)
+    k.card(WILD, (X0 - .435, -6.3, .4), 5.4, 2.7, "murals", yaw=-math.pi / 2, uv=(.5, 2 / 3, 1, 1), tint=1.0)
+    k.card(WILD, (X0 - .435, 6.3, .4), 5.4, 2.7, "murals", yaw=-math.pi / 2, uv=(0, 1 / 3, .5, 2 / 3), tint=1.0)
     k.card(F, (8.3, Y1 - .012, 1.1), 3.6, 1.7, "decals", uv=tag(1), tint=1.0)
     k.card(F, (-2.2, Y1 - .012, 1.6), 3.2, 1.3, "decals", uv=tag(2), tint=1.0)
     k.card(F, (X1 - .412, 8.4, 1.5), 2.4, 1.2, "decals", yaw=-math.pi / 2, uv=tag(3), tint=1.0)
@@ -599,6 +630,7 @@ for i in range(3):
     tank(-2.6 + i * 5.1, 6.2)
 conveyor(-5.6, 9.6, -2.2)
 mezzanine()
+overhead()
 clutter()
 rubble()
 outside()
@@ -667,7 +699,8 @@ for n, ob in obs.items():
 WORK.mkdir(parents=True, exist_ok=True)
 info = {q["group"]: q for q in layout}
 slots = {n: dict(materials=[m.name for m in ob.data.materials], lit=n in info, room=info.get(n, info.get(n.split("_")[0], {})).get("room")) for n, ob in obs.items()}
-(ROOT / "game/world/slots.json").write_text(json.dumps(dict(parts=slots, gate=[GATE["x"], GATE["y"]], site=SITE), indent=1))
+OUT.mkdir(parents=True, exist_ok=True)
+(OUT / "slots.json").write_text(json.dumps(dict(parts=slots, gate=[GATE["x"], GATE["y"]], site=SITE), indent=1))
 (WORK / "layout.json").write_text(json.dumps(layout))
 bpy.ops.wm.save_as_mainfile(filepath=str(WORK / "world.blend"))
-bpy.ops.export_scene.gltf(filepath=str(ROOT / "game/world/world.glb"), export_format="GLB", export_materials="PLACEHOLDER", export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_yup=True)
+bpy.ops.export_scene.gltf(filepath=str(OUT / "world.glb"), export_format="GLB", export_materials="PLACEHOLDER", export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_yup=True)

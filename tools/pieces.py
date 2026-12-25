@@ -142,8 +142,6 @@ class Pieces:
             self.tube((x, d / 2 - .1, 1.0), (x, d / 2 - .1, 2.3), .016)
             self.tube((x, d / 2 - .1, 2.3), (x, d / 2 - .38, 2.22), .016)
             self.lathe((x, d / 2 - .4, 2.12), [(.09, 0), (.03, .1)], "steel", 10, 1.1)
-            if self.r.random() < .5:
-                self.k.card(self.f, self.m @ Vector((x, -d / 2, 1.9)), w / n * .8, 1.7, "litter", self.yaw, math.pi, tint=.9) if False else None
 
     def bench_row(self):
         for x in (-self.w / 4, self.w / 4):

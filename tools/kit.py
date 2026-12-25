@@ -148,7 +148,7 @@ class Kit:
         return out
 
 
-CUT = {"leaves", "ivy", "grass", "fern", "drips", "litter", "decals", "marks"}
+CUT = {"leaves", "ivy", "grass", "fern", "drips", "litter", "decals", "marks", "murals"}
 
 
 def make_materials(texdir):

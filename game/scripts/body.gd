@@ -13,6 +13,7 @@ func _init(tint := Color.WHITE) -> void:
 	var material := ShaderMaterial.new()
 	material.shader = load("res://shaders/actor.gdshader")
 	material.set_shader_parameter("tint", tint)
+	material.set_shader_parameter("cloth", 1.0)
 	for node: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		node.material_override = material
 		parts[String(node.name)] = node

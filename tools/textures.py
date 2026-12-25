@@ -440,3 +440,77 @@ def marks():
 
 interiors()
 marks()
+
+
+def throwup(word, fill, dark, line, back):
+    big = Image.new("RGBA", (2048, 1024), (0, 0, 0, 0))
+    size = int(1500 / max(3.2, len(word)))
+    x, glyphs = 150, []
+    for ch in word:
+        f = ImageFont.truetype(FONT, int(size * rng.uniform(1.0, 1.3)))
+        im = Image.new("L", (900, 1000), 0)
+        ImageDraw.Draw(im).text((450, 500), ch, font=f, fill=255, stroke_width=26, stroke_fill=255, anchor="mm")
+        im = im.rotate(rng.uniform(-13, 13), resample=Image.BICUBIC)
+        box = im.getbbox()
+        glyphs.append((im.crop(box), int(x), int(512 - (box[3] - box[1]) / 2 + rng.uniform(-50, 50))))
+        x += (box[2] - box[0]) * 0.80
+    shift = int((2048 - x) / 2) - 40
+
+    def layer(grow, colour, off=(0, 0)):
+        mask = Image.new("L", big.size, 0)
+        for g, gx, gy in glyphs:
+            mask.paste(255, (gx + shift + off[0], gy + off[1]), g)
+        if grow:
+            mask = mask.filter(ImageFilter.GaussianBlur(grow / 2)).point(lambda v: 255 if v > 26 else 0)
+        big.paste(Image.new("RGBA", big.size, colour), (0, 0), mask)
+
+    layer(70, back)
+    layer(26, line, (26, 30))
+    for g, gx, gy in glyphs:
+        at = (gx + shift, gy)
+        ring = Image.new("L", big.size, 0)
+        ring.paste(255, at, g)
+        fat = ring.filter(ImageFilter.GaussianBlur(9)).point(lambda v: 255 if v > 26 else 0)
+        big.paste(Image.new("RGBA", big.size, line), (0, 0), fat)
+        shade_y = np.linspace(0, 1, big.size[1])[:, None]
+        t = np.clip((shade_y - 0.28) / 0.45, 0, 1)
+        grad = np.array(fill[:3]) * (1 - t[..., None]) + np.array(dark[:3]) * t[..., None]
+        grad = np.dstack([np.broadcast_to(grad, (big.size[1], big.size[0], 3)), np.full((big.size[1], big.size[0]), 255.0)])
+        big.paste(Image.fromarray(grad.astype(np.uint8)), (0, 0), ring)
+        shine = Image.new("L", big.size, 0)
+        shine.paste(255, (at[0] - 10, at[1] - 14), g)
+        inner = ring.filter(ImageFilter.GaussianBlur(14)).point(lambda v: 255 if v > 236 else 0)
+        edge = np.asarray(inner).astype(int) - np.asarray(shine.filter(ImageFilter.GaussianBlur(14)).point(lambda v: 255 if v > 244 else 0)).astype(int)
+        big.paste(Image.new("RGBA", big.size, (255, 255, 255, 255)), (0, 0), Image.fromarray((np.clip(edge, 0, 255) * 0.75).astype(np.uint8)))
+    a = np.asarray(big.resize((1024, 512), Image.LANCZOS)).astype(float)
+    ny, nx = np.tile(5 * noise(2.6, 1), 2), np.tile(5 * noise(2.6, 1), 2)
+    yy, xx = np.mgrid[0:512, 0:1024].astype(float)
+    a = np.dstack([nd.map_coordinates(a[..., k], [yy + ny, xx + nx], order=1) for k in range(4)])
+    for px in rng.integers(120, 900, 14):
+        col = np.nonzero(a[:, px, 3] > 200)[0]
+        if len(col):
+            end = min(511, col[-1] + rng.integers(20, 110))
+            a[col[-1] - 4:end, px - 2:px + 2] = (*line[:3], 235)
+    wear = np.tile(ramp(noise(1.1, 6) + 0.5 * noise(2.2), -2.2, -1.0), 2)
+    a[..., 3] *= wear
+    return bleed(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))).resize((1024, 512), Image.LANCZOS)
+
+
+def murals():
+    specs = [
+        ("HOME", (240, 110, 180, 255), (196, 34, 112, 255), (58, 12, 40, 255), (240, 236, 238, 255)),
+        ("EMBER", (252, 196, 70, 255), (222, 70, 24, 255), (52, 18, 12, 255), (170, 214, 226, 255)),
+        ("NOVA", (130, 226, 232, 255), (22, 108, 168, 255), (12, 24, 52, 255), (238, 238, 226, 255)),
+        ("ASH9", (214, 214, 210, 255), (112, 116, 122, 255), (20, 20, 24, 255), (216, 70, 52, 255)),
+        ("SODA", (166, 232, 122, 255), (30, 130, 70, 255), (12, 40, 26, 255), (246, 224, 120, 255)),
+        ("GLOW", (206, 150, 246, 255), (96, 42, 168, 255), (28, 12, 54, 255), (250, 214, 130, 255)),
+    ]
+    sheet = Image.new("RGBA", (2048, 1536), (0, 0, 0, 0))
+    for i, spec in enumerate(specs):
+        art = throwup(*spec)
+        art = art.crop(art.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()).resize((1000, 488), Image.LANCZOS)
+        sheet.paste(art, ((i % 2) * 1024 + 12, (i // 2) * 512 + 12))
+    sheet.save(OUT / "murals.png")
+
+
+murals()

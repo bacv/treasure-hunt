@@ -4,6 +4,7 @@ import math
 from mathutils import Euler, Matrix, Vector
 
 from items import Items
+from pieces import furnish
 
 HALL = 0
 DOOR_H = 2.7
@@ -68,6 +69,7 @@ class Room:
         self.doors = [d for d in plan["doors"] if d["kind"] == "door" and room["id"] in (d["a"], d["b"])]
         self.items = [i for i in plan["items"] if i["room"] == room["id"]]
         self.portals = []
+        self.taken = []
         self.holes = []
 
     def free(self, x, y, pad=.3):
@@ -77,10 +79,41 @@ class Room:
             a = footprint(i, pad)
             if a[0] < x < a[2] and a[1] < y < a[3]:
                 return False
+        for a in self.taken:
+            if a[0] - pad < x < a[2] + pad and a[1] - pad < y < a[3] + pad:
+                return False
         for d in self.doors:
             if abs(x - d["x"]) < d["w"] / 2 + pad and abs(y - d["y"]) < d["w"] / 2 + pad + .8:
                 return False
         return all(math.hypot(x - s["x"], y - s["y"]) > pad + .5 for s in self.plan["spots"] if s["room"] == self.q["id"])
+
+    def claim(self, w, d, wall):
+        gap = .75
+        boxes = [footprint(i) for i in self.items] + self.taken
+        boxes += [(q["x"] - q["w"] / 2 - 1.0, q["y"] - q["w"] / 2 - 1.0, q["x"] + q["w"] / 2 + 1.0, q["y"] + q["w"] / 2 + 1.0) for q in self.doors]
+        boxes += [(q["x"] - .6, q["y"] - .6, q["x"] + .6, q["y"] + .6) for q in self.plan["spots"] if q["room"] == self.q["id"]]
+        for _ in range(400):
+            side = self.r.randrange(4)
+            a, b = (d, w) if side % 2 else (w, d)
+            if self.w < a + .4 or self.l < b + .4:
+                continue
+            x, y = self.r.uniform(self.x0 + a / 2 + .15, self.x1 - a / 2 - .15), self.r.uniform(self.y0 + b / 2 + .15, self.y1 - b / 2 - .15)
+            if wall:
+                if side == 0:
+                    y = self.y1 - b / 2 - .08
+                elif side == 1:
+                    x = self.x0 + a / 2 + .08
+                elif side == 2:
+                    y = self.y0 + b / 2 + .08
+                else:
+                    x = self.x1 - a / 2 - .08
+            elif min(x - a / 2 - self.x0, self.x1 - x - a / 2, y - b / 2 - self.y0, self.y1 - y - b / 2) < 1.0:
+                continue
+            box = (x - a / 2, y - b / 2, x + a / 2, y + b / 2)
+            if all(box[2] + gap < q[0] or q[2] + gap < box[0] or box[3] + gap < q[1] or q[3] + gap < box[1] for q in boxes):
+                self.taken.append(box)
+                return x, y, side * math.pi / 2
+        return None
 
     def spot(self, pad=.6, tries=60):
         for _ in range(tries):
@@ -174,6 +207,8 @@ class Room:
                     self.window(at, along_y, mid, ww, z0, z1)
                     self.k.box(self.s, at(mid, .12, z0 - .04), (.5, ww + .1, .08) if along_y else (ww + .1, .5, .08), "concrete", tint=.9)
                     self.portals.append((at(mid, .4, (z0 + z1) / 2), ww, z1 - z0, side))
+                    if z0 > 3 and self.r.random() < .7 and not any(p - 1.5 < mid < q + 1.5 for p, q in [(g["x"] - g["w"], g["x"] + g["w"]) for g in self.doors if not along_y and abs(g["y"] - c) < .1]):
+                        self.mural(at, along_y, o, mid, self.r.uniform(.3, .7), min(bw * 1.15, 5.4))
 
     def piece(self, at, along_y, o, a, b, z0, z1, t):
         st = self.style
@@ -196,6 +231,12 @@ class Room:
         for z, s in ((z0, -1), (z1, 1)):
             if .01 < z:
                 self.quad(self.s, [at(ea, 0, z), at(eb, 0, z), at(eb, t, z), at(ea, t, z)], (0, 0, s), "concrete", .85)
+
+    def mural(self, at, along_y, o, u, z, w):
+        i = self.r.randrange(6)
+        a, b = i % 2 / 2, 1 - (i // 2 + 1) / 3
+        yaw = {("y", 1): math.pi / 2, ("y", -1): -math.pi / 2, ("x", 1): math.pi, ("x", -1): 0}["y" if along_y else "x", o]
+        self.k.card(self.f, at(u, OUT + .015, z), w, w / 2, "murals", yaw, uv=(a, b, a + .5, b + 1 / 3), tint=1.0)
 
     def edge(self, u, along_y):
         return min(abs(u - v) for v in ((self.y0, self.y1) if along_y else (self.x0, self.x1))) < .01
@@ -389,7 +430,7 @@ class Room:
         for s in (-1, 1):
             for i in range(n):
                 u = -length / 2 + length * (i + .5) / n
-                if self.r.random() < .05:
+                if self.r.random() < .085:
                     continue
                 t0, t1 = 0, 1
                 if self.r.random() < .06:
@@ -591,7 +632,14 @@ class Room:
         self.floor()
         self.walls()
         getattr(self, "roof_" + self.style["roof"])()
+        for hx, hy, rad in self.holes:
+            if rad > 2:
+                self.taken.append((hx - 1.2, hy - 1.2, hx + 1.2, hy + 1.2))
+        furnish(self)
         self.equip()
+        if self.holes and self.holes[0][2] > 2:
+            hx, hy, _ = self.holes[0]
+            self.taken.remove((hx - 1.2, hy - 1.2, hx + 1.2, hy + 1.2))
         self.dressing()
         made = Items(self.k, self.s, self.f)
         for i in self.items:

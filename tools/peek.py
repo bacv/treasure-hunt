@@ -1,5 +1,6 @@
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -30,6 +31,7 @@ cam.data.angle = math.radians(82)
 sc.collection.objects.link(cam)
 sc.camera = cam
 OUT.mkdir(parents=True, exist_ok=True)
+ONLY = os.environ.get("ONLY", "").split(",") if os.environ.get("ONLY") else []
 
 
 def shoot(name, eye, to, exposure):
@@ -41,9 +43,10 @@ def shoot(name, eye, to, exposure):
 
 
 for part in json.loads((WORK / "layout.json").read_text()):
-    if not part["group"].startswith("r"):
+    if not part["group"].startswith("r") or (ONLY and part["group"] not in ONLY):
         continue
     x0, y0, x1, y1, h = part["room"]
     shoot(part["group"], (x0 + .8, y0 + .8, min(h - .8, 2.6)), (x1 - (x1 - x0) * .25, y1 - (y1 - y0) * .2, 1.6), 1.6)
-shoot("site", (30, -30, 30), (45, 25, 0), -.6)
-shoot("yard", (18, -18, 2), (30, 0, 3), -.4)
+if not ONLY:
+    shoot("site", (30, -30, 30), (45, 25, 0), -.6)
+    shoot("yard", (18, -18, 2), (30, 0, 3), -.4)

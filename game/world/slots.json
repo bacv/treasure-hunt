@@ -119,26 +119,28 @@
     "paint",
     "rust",
     "steel",
-    "timber"
+    "timber",
+    "wood"
    ],
    "lit": true,
    "room": null
   },
   "outside_leaf": {
    "materials": [
-    "decals",
     "fern",
     "grass",
     "ivy",
     "leaves",
     "litter",
-    "marks"
+    "marks",
+    "murals"
    ],
    "lit": false,
    "room": null
   },
   "r01": {
    "materials": [
+    "blue",
     "board",
     "brick",
     "burlap",
@@ -152,6 +154,7 @@
     "steel",
     "teal",
     "timber",
+    "wood",
     "yellow"
    ],
    "lit": true,
@@ -181,7 +184,8 @@
     "fern",
     "grass",
     "litter",
-    "marks"
+    "marks",
+    "murals"
    ],
    "lit": false,
    "room": [
@@ -207,9 +211,11 @@
     "paint",
     "plaster",
     "rust",
+    "sand",
     "steel",
     "tiles",
-    "timber"
+    "timber",
+    "wood"
    ],
    "lit": true,
    "room": [
@@ -264,6 +270,7 @@
     "moss",
     "paint",
     "rust",
+    "sand",
     "steel",
     "timber",
     "wood"
@@ -298,7 +305,8 @@
     "ivy",
     "leaves",
     "litter",
-    "marks"
+    "marks",
+    "murals"
    ],
    "lit": false,
    "room": [
@@ -311,7 +319,6 @@
   },
   "r04": {
    "materials": [
-    "board",
     "brick",
     "concrete",
     "dark",
@@ -380,6 +387,7 @@
     "steel",
     "teal",
     "timber",
+    "wood",
     "yellow"
    ],
    "lit": true,
@@ -412,7 +420,8 @@
     "ivy",
     "leaves",
     "litter",
-    "marks"
+    "marks",
+    "murals"
    ],
    "lit": false,
    "room": [
@@ -441,7 +450,8 @@
     "rust",
     "steel",
     "teal",
-    "timber"
+    "timber",
+    "yellow"
    ],
    "lit": true,
    "room": [
@@ -499,7 +509,8 @@
     "steel",
     "teal",
     "timber",
-    "wood"
+    "wood",
+    "yellow"
    ],
    "lit": true,
    "room": [
@@ -594,6 +605,7 @@
   },
   "r09": {
    "materials": [
+    "blue",
     "board",
     "brick",
     "burlap",
@@ -605,7 +617,8 @@
     "rust",
     "steel",
     "timber",
-    "wood"
+    "wood",
+    "yellow"
    ],
    "lit": true,
    "room": [
@@ -648,6 +661,7 @@
    "materials": [
     "board",
     "brick",
+    "burlap",
     "concrete",
     "crate",
     "dark",
@@ -712,7 +726,8 @@
     "plaster",
     "steel",
     "tiles",
-    "timber"
+    "timber",
+    "yellow"
    ],
    "lit": true,
    "room": [
@@ -769,7 +784,6 @@
     "parquet",
     "rust",
     "steel",
-    "teal",
     "tiles",
     "timber",
     "wood"

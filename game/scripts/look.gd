@@ -2,15 +2,15 @@ class_name Look
 extends Node3D
 
 const SUN_DIRECTION := Vector3(0.36, -0.52, -0.74)
-const SUN_COLOR := Vector3(5.0, 4.0, 2.75)
-const LEAVES := ["leaves", "ivy", "grass", "fern", "drips", "litter", "decals", "marks"]
+const SUN_COLOR := Vector3(7.0, 5.5, 3.7)
+const LEAVES := ["leaves", "ivy", "grass", "fern", "drips", "litter", "decals", "marks", "murals"]
 const SWAY := {"leaves": 1.0, "grass": 1.2, "fern": 0.8, "ivy": 0.5}
 const GLOSS := {"floor": 0.35, "steel": 0.5, "teal": 0.4, "yellow": 0.4, "blue": 0.35, "dark": 0.4, "cement": 0.15, "tiles": 0.55, "checker": 0.6, "parquet": 0.35, "paint": 0.25}
 const WET := {"floor": 1.0, "cement": 0.8, "checker": 0.7, "tiles": 0.5, "concrete": 0.4}
 const DAMP_GROUPS := ["floor", "outside"]
 
-const INSIDE := 2.6
-const OUTSIDE := 1.0
+const INSIDE := 2.1
+const OUTSIDE := 0.8
 
 static var mode := "baked"
 static var known := {}
@@ -19,6 +19,7 @@ var slots: Dictionary
 var rooms: Array = []
 var materials := {}
 var faces := {}
+var gate: Array = []
 var sun: DirectionalLight3D
 var environment: Environment
 var exposure := INSIDE
@@ -69,6 +70,7 @@ func _ready() -> void:
 	add_child(world)
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/slots.json"))
 	slots = map.parts
+	gate = map.gate
 	for part: String in slots:
 		var r: Variant = slots[part].room
 		if r != null and not rooms.has(r):
@@ -156,7 +158,7 @@ func add_sun() -> void:
 	sun = DirectionalLight3D.new()
 	sun.look_at_from_position(Vector3.ZERO, SUN_DIRECTION)
 	sun.light_color = Color(1.0, 0.8, 0.55)
-	sun.light_energy = 5.0
+	sun.light_energy = 7.0
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.0

@@ -5,10 +5,7 @@ const VIEWS := {
 	"windows": [Vector3(3.0, 1.7, -5.6), Vector3(-7.5, 3.2, 10), Vector3(-0.5, 0.1, 2.2), 0.4],
 	"furnace": [Vector3(-3.6, 1.8, 6.6), Vector3(-12, 2.6, -2), Vector3(-5.8, 0.1, 5.0), 2.2],
 	"tanks": [Vector3(-7.4, 1.7, 0.6), Vector3(6, 3.4, -7.0), Vector3(-2.2, 0.1, -1.6), -1.3],
-	"collapse": [Vector3(6.4, 1.8, 3.4), Vector3(15, 2.6, -2.2), Vector3(9.2, 0.1, 1.2), -0.9],
-	"door": [Vector3(13.0, 1.7, 3.8), Vector3(26, 2.0, -1.0), Vector3(17.0, 0.1, 1.2), -1.4],
-	"yard": [Vector3(36, 2.6, 9), Vector3(18, 3.6, -2), Vector3(30.5, 0.3, 3.0), 1.2],
-	"track": [Vector3(27.5, 2.0, 17.5), Vector3(0, 3.4, 11), Vector3(22.5, 0.3, 15.0), 1.4],
+	"track": [Vector3(20.0, 2.0, 17.5), Vector3(-6, 3.0, 11), Vector3(15.0, 0.3, 16.5), 1.4],
 }
 
 var main: Node3D
@@ -37,10 +34,26 @@ func run() -> void:
 	var only: String = main.argument("only")
 	DirAccess.make_dir_recursive_absolute(dir)
 	print("renderer %s, %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method()])
-	for view: String in VIEWS:
+	var views := VIEWS.duplicate()
+	var world: Dictionary = main.hunt.world
+	for room: Dictionary in world.rooms:
+		if room.id == 0 or room.outdoor:
+			continue
+		var r: Array = room.rect
+		var low := Vector3(r[0] / 10.0, 0, r[1] / 10.0)
+		var high := Vector3(r[2] / 10.0, 0, r[3] / 10.0)
+		var eye := Vector3(low.x + 1.1, minf(2.3, room.height / 10.0 - 1.0), high.z - 1.1)
+		var to := Vector3(high.x - 2.0, 1.4, low.z + 2.0)
+		var back := Vector3(high.x - 1.1, eye.y, low.z + 1.1)
+		views[room.type] = [eye, to, eye.lerp(to, 0.32) * Vector3(1, 0, 1), atan2(eye.x - to.x, eye.z - to.z)]
+		views[room.type + "_back"] = [back, Vector3(low.x + 2.0, 1.4, high.z - 2.0), back.lerp(low, 0.4) * Vector3(1, 0, 1), 0.0]
+	var gate: Array = main.look.gate
+	views["gate"] = [Vector3(gate[0] - 7.0, 1.9, -gate[1] + 11.0), Vector3(gate[0] + 2.0, 2.6, -gate[1]), Vector3(gate[0] - 3.0, 0.2, -gate[1] + 6.5), -2.6]
+	views["site"] = [Vector3(gate[0] - 24.0, 26.0, -gate[1] + 34.0), Vector3(gate[0] + 14.0, 0.0, -gate[1] - 26.0), Vector3(gate[0], 0.2, -gate[1] + 4.0), 0.0]
+	for view: String in views:
 		if only and not view in only.split(","):
 			continue
-		var v: Array = VIEWS[view]
+		var v: Array = views[view]
 		camera.look_at_from_position(v[0], v[1])
 		main.player.place(v[2], v[3])
 		main.look.exposure = Look.INSIDE if main.look.indoors(v[0]) else Look.OUTSIDE
