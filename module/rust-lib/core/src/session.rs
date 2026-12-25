@@ -14,6 +14,7 @@ const NOTICES: usize = 256;
 const RESEND_MS: u64 = 20 * 60_000;
 const RESEND_MAX_MS: u64 = 16 * RESEND_MS;
 const RESEND_CHECK_MS: u64 = 60_000;
+const REFUSED_MS: u64 = 5_000;
 
 pub struct Packet {
     pub topic: String,
@@ -319,6 +320,20 @@ impl Session {
                 let claim = hunt::claim(&inner.hunt.world, &inner.room.key, &result);
                 self.send(&inner, "claims", claim);
             }
+        }
+    }
+
+    pub fn refused(&self, packet: &Packet) {
+        let mut inner = lock(&self.inner);
+        if let Some(claim) = inner.hunt.judge(&packet.bytes) {
+            let next = now_ms() + REFUSED_MS;
+            for posted in inner.posted.values_mut() {
+                if posted.key == claim.key {
+                    posted.next = next;
+                    posted.pause = RESEND_MS / 2;
+                }
+            }
+            inner.resend_at = inner.resend_at.min(next);
         }
     }
 
@@ -679,6 +694,25 @@ mod tests {
         );
         a.session.resend(start + 100 * RESEND_MS);
         assert_eq!(claims(), []);
+    }
+
+    #[test]
+    fn a_claim_the_network_refused_is_sent_again_soon() {
+        let a = join("Ada", &folder("refused"));
+        a.session
+            .from_game(&json!({"t": "inspect", "item": item(7)}));
+        wait(&a.game, "done");
+        a.session.from_game(&json!({"t": "post_all", "on": true}));
+        let first = a.network.try_recv().unwrap();
+        let now = now_ms();
+        a.session.resend(now);
+        a.session.refused(&first);
+        a.session.resend(now);
+        assert!(a.network.try_recv().is_err());
+        a.session.resend(now + 2 * REFUSED_MS);
+        assert_eq!(a.network.try_recv().unwrap().bytes, first.bytes);
+        a.session.resend(now + RESEND_MS / 2);
+        assert!(a.network.try_recv().is_err());
     }
 
     #[test]

@@ -80,13 +80,17 @@ pub fn connect(session: &Arc<Session>, packets: Receiver<Packet>) -> Result<(), 
             }
         }
     });
+    let sender = Arc::clone(session);
     std::thread::spawn(move || {
         for packet in packets {
+            let sender = Arc::clone(&sender);
+            let (topic, bytes) = (packet.topic.clone(), packet.bytes.clone());
             crate::modules()
                 .delivery_module
-                .send_async(&packet.topic, &packet.bytes, |result| {
+                .send_async(&topic, &bytes, move |result| {
                     if let Err(error) = outcome(result) {
                         eprintln!("treasure_hunt: send: {error}");
+                        sender.refused(&packet);
                     }
                 });
         }
