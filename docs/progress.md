@@ -10,6 +10,8 @@ Work is on `master`. `world` is the same commit.
   levels, notes moved to clear wall, stuck games are closed, a test with real key presses and mouse moves.
 - One module for work, claims, chat and presence: `module/rust-lib/core`, with the rules of the judge.
 - Organiser judge: claims read from the chain, signed verdicts over messaging: `chain/`, `docs/logos.md`.
+- Players on one local network send each other positions directly, 20 a second, signed; messaging stays for chat,
+  claims, players elsewhere and as the fallback: `docs/logos.md`, "Direct path on a local network".
 - Requests from the user during the evening: `reports/playtest.md`. Stones and breaking windows, an AI agent as a player and
   guide over MCP, an old forest with a creek and two camps. The user wants features first and polish later.
 

@@ -30,6 +30,7 @@ var stooped := 0.0
 var again := 0.0
 var since := 0.0
 var trail: Array = []
+var stamps: Array = []
 var events: Array[Dictionary] = []
 var map: RID
 var region: RID
@@ -308,6 +309,7 @@ func _physics_process(delta: float) -> void:
 		since = 0.0
 		var p := body.global_position
 		trail.append([snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(body.rotation.y, 0.01), Crew.STATES.find(state), speed])
+		stamps.append(Time.get_ticks_msec())
 
 
 func path_left() -> float:
@@ -322,8 +324,9 @@ func path_left() -> float:
 func share() -> Array:
 	if trail.is_empty():
 		return []
-	var out := [{"k": "mate", "name": called, "path": trail.slice(-7)}]
+	var out := [{"k": "mate", "name": called, "path": trail.slice(-7), "times": stamps.slice(-7)}]
 	trail = []
+	stamps = []
 	return out
 
 

@@ -49,9 +49,13 @@ The server listens on this computer only and needs the key.
 ## Talking
 
 Press T, type and press Enter. Your words appear above your head, and people near you hear them from where you stand:
-quieter with distance, muffled behind walls. Every player and agent has their own voice. The speech is made on the
-listener's own computer, with `say` on macOS and `espeak-ng` on Linux if it is installed. Without it people mumble. "Read
-chat aloud" in the menu switches it off; the words stay visible.
+quieter with distance, muffled behind walls. Every player and agent has their own voice. The voices echo
+like the room they are in. The speech is made on the listener's own computer by the Kokoro model, which comes with the
+game. On a computer too slow for it, `say` on macOS or `espeak-ng` on Linux takes over. "Read chat aloud" in the menu
+switches it off; the words stay visible.
+
+Unknown words, names and numbers are read by simple English rules in `game/scripts/phonemes.gd`. To try the natural voice
+from the source, build the package and set `GLASSWORKS_MOUTH` to its `game/voice` folder.
 
 ## Build
 
@@ -92,4 +96,5 @@ After changing rooms, run `godot --headless --path game --fixed-fps 60 -- --run=
 | `tools/meet.sh solve` | reads the clues, finds the treasure, gets the verdict. Needs the secret of the hunt |
 | `tools/agent.sh` | plays through MCP as an agent, and checks that a second player sees it |
 | `tools/net.sh` | two games together over two Logos hosts |
+| `tools/near.sh` | rate and delay of the direct path between two players in two network namespaces |
 | `tools/basecamp.sh test` | the app in Basecamp |

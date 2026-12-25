@@ -1,6 +1,8 @@
 class_name Link
 extends Node
 
+const STEP := 0.05
+
 signal received(message: Dictionary)
 signal closed
 
@@ -22,6 +24,13 @@ func send(message: Dictionary) -> void:
 	if not greeted:
 		return
 	peer.put_data((JSON.stringify(message) + "\n").to_utf8_buffer())
+
+
+func tell(at: Array, extra: Array, feed: Variant) -> void:
+	var message := {"t": "pos", "at": at, "extra": extra}
+	if feed is float or feed is int:
+		message["feed"] = int(feed * 1000.0)
+	send(message)
 
 
 func _process(_delta: float) -> void:

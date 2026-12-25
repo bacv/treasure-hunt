@@ -77,7 +77,9 @@ func _ready() -> void:
 	hud.said.connect(on_said)
 	crew = Crew.new()
 	add_child(crew)
-	crew.joined.connect(func(who: String) -> void: hud.add_line("", "%s is in the factory" % who))
+	crew.joined.connect(func(who: String) -> void:
+		Mouth.wake(self)
+		hud.add_line("", "%s is in the factory" % who))
 	crew.departed.connect(func(who: String) -> void: hud.add_line("", "%s left" % who))
 	if argument("port"):
 		link = Link.new(argument("port").to_int())
@@ -106,7 +108,7 @@ func _ready() -> void:
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter", "delay"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -399,14 +401,14 @@ func notes() -> String:
 
 func tell(delta: float) -> void:
 	since_told += delta
-	if not link or since_told < Crew.STEP:
+	if not link or since_told < Link.STEP:
 		return
-	since_told = fmod(since_told, Crew.STEP)
+	since_told = fmod(since_told, Link.STEP)
 	var p := player.global_position
-	var extra: Array = stones.news + (mate.share() if mate and mate.trail.size() >= 7 else [])
+	var extra: Array = stones.news + (mate.share() if mate else [])
 	stones.news = []
-	link.send({"t": "pos", "extra": extra, "at": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(player.body.rotation.y, 0.01),
-		Crew.STATES.find(player.shown), snappedf(Vector2(player.velocity.x, player.velocity.z).length(), 0.1)]})
+	link.tell([snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(player.body.rotation.y, 0.01),
+		Crew.STATES.find(player.shown), snappedf(Vector2(player.velocity.x, player.velocity.z).length(), 0.1)], extra, crew.get("feed"))
 
 
 func _process(delta: float) -> void:

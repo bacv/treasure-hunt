@@ -1,11 +1,13 @@
 use crate::hunt::{self, Answer, Hunt};
+use crate::lan::{self, Lan};
 use crate::pay::{Call, Event, Payer};
-use crate::room::{Budget, Heard, Room, Sample, EXTRA_MAX};
+use crate::room::{Budget, Heard, Room, Sample, EXTRA_MAX, FEED_MIN_MS, STEP_MS};
 use crate::wire::{self, Body};
 use ed25519_dalek::SigningKey;
 use serde_json::{json, Value};
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::net::{SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -20,6 +22,11 @@ const REFUSED_MS: u64 = 5_000;
 const ANSWER_MS: u64 = 60_000;
 const NO_RECORD: &str = "This game has no record of paying for it.";
 const PAY_EVERY: std::time::Duration = std::time::Duration::from_secs(3);
+const STEP_SLACK_MS: u64 = 30;
+const STILL_MS: u64 = 500;
+const NEAR_REPEAT: u8 = 3;
+const NEAR_EXTRA: usize = 800;
+const NEAR_TICK_MS: u64 = 100;
 
 enum Order {
     Quote,
@@ -50,7 +57,15 @@ struct Inner {
     organiser: String,
     game: Option<Sender<Value>>,
     pending: Vec<Sample>,
-    extra: Vec<Value>,
+    stamps: Vec<u64>,
+    stamp: u64,
+    anchor: u64,
+    floating: bool,
+    extra: Vec<(u64, Value)>,
+    mark: u64,
+    fresh: VecDeque<(u64, Value, u8)>,
+    shown: Option<(Sample, u64)>,
+    lan: Option<(Lan, Arc<UdpSocket>)>,
     known: BTreeSet<String>,
     posted: BTreeMap<String, Posted>,
     hashes: VecDeque<(String, Packet)>,
@@ -133,10 +148,10 @@ impl Posted {
     }
 }
 
-fn pack(extra: &[Value]) -> (String, usize) {
+fn pack(extra: &[(u64, Value)]) -> (String, usize) {
     let mut out = String::new();
     let mut used = 0;
-    for one in extra {
+    for (_, one) in extra {
         let text = one.to_string();
         if out.len() + text.len() + 3 > EXTRA_MAX {
             if used == 0 {
@@ -200,7 +215,15 @@ impl Session {
                 organiser,
                 game: None,
                 pending: Vec::new(),
+                stamps: Vec::new(),
+                stamp: 0,
+                anchor: 0,
+                floating: false,
                 extra: Vec::new(),
+                mark: now_ms() << 10,
+                fresh: VecDeque::new(),
+                shown: None,
+                lan: None,
                 known: BTreeSet::new(),
                 posted,
                 hashes: VecDeque::new(),
@@ -254,6 +277,10 @@ impl Session {
             let mut inner = lock(&self.inner);
             inner.game = Some(game);
             inner.known.clear();
+            inner.room.feed_ms = STEP_MS;
+            if let Some((lan, _)) = &mut inner.lan {
+                lan.wake(true);
+            }
             let work = lock(&self.work);
             work.done
                 .keys()
@@ -287,8 +314,120 @@ impl Session {
         let mut inner = lock(&self.inner);
         inner.game = None;
         inner.pending.clear();
-        let bytes = inner.room.leave(now_ms());
+        inner.stamps.clear();
+        inner.fresh.clear();
+        let now = now_ms();
+        let seq = inner.room.next_seq(now);
+        if let Some((lan, socket)) = &mut inner.lan {
+            for (to, bytes) in lan.bye(seq, now) {
+                let _ = socket.send_to(&bytes, to);
+            }
+            lan.wake(false);
+        }
+        let bytes = inner.room.leave(now);
         self.send(&inner, "move", bytes);
+    }
+
+    pub fn nearby(self: &Arc<Self>, config: lan::Config) -> std::io::Result<()> {
+        let socket = Arc::new(lan::open(&config)?);
+        let mut sid = [0u8; 8];
+        std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom")?, &mut sid)?;
+        {
+            let mut inner = lock(&self.inner);
+            let key = inner.room.key.clone();
+            let mut lan = Lan::new(
+                key,
+                &inner.room.world,
+                u64::from_le_bytes(sid),
+                config.loopback,
+            );
+            lan.wake(inner.game.is_some());
+            inner.lan = Some((lan, Arc::clone(&socket)));
+        }
+        let session = Arc::downgrade(self);
+        std::thread::Builder::new()
+            .name("nearby".into())
+            .spawn(move || {
+                let mut buffer = [0u8; 2048];
+                let mut ticked = 0;
+                loop {
+                    let got = socket.recv_from(&mut buffer);
+                    let Some(session) = session.upgrade() else {
+                        return;
+                    };
+                    if lock(&session.work).closed {
+                        return;
+                    }
+                    let now = now_ms();
+                    match got {
+                        Ok((size, from)) => session.neighbour_said(from, &buffer[..size], now),
+                        Err(error) => {
+                            use std::io::ErrorKind::{TimedOut, WouldBlock};
+                            if !matches!(error.kind(), TimedOut | WouldBlock) {
+                                std::thread::sleep(std::time::Duration::from_millis(NEAR_TICK_MS));
+                            }
+                        }
+                    }
+                    if now.saturating_sub(ticked) >= NEAR_TICK_MS {
+                        ticked = now;
+                        session.tick_nearby(&config, now);
+                    }
+                }
+            })?;
+        Ok(())
+    }
+
+    fn tick_nearby(&self, config: &lan::Config, now: u64) {
+        let hello = {
+            let mut inner = lock(&self.inner);
+            let Some((lan, socket)) = &mut inner.lan else {
+                return;
+            };
+            let (hello, out) = lan.tick(now);
+            for (to, bytes) in out {
+                let _ = socket.send_to(&bytes, to);
+            }
+            hello.then(|| (lan.hello(), Arc::clone(socket)))
+        };
+        let Some((bytes, socket)) = hello else {
+            return;
+        };
+        for to in &config.hello {
+            let first = SocketAddr::from((*to, config.bind.port()));
+            let ours = lan::source(first).is_some_and(|ip| lan::near(ip, config.loopback));
+            if *to == lan::GROUP {
+                lan::listen(&socket, ours);
+            }
+            for port in config.ports().filter(|_| ours) {
+                let _ = socket.send_to(&bytes, (*to, port));
+            }
+        }
+    }
+
+    fn neighbour_said(&self, from: SocketAddr, bytes: &[u8], now: u64) {
+        let mut inner = lock(&self.inner);
+        let Some((lan, socket)) = &mut inner.lan else {
+            return;
+        };
+        let (out, event) = lan.hear(from, bytes, now);
+        for (to, bytes) in out {
+            let _ = socket.send_to(&bytes, to);
+        }
+        let heard = match event {
+            Some(lan::Event::Pos {
+                id,
+                name,
+                seq,
+                time,
+                at,
+                extra,
+            }) => inner
+                .room
+                .receive_direct(&id, &name, seq, (at, time), extra, now),
+            Some(lan::Event::Bye { id, seq }) => inner.room.left_direct(&id, seq, now),
+            None => return,
+        };
+        inner.hear(heard, true);
     }
 
     pub fn close(&self) {
@@ -307,8 +446,11 @@ impl Session {
     pub fn summary(&self) -> Value {
         let done = lock(&self.work).done.len();
         let mut inner = lock(&self.inner);
-        let peers = inner.room.peers(now_ms()).len();
-        json!({"link": inner.link, "peers": peers, "worked": done, "posted": inner.posted.len()})
+        let now = now_ms();
+        let peers = inner.room.peers(now).len();
+        let near = inner.lan.as_ref().map_or(0, |(lan, _)| lan.reach(now));
+        json!({"link": inner.link, "peers": peers, "near": near, "samples": inner.room.stats,
+            "worked": done, "posted": inner.posted.len()})
     }
 
     fn send(&self, inner: &Inner, kind: &str, bytes: Vec<u8>) {
@@ -322,19 +464,47 @@ impl Session {
             Some("pos") => {
                 if let Ok(sample) = serde_json::from_value::<Sample>(message["at"].clone()) {
                     let mut inner = lock(&self.inner);
-                    inner.pending.push(sample);
-                    let path = std::mem::take(&mut inner.pending);
-                    if let Some(more) = message["extra"].as_array() {
-                        inner.extra.extend(more.iter().cloned());
+                    inner.stamp = now.max(inner.stamp + 1);
+                    let time = inner.stamp;
+                    if let Some(feed) = message["feed"].as_u64() {
+                        inner.room.feed_ms = feed.clamp(FEED_MIN_MS, STEP_MS);
                     }
+                    for one in message["extra"].as_array().into_iter().flatten() {
+                        inner.mark += 1;
+                        let mark = inner.mark;
+                        inner.extra.push((mark, one.clone()));
+                        inner.fresh.push_back((mark, one.clone(), NEAR_REPEAT));
+                    }
+                    inner.near(sample, time, now);
+                    if inner.floating {
+                        inner.pending.pop();
+                        inner.stamps.pop();
+                    }
+                    inner.pending.push(sample);
+                    inner.stamps.push(time);
+                    inner.floating = time + STEP_SLACK_MS < inner.anchor + STEP_MS;
+                    if !inner.floating {
+                        inner.anchor = time;
+                    }
+                    let path = std::mem::take(&mut inner.pending);
+                    let times = std::mem::take(&mut inner.stamps);
                     let (extra, used) = pack(&inner.extra);
-                    match inner.room.movement_with(path, extra, now) {
+                    let en = inner.extra.first().map_or(0, |(mark, _)| *mark);
+                    match inner
+                        .room
+                        .movement_with(path, times.clone(), extra, en, now)
+                    {
                         Ok(Some(bytes)) => {
                             inner.extra.drain(..used);
+                            inner.anchor = time;
+                            inner.floating = false;
                             self.send(&inner, "move", bytes);
                         }
-                        Ok(None) => {}
-                        Err(path) => inner.pending = path,
+                        Ok(None) => inner.floating = false,
+                        Err(path) => {
+                            inner.stamps = times[times.len() - path.len()..].to_vec();
+                            inner.pending = path;
+                        }
                     }
                     inner.sweep(now);
                     drop(inner);
@@ -405,26 +575,8 @@ impl Session {
         {
             return;
         }
-        match inner.room.receive(bytes, live, now) {
-            Heard::Nothing => {}
-            Heard::Chat(line) => {
-                inner.tell(json!({"t": "chat", "id": line.from, "who": line.name, "text": line.text, "old": !live}));
-            }
-            Heard::Move {
-                id,
-                name,
-                path,
-                extra,
-            } => {
-                inner.known.insert(id.clone());
-                inner.tell(json!({"t": "peer", "id": id, "name": name, "path": path,
-                    "extra": serde_json::from_str::<Vec<Value>>(&extra).unwrap_or_default()}));
-            }
-            Heard::Left(id) => {
-                inner.known.remove(&id);
-                inner.tell(json!({"t": "left", "id": id}));
-            }
-        }
+        let heard = inner.room.receive(bytes, live, now);
+        inner.hear(heard, live);
     }
 
     fn post<'a>(&self, items: impl Iterator<Item = &'a str>) {
@@ -642,6 +794,68 @@ impl Session {
 }
 
 impl Inner {
+    fn hear(&mut self, heard: Heard, live: bool) {
+        match heard {
+            Heard::Nothing => {}
+            Heard::Chat(line) => {
+                self.tell(json!({"t": "chat", "id": line.from, "who": line.name, "text": line.text, "old": !live}));
+            }
+            Heard::Move {
+                id,
+                name,
+                path,
+                times,
+                seq,
+                extra,
+            } => {
+                self.known.insert(id.clone());
+                self.tell(
+                    json!({"t": "peer", "id": id, "name": name, "path": path, "times": times,
+                    "seq": seq, "extra": extra}),
+                );
+            }
+            Heard::Left(id) => {
+                self.known.remove(&id);
+                self.tell(json!({"t": "left", "id": id}));
+            }
+        }
+    }
+
+    fn near(&mut self, sample: Sample, time: u64, now: u64) {
+        let Inner {
+            lan,
+            fresh,
+            room,
+            shown,
+            ..
+        } = self;
+        let Some((lan, socket)) = lan.as_ref().filter(|(lan, _)| lan.reach(now) > 0) else {
+            fresh.clear();
+            return;
+        };
+        let still =
+            |(last, at): &(Sample, u64)| *last == sample && now.saturating_sub(*at) < STILL_MS;
+        if fresh.is_empty() && shown.as_ref().is_some_and(still) {
+            return;
+        }
+        fresh.retain(|(_, one, _)| one.to_string().len() <= NEAR_EXTRA);
+        let (mut extra, mut size) = (Vec::new(), 0);
+        for (mark, one, left) in fresh.iter_mut() {
+            size += one.to_string().len() + 24;
+            if size > NEAR_EXTRA + 24 {
+                break;
+            }
+            extra.push((*mark, one.clone()));
+            *left -= 1;
+        }
+        fresh.retain(|(_, _, left)| *left > 0);
+        let seq = room.next_seq(now);
+        for (to, bytes) in lan.pos(seq, time, sample, &room.name, extra, now) {
+            let _ = socket.send_to(&bytes, to);
+        }
+        *shown = Some((sample, now));
+    }
+
     fn tell(&self, message: Value) {
         if let Some(game) = &self.game {
             let _ = game.send(message);
@@ -853,6 +1067,151 @@ mod tests {
         a.session.detach();
         deliver(&a, &b);
         assert_eq!(wait(&b.game, "left")["id"], peer["id"]);
+    }
+
+    fn free_ports() -> u16 {
+        loop {
+            let first = UdpSocket::bind("127.0.0.1:0").unwrap();
+            let port = first.local_addr().unwrap().port();
+            if port < u16::MAX && UdpSocket::bind(("127.0.0.1", port + 1)).is_ok() {
+                return port;
+            }
+        }
+    }
+
+    fn neighbours(a: &Player, b: &Player) {
+        let config = lan::Config {
+            bind: ([127, 0, 0, 1], free_ports()).into(),
+            span: 2,
+            hello: vec![[127, 0, 0, 1].into()],
+            loopback: true,
+        };
+        a.session.nearby(config.clone()).unwrap();
+        b.session.nearby(config).unwrap();
+        let end = std::time::Instant::now() + Duration::from_secs(10);
+        while a.session.summary()["near"] != 1 || b.session.summary()["near"] != 1 {
+            assert!(
+                std::time::Instant::now() < end,
+                "the players did not find each other"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn walk(player: &Player, from: usize, steps: usize, extra: &dyn Fn(usize) -> Vec<Value>) {
+        for n in from..from + steps {
+            let at = json!([n as f32 * 0.1, 0.0, 2.0, 0.5, 0, 2.0]);
+            player
+                .session
+                .from_game(&json!({"t": "pos", "at": at, "extra": extra(n)}));
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    fn peers(player: &Player) -> Vec<Value> {
+        std::thread::sleep(Duration::from_millis(200));
+        std::iter::from_fn(|| player.game.try_recv().ok())
+            .filter(|message| message["t"] == "peer")
+            .collect()
+    }
+
+    fn all<'a>(messages: &'a [Value], field: &'a str) -> Vec<&'a Value> {
+        let lists = messages
+            .iter()
+            .filter_map(|message| message[field].as_array());
+        lists.flatten().collect()
+    }
+
+    #[test]
+    fn positions_reach_a_neighbour_without_messaging_and_messaging_adds_nothing_twice() {
+        let (a, b) = (
+            join("Ada", &folder("near-a")),
+            join("Bruno", &folder("near-b")),
+        );
+        neighbours(&a, &b);
+        let stones = |n: usize| {
+            if n % 10 == 3 {
+                vec![json!({"k": "stone", "n": n})]
+            } else {
+                vec![]
+            }
+        };
+        b.session
+            .from_game(&json!({"t": "pos", "at": [0.0, 0.0, 0.0, 0.0, 0, 0.0], "feed": 50}));
+        walk(&a, 0, 40, &stones);
+        let fast = peers(&b);
+        let times: Vec<u64> = all(&fast, "times")
+            .iter()
+            .filter_map(|t| t.as_u64())
+            .collect();
+        assert!(times.len() >= 36, "{} of 40 samples arrived", times.len());
+        assert!(times.windows(2).all(|pair| pair[0] < pair[1]));
+        assert!(fast
+            .windows(2)
+            .all(|pair| pair[0]["seq"].as_u64() < pair[1]["seq"].as_u64()));
+        assert_eq!(all(&fast, "extra").len(), 4);
+        assert_eq!(fast[0]["name"], "Ada");
+        deliver(&a, &b);
+        walk(&a, 40, 4, &|_| vec![]);
+        let after = peers(&b);
+        assert!(all(&after, "times").len() <= 4);
+        assert_eq!(all(&after, "extra").len(), 0);
+        let stats = b.session.summary()["samples"].clone();
+        assert!(stats["repeated"].as_u64() >= Some(6), "{stats}");
+        assert_eq!(
+            stats["extras_repeated"].as_u64().map(|n| n >= 4),
+            Some(true),
+            "{stats}"
+        );
+        assert_eq!(stats["relayed"], 0);
+        a.session.detach();
+        assert_eq!(wait(&b.game, "left")["id"], fast[0]["id"]);
+    }
+
+    #[test]
+    fn a_game_that_asks_for_nothing_gets_five_samples_a_second_and_remote_players_the_same() {
+        let (a, b) = (
+            join("Ada", &folder("slow-a")),
+            join("Bruno", &folder("slow-b")),
+        );
+        let c = join("Cleo", &folder("slow-c"));
+        neighbours(&a, &b);
+        b.session
+            .from_game(&json!({"t": "pos", "at": [0.0, 0.0, 0.0, 0.0, 0, 0.0]}));
+        walk(&a, 0, 60, &|n| {
+            if n == 30 {
+                vec![json!({"k": "stone"})]
+            } else {
+                vec![]
+            }
+        });
+        let near = peers(&b);
+        let shown = all(&near, "times").len();
+        assert!((13..=16).contains(&shown), "{shown} samples in 3 s");
+        assert_eq!(all(&near, "extra").len(), 1);
+        while let Ok(packet) = a.network.try_recv() {
+            c.session.from_network(&packet.topic, &packet.bytes, true);
+            b.session.from_network(&packet.topic, &packet.bytes, true);
+        }
+        let far = peers(&c);
+        let times: Vec<u64> = all(&far, "times")
+            .iter()
+            .filter_map(|t| t.as_u64())
+            .collect();
+        assert!(
+            (12..=16).contains(&times.len()),
+            "{} samples for the remote player",
+            times.len()
+        );
+        assert!(
+            times.windows(2).all(|pair| pair[1] - pair[0] >= 150),
+            "{times:?}"
+        );
+        assert_eq!(all(&far, "extra").len(), 1);
+        assert_eq!(all(&peers(&b), "extra").len(), 0);
+        assert!(far
+            .iter()
+            .all(|message| message["path"].as_array().map(Vec::len) <= Some(16)));
     }
 
     fn verdict(player: &Player, claim: &hunt::Claim, salt: String) -> Value {

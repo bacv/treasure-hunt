@@ -41,6 +41,7 @@ func _init() -> void:
 	voice = Voice.new()
 	voice.position = Vector3(0, HEAD, 0)
 	voice.began.connect(show_words)
+	ready.connect(func() -> void: Mouth.wake(self))
 	add_child(voice)
 	paper = Bubbles.card()
 	paper.visible = false
@@ -69,7 +70,7 @@ func audible() -> bool:
 	return camera != null and camera.global_position.distance_to(global_position) < NEAR
 
 
-func show_words(text: String, seconds: float) -> void:
+func show_words(text: String, seconds: float, from: float, to: float) -> void:
 	if fade:
 		fade.kill()
 	var font := words.get_theme_font("font")
@@ -77,11 +78,11 @@ func show_words(text: String, seconds: float) -> void:
 	var lines := ceilf(font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, wide, Bubbles.LETTER).y / font.get_height(Bubbles.LETTER) - 0.05)
 	words.custom_minimum_size = Vector2(wide, lines * (font.get_height(Bubbles.LETTER) + words.get_theme_constant("line_spacing")))
 	words.text = text
-	words.visible_characters = 0
+	reveal(from)
 	talking = true
 	shine = 1.0
 	fade = create_tween()
-	fade.tween_method(reveal, 0.0, 1.0, maxf(0.2, seconds * 0.92))
+	fade.tween_method(reveal, from, to, maxf(0.2, seconds * 0.92))
 	fade.tween_interval(HOLD + text.length() * 0.025)
 	fade.tween_property(self, "shine", 0.0, 0.6)
 	fade.tween_callback(func() -> void: talking = false)

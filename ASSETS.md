@@ -8,6 +8,9 @@
 | Icon and cover in `app/src` | `tools/icon.py`, and a picture from the game | made for this project |
 | Sounds in `game/sounds` | synthesised by `tools/sounds.py` | made for this project |
 | Lettering in the graffiti and notes | DejaVu Sans Bold, drawn into the textures | Bitstream Vera licence, free to use and embed |
+| Glass in `game/sounds` | synthesised by `tools/glass_sounds.py` | made for this project |
+| Natural voice: Kokoro 82M v1.0, voices Heart, Emma and George, with its word list | https://huggingface.co/hexgrad/Kokoro-82M, converted by sherpa-onnx, fetched by `flake.nix` | Apache 2.0 |
+| Speech engine sherpa-onnx 2.0.4 with ONNX Runtime | https://github.com/k2-fsa/sherpa-onnx | Apache 2.0, MIT |
 | Godot 4.8 | https://godotengine.org | MIT |
 
 Reference photos guided the look. They are not used in the game and are not in the public repository.

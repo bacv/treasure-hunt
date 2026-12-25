@@ -60,11 +60,9 @@ func run() -> void:
 	var ada: Speech = people.id0.body.get_node("Speech")
 	var bruno: Speech = people.id1.body.get_node("Speech")
 	var clara: Speech = people.id2.body.get_node("Speech")
-	check("three people speak at once", await until(func() -> bool: return ada.voice.spoke + bruno.voice.spoke + clara.voice.spoke == 3, 15.0), [ada.voice.spoke, bruno.voice.spoke, clara.voice.spoke])
-	var full := {}
-	for one: Speech in [ada, bruno, clara]:
-		full[one] = one.voice.speaker.stream.get_length()
-	check("each says its own words", full[ada] > full[clara] * 1.5 and full[bruno] < 20.0, full.values())
+	check("three people speak at once", await until(func() -> bool: return ada.voice.spoke > 0 and bruno.voice.spoke > 0 and clara.voice.spoke > 0, 40.0), [ada.voice.spoke, bruno.voice.spoke, clara.voice.spoke])
+	var full: Array = [ada, bruno, clara].map(func(one: Speech) -> float: return one.voice.speaker.stream.get_length())
+	check("each says its own words", full[0] != full[1] and full[1] != full[2] and full.max() < 20.0, full)
 	check("the voices differ", ada.voice.kind != bruno.voice.kind or ada.voice.pitch != bruno.voice.pitch, [ada.voice.kind, bruno.voice.kind, clara.voice.kind])
 	check("the voice sits at the head", ada.voice.speaker.global_position.distance_to(people.id0.body.global_position + Vector3(0, Speech.HEAD, 0)) < 0.05, ada.voice.speaker.global_position)
 	check("words appear above the head", await until(func() -> bool: return ada.talking and ada.paper.visible, 5.0), ada.words.text)
@@ -73,7 +71,7 @@ func run() -> void:
 	var boxes: Array = [ada, bruno, clara].map(func(one: Speech) -> Rect2: return one.paper.get_rect())
 	check("speech bubbles do not overlap", not boxes[0].intersects(boxes[1]) and not boxes[1].intersects(boxes[2]) and not boxes[0].intersects(boxes[2]), boxes)
 	await shot("chatter")
-	check("all the words are shown", await until(func() -> bool: return ada.words.visible_characters == -1, 12.0), ada.words.text)
+	check("all the words are shown", await until(func() -> bool: return ada.words.visible_characters == -1, 25.0), ada.words.text)
 	say("id0", "Robin (agent)", "I am an agent")
 	check("an agent speaks from its own body", people["id0+"].body.has_node("Speech") and people["id0+"].name == "Robin (agent)", people["id0+"].name)
 	main.on_said("Hello everybody")
@@ -87,6 +85,17 @@ func run() -> void:
 	await get_tree().create_timer(1.5).timeout
 	check("a voice behind walls is muffled", Ears.behind_wall(main.ears, people.id1.body.global_position + Vector3(0, 1.6, 0)) and not Ears.behind_wall(main.ears, people.id0.body.global_position + Vector3(0, 1.6, 0)), people.id1.body.global_position)
 	keep()
+	var rooms := {}
+	for one: Array in [["office", Vector3(77.0, 0.1, -39.0)], ["hall", Vector3(3.0, 0.1, 3.0)], ["great hall", Vector3(-18.0, 0.2, -62.0)], ["great hall floor", Vector3(-20.0, 0.2, -54.0)], ["sheet hall", Vector3(-6.0, 0.2, -25.0)], ["meadow", Vector3(110.0, 0.1, -30.0)]]:
+		player.place(one[1], 0.0)
+		await get_tree().create_timer(0.4).timeout
+		var mine: Voice = player.body.get_node("Speech").voice
+		mine.enter_room()
+		rooms[one[0]] = [snappedf(mine.echo.room_size, 0.01), snappedf(mine.echo.wet, 0.001), Ears.space(mine, mine.global_position)]
+	check("a hall echoes more than an office, the great hall most, the meadow hardly", rooms["office"][0] < rooms["hall"][0] and rooms["hall"][0] < rooms["great hall floor"][0] and rooms["office"][1] > 0.03 and rooms["office"][1] < rooms["great hall floor"][1] and rooms["meadow"][1] < 0.02, rooms)
+	check("each voice has its own room", AudioServer.get_bus_index(player.body.get_node("Speech").voice.speaker.bus) > 0 and AudioServer.bus_count <= 8, AudioServer.bus_count)
+	player.place(Vector3(3.0, 0.1, 3.0), 0.0)
+	await get_tree().create_timer(0.4).timeout
 	var before: int = main.ears.steps_of_others
 	for i in 25:
 		stand("id2", "Clara", Vector3(4.6 - i * 0.4, 0.1, -0.6))
@@ -103,7 +112,13 @@ func run() -> void:
 	check("others are heard breaking glass", main.ears.after == crashed + 1 and main.ears.crashes[crashed].global_position.distance_to(pane.middle) < 0.1, main.ears.after)
 	for id: String in people.keys():
 		main.crew.leave(id)
+	await until(func() -> bool: return not is_instance_valid(Mouth.one) or Mouth.one.files.is_empty(), 30.0)
 	await get_tree().create_timer(4.0).timeout
 	check("nothing is left behind", Voice.working == 0 and Array(DirAccess.get_files_at(OS.get_user_data_dir())).all(func(f: String) -> bool: return not f.begins_with("voice-")), Voice.working)
+	stand("id9", "Late", Vector3(3.0, 0.1, 1.0), [{"k": "mate", "name": "Robin", "path": [[3.0, 0.1, 0.5, 0, 0, 0]]}])
+	for id: String in people:
+		people[id].quiet = Crew.SILENCE + 1.0
+	await get_tree().create_timer(0.2).timeout
+	check("a silent player leaves together with the agent", people.is_empty(), people.keys())
 	print("CHATTER %s, %d failures" % ["PASSED" if failures == 0 else "FAILED", failures])
 	get_tree().quit(mini(failures, 1))

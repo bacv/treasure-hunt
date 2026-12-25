@@ -37,6 +37,10 @@ pub enum Body {
         path: Vec<Sample>,
         #[serde(default, skip_serializing_if = "String::is_empty")]
         extra: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        times: Vec<u64>,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        en: u64,
     },
     Leave {
         world: String,
@@ -57,6 +61,10 @@ pub enum Body {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         salt: String,
     },
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 #[derive(Serialize, Deserialize)]

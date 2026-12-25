@@ -1,7 +1,7 @@
 {
   "name": "treasure_hunt",
   "display_name": "Treasure Hunt",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "core",
   "interface": "cdylib",
   "category": "games",
