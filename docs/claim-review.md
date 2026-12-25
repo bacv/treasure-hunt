@@ -52,6 +52,12 @@ who inscribes to it first owns the channel, and the victim's transaction becomes
 - Fixed: a claim counts as on chain only while the channel's last message is its own inscription, and as final when
   that slot is final. A channel taken by another is paid for again, once that is final and our money is still unspent.
   If the new payment cannot be made, the claim goes back to "worked".
+- Fixed on `k-op1/claim-squat`: a channel made in front of ours with the keys `[theirs, ours]` counted as free, so the
+  refused transaction was sent for ever and every later claim waited behind it. A channel without an inscription is now
+  free only when our key is its only key. Tests: `tests/review_channel.rs`. The node's rule that only the first key may
+  inscribe is read from source 445493b and not run.
+- Still open: an owner who reconfigures the channel moves `tip_slot` each time, so it is never final and the claim is
+  never paid again.
 - Still possible: taking the channel delays a claim by one finality each time, at one fee to the attacker, and it can be
   done to each new attempt. Claims queued behind it wait too. The delayed claim also ranks later, so with finding 2 a
   copier can get in front. Only commit, then reveal, closes this for the order of winners.

@@ -195,9 +195,7 @@ impl Payer {
             return Some(Channel::Ours(slot));
         }
         let unused = tip.bytes().all(|c| c == b'0');
-        let allowed = state["accredited_keys"]
-            .as_array()?
-            .contains(&payload["signer"]);
+        let allowed = state["accredited_keys"].as_array()?.as_slice() == [payload["signer"].clone()];
         Some(if unused && allowed {
             Channel::Free
         } else {
