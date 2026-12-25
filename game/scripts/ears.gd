@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 		if inside:
 			at("drip%d" % randi_range(0, 3), camera.global_position + Vector3(randf_range(-9, 9), randf_range(-1, 1), randf_range(-9, 9)), -14.0)
 	var player: Player = main.player
-	var down := player.is_on_floor()
+	var down := player.grounded
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
 	if down and speed > 0.6:
 		stride += delta * speed

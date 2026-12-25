@@ -6,11 +6,12 @@ const RUN := 4.8
 const JUMP := 5.4
 const GRAVITY := 14.0
 const REACH := 1.7
-const STEP := 0.34
+const STEP := 0.36
+const SOLE := 0.26
+const STEEP := 0.64
 const SHOULDER := 0.45
-const LADDER_TOP := AABB(Vector3(-18.4, 3.2, 5.6), Vector3(1.2, 0.7, 1.0))
 const BEHIND := 3.3
-const LADDER := AABB(Vector3(-17.75, -0.2, 5.75), Vector3(0.95, 4.2, 0.75))
+const Ladders := preload("res://scripts/ladders.gd")
 
 signal focused(item: Dictionary)
 
@@ -44,17 +45,21 @@ var descending := false
 var tried := {}
 var post := Vector3.ZERO
 var rescued := 0
+var climbing := {}
+var grounded := false
+var sole := SphereShape3D.new()
 
 
 func _ready() -> void:
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.28
-	capsule.height = 1.72
+	capsule.height = 1.72 - STEP
 	shape.shape = capsule
-	shape.position.y = 0.86
+	shape.position.y = STEP + capsule.height / 2.0
+	sole.radius = SOLE
 	add_child(shape)
-	floor_snap_length = 0.35
+	floor_snap_length = 0.0
 	floor_max_angle = deg_to_rad(50)
 	body = Body.new()
 	add_child(body)
@@ -128,7 +133,7 @@ func _physics_process(delta: float) -> void:
 		_:
 			walk(delta)
 	var speed := Vector2(velocity.x, velocity.z).length()
-	shown = "climb" if state in ["mantle", "ladder"] else ("air" if not is_on_floor() and coyote > 0.12 else "ground")
+	shown = "climb" if state in ["mantle", "ladder"] else ("air" if not grounded and coyote > 0.12 else "ground")
 	if inspecting:
 		shown = "inspect"
 	if state == "ladder":
@@ -146,7 +151,7 @@ func keep_safe(delta: float) -> void:
 	global_position.z = inside.y
 	if global_position.y < -8.0:
 		rescue()
-	if is_on_floor() and (trail.is_empty() or trail[-1].distance_to(global_position) > 1.2) and exits() > 5:
+	if grounded and (trail.is_empty() or trail[-1].distance_to(global_position) > 1.2) and exits() > 5:
 		trail.append(global_position)
 		if trail.size() > 12:
 			trail.pop_front()
@@ -165,9 +170,9 @@ func jammed() -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.278
-	capsule.height = 1.66
+	capsule.height = 1.70 - STEP
 	query.shape = capsule
-	query.transform = Transform3D(Basis(), global_position + Vector3(0, 0.88, 0))
+	query.transform = Transform3D(Basis(), global_position + Vector3(0, STEP + 0.01 + capsule.height / 2.0, 0))
 	query.exclude = [get_rid()]
 	return exits() < 3 or not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
@@ -212,11 +217,11 @@ func _process(delta: float) -> void:
 
 
 func walk(delta: float) -> void:
-	coyote = 0.0 if is_on_floor() else coyote + delta
+	coyote = 0.0 if grounded else coyote + delta
 	var direction := (Basis(Vector3.UP, yaw) * Vector3(wish.x, 0, wish.y)).limit_length(1.0)
 	var speed := RUN if want_run else WALK
 	var goal := direction * speed
-	var grip := 11.0 if is_on_floor() else 3.0
+	var grip := 11.0 if grounded else 3.0
 	velocity.x = lerpf(velocity.x, goal.x, 1.0 - exp(-delta * grip))
 	velocity.z = lerpf(velocity.z, goal.z, 1.0 - exp(-delta * grip))
 	velocity.y -= GRAVITY * delta
@@ -228,51 +233,77 @@ func walk(delta: float) -> void:
 		if coyote < 0.12:
 			velocity.y = JUMP
 			coyote = 1.0
-	elif not is_on_floor() and velocity.y < 1.0 and direction.length() > 0.5 and try_mantle():
+	elif not grounded and velocity.y < 1.0 and direction.length() > 0.5 and try_mantle():
 		return
-	if LADDER.has_point(global_position + Vector3(0, 0.2, 0)) and direction.length() > 0.5 and direction.x < -0.3 and global_position.y < 3.2:
+	climbing = Ladders.grab(self, direction)
+	if climbing:
 		state = "ladder"
 		velocity = Vector3.ZERO
 		return
-	if LADDER_TOP.has_point(global_position) and is_on_floor() and direction.x > 0.6:
-		state = "ladder"
-		descending = true
-		velocity = Vector3.ZERO
-		return
-	if is_on_floor():
-		step_up(delta)
+	if grounded and velocity.y <= 0.0:
 		slip_past(direction, delta)
+		velocity.y = 0.0
 	move_and_slide()
+	stand(delta)
+
+
+func ground_below(from: float, to: float) -> float:
+	var state_now := get_world_3d().direct_space_state
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = sole
+	query.exclude = [get_rid()]
+	query.transform = Transform3D(Basis(), global_position + Vector3(0, from + SOLE, 0))
+	query.motion = Vector3(0, to - from, 0)
+	var free := state_now.cast_motion(query)
+	if free[0] >= 1.0:
+		return -INF
+	if free[0] <= 0.0:
+		return global_position.y
+	return global_position.y + from + (to - from) * free[0]
+
+
+func too_steep(height: float) -> bool:
+	var above := Vector3(global_position.x, height + 0.3, global_position.z)
+	var flat := 0
+	for off: Vector3 in [Vector3.ZERO, Vector3(0.2, 0, 0), Vector3(-0.2, 0, 0), Vector3(0, 0, 0.2), Vector3(0, 0, -0.2)]:
+		var hit := cast(above + off, above + off - Vector3(0, 0.7, 0))
+		if not hit.is_empty() and hit.normal.y > STEEP:
+			flat += 1
+	return flat == 0
+
+
+func stand(delta: float) -> void:
+	if velocity.y > 0.1:
+		grounded = false
+		return
+	var reach := -0.35 if grounded else -0.02
+	var height := ground_below(STEP + 0.12, reach)
+	if height == -INF or too_steep(height) and not is_on_floor():
+		grounded = false
+		return
+	grounded = true
+	velocity.y = 0.0
+	var pace := 2.4 + Vector2(velocity.x, velocity.z).length()
+	var next := move_toward(global_position.y, height, pace * delta)
+	next = maxf(next, height - STEP * 0.8)
+	move_and_collide(Vector3(0, next - global_position.y, 0))
 
 
 func slip_past(direction: Vector3, delta: float) -> void:
 	if direction.length() < 0.5:
 		return
 	var ahead := direction.normalized()
-	if not test_move(global_transform, ahead * 0.1) or not test_move(global_transform.translated(Vector3(0, 0.1, 0)), ahead * 0.1):
+	if not test_move(global_transform, ahead * 0.1):
 		return
 	var side := ahead.cross(Vector3.UP)
-	var here := global_transform.translated(-ahead * 0.06 + Vector3(0, 0.03, 0))
-	for off: float in [0.1, 0.2, 0.3, 0.4]:
+	var here := global_transform.translated(-ahead * 0.06)
+	for off: float in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]:
 		for way: Vector3 in [side * off, -side * off]:
 			if not test_move(here, way) and not test_move(here.translated(way), ahead * 0.46):
 				var push := way.normalized() * WALK * 0.6
 				velocity.x = push.x + ahead.x * 0.2
 				velocity.z = push.z + ahead.z * 0.2
 				return
-
-
-func step_up(delta: float) -> void:
-	var motion := Vector3(velocity.x, 0, velocity.z) * delta
-	if motion.length() < 0.005 or not test_move(global_transform, motion):
-		return
-	var ahead := motion.normalized() * maxf(motion.length(), 0.12)
-	var raised := global_transform.translated(Vector3(0, STEP, 0))
-	if test_move(global_transform, Vector3(0, STEP, 0)) or test_move(raised, ahead):
-		return
-	var landing := KinematicCollision3D.new()
-	if test_move(raised.translated(ahead), Vector3(0, -STEP - 0.05, 0), landing) and landing.get_normal().y > 0.7:
-		global_position.y += STEP + landing.get_travel().y + 0.01
 
 
 func cast(a: Vector3, b: Vector3) -> Dictionary:
@@ -319,27 +350,7 @@ func mantle(delta: float) -> void:
 
 
 func ladder() -> void:
-	body.rotation.y = lerp_angle(body.rotation.y, -PI / 2.0, 0.2)
-	global_position.x = lerpf(global_position.x, -17.02, 0.2)
-	global_position.z = lerpf(global_position.z, 6.1, 0.2)
-	var climb := 1.0 if want_climb and wish.y <= 0.0 else -wish.y
-	if wish.length() < 0.1:
-		descending = false
-	if descending:
-		climb = -absf(climb)
-	velocity = Vector3(0, climb * 1.9, 0)
-	move_and_slide()
-	if want_jump and wish.y > 0.0:
-		state = "ground"
-		velocity = Vector3(2.5, 2.0, 0)
-	elif global_position.y > 3.0 and climb > 0.0:
-		state = "mantle"
-		from = global_position
-		to = Vector3(-17.85, 3.5, 6.1)
-		progress = 0.0
-	elif is_on_floor() and climb < 0.0 and global_position.y < 1.0:
-		state = "ground"
-		descending = false
+	Ladders.climb(self, climbing)
 
 
 func look_for_items() -> void:

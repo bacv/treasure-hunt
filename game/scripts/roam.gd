@@ -1,6 +1,6 @@
 extends Node
 
-const MINUTES := 1.5
+const MINUTES := 0.7
 
 var main: Node3D
 
@@ -17,14 +17,19 @@ func run() -> void:
 	var fell := 0
 	var stuck := 0
 	var seconds := 0.0
-	for room: Dictionary in main.hunt.world.rooms:
+	var areas: Array = main.hunt.world.rooms + main.halls().slice(13)
+	for ladder: Dictionary in Player.Ladders.all():
+		areas.append({"name": "top of the ladder at %s, %s" % [ladder.x, ladder.z], "top": Vector3(ladder.ex, ladder.top + 0.1, ladder.ez)})
+	for room: Dictionary in areas:
 		var start := Vector3.INF
-		for tries in 200:
+		for tries in 0 if room.has("top") else 200:
 			var p := Vector3(random.randf_range(room.rect[0] + 10, room.rect[2] - 10) / 10.0, 1.2, random.randf_range(room.rect[1] + 10, room.rect[3] - 10) / 10.0)
 			var hit := player.cast(p, p - Vector3(0, 2, 0))
 			if not hit.is_empty() and hit.position.y < 0.1:
 				start = hit.position + Vector3(0, 0.1, 0)
 				break
+		if room.has("top"):
+			start = room.top
 		player.place(start, 0.0)
 		player.velocity = Vector3.ZERO
 		var anchor := start
