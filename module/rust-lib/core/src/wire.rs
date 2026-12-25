@@ -11,6 +11,9 @@ pub struct PowParams {
     pub steps: u32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Sample(pub f32, pub f32, pub f32, pub f32, pub u8, pub f32);
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "lowercase")]
 pub enum Body {
@@ -31,9 +34,7 @@ pub enum Body {
         world: String,
         name: String,
         seq: u64,
-        p: [f32; 3],
-        yaw: f32,
-        anim: u8,
+        path: Vec<Sample>,
     },
     Leave {
         world: String,
@@ -43,6 +44,13 @@ pub enum Body {
         world: String,
         key: String,
         proof: String,
+    },
+    Verdict {
+        world: String,
+        player: String,
+        key: String,
+        found: bool,
+        place: u32,
     },
 }
 

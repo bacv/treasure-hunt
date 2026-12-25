@@ -97,13 +97,9 @@ func run() -> void:
 	check("reads the hint into the notebook", main.notes().contains(hint.text), hint.text)
 	main.inspect(false)
 
-	main.hunt.results.erase(crate.id)
 	player.target = crate
 	main.inspect(true)
-	var begun := Time.get_ticks_msec()
-	while not main.hunt.results.has(crate.id) and Time.get_ticks_msec() - begun < 90000:
-		await ticks(5)
-	check("works an item on one core", main.hunt.results.has(crate.id), "%.1f s" % ((Time.get_ticks_msec() - begun) / 1000.0))
+	check("opens the item sheet", main.hud.paper.visible and main.hud.title.text == crate.name, main.hud.title.text)
 	main.inspect(false)
 
 	await at(Vector3(19, 0.3, -0.5), -PI / 2.0)

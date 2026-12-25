@@ -6,7 +6,10 @@
     extra-trusted-public-keys = [ "public:zaDAOkd+E3cQyFm9J7qejQYd9HoLJc1SJvnk68hNWeI=" ];
   };
 
-  inputs.logos-module-builder.url = "github:logos-co/logos-module-builder";
+  inputs = {
+    logos-module-builder.url = "github:logos-co/logos-module-builder";
+    delivery_module.url = "github:logos-co/logos-delivery-module/6fa2014c7d98e0d564f2c0b37a988046cf3cf288";
+  };
 
   outputs = inputs@{ logos-module-builder, ... }:
     let
@@ -59,6 +62,7 @@
           mkdir -p $out/lib/game
           cp -R ${godot pkgs system}/. $out/lib/game/
           cp ${pack pkgs system ./game}/game.pck $out/lib/game/
+          cp ${./game/hunt.json} $out/lib/game/hunt.json
           chmod -R u+w $out/lib/game
         '';
       };

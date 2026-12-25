@@ -5,7 +5,7 @@ render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, blen
 
 uniform sampler2D depth_map : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D blue_noise : repeat_enable, filter_nearest;
-uniform float density = 0.020;
+uniform float density = 0.016;
 uniform float reach = 42.0;
 uniform int steps = 28;
 global uniform vec3 sun_color;
@@ -45,7 +45,7 @@ void fragment() {
 		t += dt;
 	}
 	float beyond = max(far - reach, 0.0);
-	float haze = 1.0 - exp(-min(beyond, 400.0) * 0.006);
+	float haze = 1.0 - exp(-min(beyond, 400.0) * 0.0042);
 	light += through * haze * (vec3(0.62, 0.70, 0.74) + sun_color * 0.05 * forward);
 	through *= 1.0 - haze;
 	ALBEDO = light;

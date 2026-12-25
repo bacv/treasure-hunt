@@ -4,18 +4,17 @@ extends Node3D
 const WorldGen := preload("res://scripts/gen/world_gen.gd")
 const Hints := preload("res://scripts/gen/hints.gd")
 const Catalog := preload("res://scripts/gen/catalog.gd")
-const Worker := preload("res://scripts/pow/worker.gd")
-const SAVE := "user://hunt.json"
 const INKS := [Color(0.80, 0.16, 0.30), Color(0.88, 0.86, 0.78), Color(0.90, 0.62, 0.10), Color(0.25, 0.62, 0.66)]
 
-signal worked(item: Dictionary, result: String, treasure: bool)
+signal asked(item: Dictionary)
+signal worked(item: Dictionary, treasure: bool)
 signal learned(text: String)
 
 var world: Dictionary
-var pack: Dictionary
-var worker: Worker
 var things: Array[Dictionary] = []
 var by_id := {}
+var by_hash := {}
+var shares := {}
 var results := {}
 var read := {}
 var active := ""
@@ -23,19 +22,15 @@ var active := ""
 
 func _ready() -> void:
 	world = WorldGen.generate(WorldGen.DEFAULT_SEED)
-	pack = JSON.parse_string(FileAccess.get_file_as_string("res://hunt.json"))
-	if pack.world != WorldGen.digest(world):
-		push_error("the hunt pack belongs to another world")
-	worker = Worker.new()
 	for item: Dictionary in world.items:
 		add_item(item)
-	for spot: Dictionary in world.spots:
-		add_spot(spot)
-	restore()
-
-
-func _exit_tree() -> void:
-	worker.stop()
+	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://hunt.json"))
+	var envelope: Dictionary = JSON.parse_string(file.announcement)
+	var announced: Dictionary = JSON.parse_string(envelope.b)
+	if announced.seed != WorldGen.digest(world):
+		push_error("this hunt belongs to another world")
+	for i in world.spots.size():
+		add_spot(world.spots[i], announced.hints[i])
 
 
 func add_item(item: Dictionary) -> void:
@@ -50,10 +45,10 @@ func add_item(item: Dictionary) -> void:
 	}
 	things.append(thing)
 	by_id[item.id] = thing
+	by_hash[item.hash] = thing
 
 
-func add_spot(spot: Dictionary) -> void:
-	var text: String = pack.hints.texts[spot.id]
+func add_spot(spot: Dictionary, text: String) -> void:
 	var outdoor: bool = world.rooms[spot.room].outdoor
 	var at := WorldGen.metres(spot.pos)
 	var turn: float = spot.yaw * PI / 2.0
@@ -120,47 +115,27 @@ func inspect(thing: Dictionary) -> void:
 		if not read.has(thing.id):
 			read[thing.id] = true
 			learned.emit(thing.text)
-			save()
 	elif not results.has(thing.id):
-		active = thing.id
-		worker.request(thing.hash, world.pow_iterations)
+		asked.emit(thing)
 
 
 func progress(id: String) -> float:
-	return 1.0 if results.has(id) else worker.progress(by_id[id].hash)
+	return 1.0 if results.has(id) else shares.get(id, 0.0)
 
 
-func is_treasure(result: String) -> bool:
-	return Hints.is_treasure(pack.world, pack.commitment, result)
-
-
-func _process(_delta: float) -> void:
-	if active.is_empty():
-		return
-	var result := worker.result(by_id[active].hash)
-	if result.is_empty():
-		return
-	var id := active
-	active = ""
-	results[id] = result
-	save()
-	worked.emit(by_id[id], result, is_treasure(result))
-	for thing in things:
-		if thing.type == "item" and not results.has(thing.id) and worker.progress(thing.hash) > 0.0:
-			active = thing.id
-			break
-
-
-func save() -> void:
-	var file := FileAccess.open(SAVE, FileAccess.WRITE)
-	file.store_string(JSON.stringify({"world": pack.world, "results": results, "read": read.keys()}))
-
-
-func restore() -> void:
-	if not FileAccess.file_exists(SAVE):
-		return
-	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	if saved is Dictionary and saved.get("world") == pack.world:
-		results = saved.results
-		for id: String in saved.read:
-			read[id] = true
+func hear(message: Dictionary) -> void:
+	match message.get("t"):
+		"welcome":
+			for one: Dictionary in message.done:
+				if by_hash.has(one.item):
+					results[by_hash[one.item].id] = bool(one.treasure)
+		"work":
+			if by_hash.has(message.item):
+				active = by_hash[message.item].id
+				shares[active] = float(message.share) / 100.0
+		"done":
+			if by_hash.has(message.item):
+				var thing: Dictionary = by_hash[message.item]
+				results[thing.id] = bool(message.treasure)
+				active = ""
+				worked.emit(thing, results[thing.id])

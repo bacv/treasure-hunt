@@ -6,7 +6,7 @@ edition = "2024"
 [workspace]
 
 [dependencies]
-glassworks-net = { path = "../rust-lib/core" }
+glassworks-net = { path = "../module/rust-lib/core" }
 hex = "0.4"
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }

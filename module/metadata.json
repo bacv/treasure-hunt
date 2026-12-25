@@ -7,11 +7,26 @@
   "category": "games",
   "description": "Proof of work, channel, chat and presence for the Glassworks treasure hunt, and the 3D game itself",
   "main": "treasure_hunt_plugin",
-  "dependencies": [],
-  "codegen": { "rust": { "crate": "rust-lib", "trait": "TreasureHuntModule" } },
+  "dependencies": [
+    "delivery_module"
+  ],
+  "codegen": {
+    "rust": {
+      "crate": "rust-lib",
+      "trait": "TreasureHuntModule"
+    }
+  },
   "nix": {
-    "packages": { "build": [], "runtime": [] },
+    "packages": {
+      "build": [],
+      "runtime": []
+    },
     "external_libraries": [],
-    "cmake": { "find_packages": [], "extra_sources": [], "extra_include_dirs": [], "extra_link_libraries": [] }
+    "cmake": {
+      "find_packages": [],
+      "extra_sources": [],
+      "extra_include_dirs": [],
+      "extra_link_libraries": []
+    }
   }
 }

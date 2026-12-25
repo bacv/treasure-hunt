@@ -1,0 +1,586 @@
+use crate::hunt::{self, Hunt};
+use crate::room::{Budget, Heard, Room, Sample};
+use crate::wire::{self, Body};
+use ed25519_dalek::SigningKey;
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+const NOTICES: usize = 256;
+
+pub struct Packet {
+    pub topic: String,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Default)]
+struct Work {
+    queue: VecDeque<String>,
+    done: BTreeMap<String, [u8; 32]>,
+    closed: bool,
+}
+
+struct Inner {
+    room: Room,
+    hunt: Hunt,
+    organiser: String,
+    game: Option<Sender<Value>>,
+    pending: Vec<Sample>,
+    known: BTreeSet<String>,
+    post_all: bool,
+    posted: BTreeSet<String>,
+    verdicts: BTreeMap<String, Value>,
+    link: String,
+}
+
+pub struct Session {
+    inner: Mutex<Inner>,
+    work: Mutex<Work>,
+    wake: Condvar,
+    network: Sender<Packet>,
+    store: PathBuf,
+}
+
+pub fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+pub fn open_hunt(text: &str) -> Option<(Hunt, String)> {
+    let file: Value = serde_json::from_str(text).ok()?;
+    let organiser = file["organiser"].as_str()?.to_owned();
+    let hunt = Hunt::open(file["announcement"].as_str()?.as_bytes(), &organiser)?;
+    Some((hunt, organiser))
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let fresh = path.with_extension("new");
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&fresh)?
+        .write_all(bytes)?;
+    std::fs::rename(fresh, path)
+}
+
+pub fn player_key(dir: &Path) -> std::io::Result<SigningKey> {
+    let path = dir.join("player.key");
+    if let Ok(seed) = std::fs::read(&path) {
+        let seed: [u8; 32] = seed
+            .try_into()
+            .map_err(|_| std::io::Error::other("player.key is damaged"))?;
+        return Ok(SigningKey::from_bytes(&seed));
+    }
+    let mut seed = [0u8; 32];
+    std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom")?, &mut seed)?;
+    std::fs::create_dir_all(dir)?;
+    write_private(&path, &seed)?;
+    Ok(SigningKey::from_bytes(&seed))
+}
+
+impl Session {
+    pub fn start(
+        hunt: Hunt,
+        organiser: String,
+        name: &str,
+        store: &Path,
+        network: Sender<Packet>,
+    ) -> std::io::Result<Arc<Self>> {
+        let key = player_key(store)?;
+        let store = store.join(format!("{}.json", hunt.world));
+        let saved: Value = std::fs::read(&store)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        let mut done = BTreeMap::new();
+        if saved["treasure"] == hunt.treasure.as_str() {
+            for (item, result) in saved["done"].as_object().into_iter().flatten() {
+                let result = result.as_str().and_then(|r| hex::decode(r).ok());
+                if let Some(result) = result.and_then(|r| <[u8; 32]>::try_from(r).ok()) {
+                    done.insert(item.clone(), result);
+                }
+            }
+        }
+        let name = saved["name"].as_str().unwrap_or(name).to_owned();
+        let room = Room::new(&hunt.world, &name, key, Budget::new(600, 600, 20));
+        let session = Arc::new(Self {
+            inner: Mutex::new(Inner {
+                room,
+                hunt,
+                organiser,
+                game: None,
+                pending: Vec::new(),
+                known: BTreeSet::new(),
+                post_all: saved["post_all"].as_bool().unwrap_or(false),
+                posted: BTreeSet::new(),
+                verdicts: BTreeMap::new(),
+                link: "offline".to_owned(),
+            }),
+            work: Mutex::new(Work {
+                done,
+                ..Work::default()
+            }),
+            wake: Condvar::new(),
+            network,
+            store,
+        });
+        let worker = Arc::clone(&session);
+        std::thread::Builder::new()
+            .name("item-work".into())
+            .spawn(move || worker.run_work())?;
+        Ok(session)
+    }
+
+    pub fn topics(&self) -> Vec<String> {
+        let world = lock(&self.inner).room.world.clone();
+        ["chat", "move", "claims", "board"]
+            .iter()
+            .map(|kind| wire::topic(&world, kind))
+            .collect()
+    }
+
+    pub fn attach(&self, game: Sender<Value>) {
+        let done: Vec<Value> = {
+            let mut inner = lock(&self.inner);
+            inner.game = Some(game);
+            inner.known.clear();
+            let work = lock(&self.work);
+            work.done
+                .iter()
+                .map(|(item, result)| json!({"item": item, "treasure": inner.is_treasure(result)}))
+                .collect()
+        };
+        let inner = lock(&self.inner);
+        inner.tell(json!({
+            "t": "welcome", "me": inner.room.me(), "name": inner.room.name, "world": inner.hunt.world,
+            "hints": inner.hunt.hints, "done": done, "post_all": inner.post_all, "link": inner.link,
+        }));
+        for verdict in inner.verdicts.values() {
+            inner.tell(verdict.clone());
+        }
+        for line in inner.room.chat() {
+            inner.tell(json!({"t": "chat", "id": line.from, "who": line.name, "text": line.text, "old": true}));
+        }
+    }
+
+    pub fn detach(&self) {
+        let mut inner = lock(&self.inner);
+        inner.game = None;
+        inner.pending.clear();
+        let bytes = inner.room.leave(now_ms());
+        self.send(&inner, "move", bytes);
+    }
+
+    pub fn close(&self) {
+        lock(&self.work).closed = true;
+        self.wake.notify_all();
+    }
+
+    pub fn link(&self, state: &str) {
+        let mut inner = lock(&self.inner);
+        if inner.link != state {
+            inner.link = state.to_owned();
+            inner.tell(json!({"t": "link", "state": state}));
+        }
+    }
+
+    pub fn summary(&self) -> Value {
+        let done = lock(&self.work).done.len();
+        let mut inner = lock(&self.inner);
+        let peers = inner.room.peers(now_ms()).len();
+        json!({"link": inner.link, "peers": peers, "worked": done, "posted": inner.posted.len()})
+    }
+
+    fn send(&self, inner: &Inner, kind: &str, bytes: Vec<u8>) {
+        let topic = wire::topic(&inner.room.world, kind);
+        let _ = self.network.send(Packet { topic, bytes });
+    }
+
+    pub fn from_game(&self, message: &Value) {
+        let now = now_ms();
+        match message["t"].as_str() {
+            Some("pos") => {
+                if let Ok(sample) = serde_json::from_value::<Sample>(message["at"].clone()) {
+                    let mut inner = lock(&self.inner);
+                    inner.pending.push(sample);
+                    let path = std::mem::take(&mut inner.pending);
+                    match inner.room.movement(path, now) {
+                        Ok(Some(bytes)) => self.send(&inner, "move", bytes),
+                        Ok(None) => {}
+                        Err(path) => inner.pending = path,
+                    }
+                    inner.sweep(now);
+                }
+            }
+            Some("chat") => {
+                let mut inner = lock(&self.inner);
+                let text = message["text"].as_str().unwrap_or_default();
+                match inner.room.say(text, now) {
+                    Some(bytes) => self.send(&inner, "chat", bytes),
+                    None => inner.tell(
+                        json!({"t": "notice", "text": "That was too fast. Try again in a moment."}),
+                    ),
+                }
+            }
+            Some("name") => {
+                lock(&self.inner)
+                    .room
+                    .rename(message["name"].as_str().unwrap_or_default());
+                self.save();
+            }
+            Some("inspect") => {
+                let item = message["item"].as_str().unwrap_or_default();
+                if item.len() == 64 && item.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    let mut work = lock(&self.work);
+                    if !work.done.contains_key(item) {
+                        work.queue.retain(|q| q != item);
+                        work.queue.push_front(item.to_owned());
+                        self.wake.notify_all();
+                    }
+                }
+            }
+            Some("post_all") => {
+                lock(&self.inner).post_all = message["on"].as_bool().unwrap_or(false);
+                self.post();
+                self.save();
+            }
+            _ => {}
+        }
+    }
+
+    pub fn from_network(&self, topic: &str, bytes: &[u8], live: bool) {
+        let now = now_ms();
+        let mut inner = lock(&self.inner);
+        if topic == wire::topic(&inner.room.world, "board") {
+            inner.judge(bytes);
+            return;
+        }
+        if topic != wire::topic(&inner.room.world, "chat")
+            && topic != wire::topic(&inner.room.world, "move")
+        {
+            return;
+        }
+        match inner.room.receive(bytes, live, now) {
+            Heard::Nothing => {}
+            Heard::Chat(line) => {
+                inner.tell(json!({"t": "chat", "id": line.from, "who": line.name, "text": line.text, "old": !live}));
+            }
+            Heard::Move { id, name, path } => {
+                inner.known.insert(id.clone());
+                inner.tell(json!({"t": "peer", "id": id, "name": name, "path": path}));
+            }
+            Heard::Left(id) => {
+                inner.known.remove(&id);
+                inner.tell(json!({"t": "left", "id": id}));
+            }
+        }
+    }
+
+    fn post(&self) {
+        let done = lock(&self.work).done.clone();
+        let mut inner = lock(&self.inner);
+        if !inner.post_all {
+            return;
+        }
+        for (item, result) in done {
+            if inner.posted.insert(item) {
+                let claim = hunt::claim(&inner.hunt.world, &inner.room.key, &result);
+                self.send(&inner, "claims", claim);
+            }
+        }
+    }
+
+    fn save(&self) {
+        let done: BTreeMap<String, String> = lock(&self.work)
+            .done
+            .iter()
+            .map(|(item, result)| (item.clone(), hex::encode(result)))
+            .collect();
+        let state = {
+            let inner = lock(&self.inner);
+            json!({"treasure": inner.hunt.treasure, "name": inner.room.name, "post_all": inner.post_all, "done": done})
+        };
+        if let Err(error) = write_private(&self.store, state.to_string().as_bytes()) {
+            eprintln!("cannot save progress: {error}");
+        }
+    }
+
+    fn run_work(&self) {
+        let (world, seed, pow) = {
+            let inner = lock(&self.inner);
+            (
+                inner.hunt.world.clone(),
+                inner.hunt.seed.clone(),
+                inner.hunt.pow.clone(),
+            )
+        };
+        loop {
+            let item = {
+                let mut work = lock(&self.work);
+                loop {
+                    if work.closed {
+                        return;
+                    }
+                    if let Some(item) = work.queue.front() {
+                        break item.clone();
+                    }
+                    work = self.wake.wait(work).unwrap_or_else(|e| e.into_inner());
+                }
+            };
+            let mut told = 0;
+            let result = hunt::work(hunt::item_hash(&world, &seed, &item), &pow, |step| {
+                let share = u64::from(step) * 100 / u64::from(pow.steps.max(1));
+                if share > told {
+                    told = share;
+                    lock(&self.inner).tell(json!({"t": "work", "item": item, "share": share}));
+                }
+                !lock(&self.work).closed
+            });
+            let Some(result) = result else {
+                return;
+            };
+            {
+                let mut work = lock(&self.work);
+                work.queue.retain(|q| *q != item);
+                work.done.insert(item.clone(), result);
+            }
+            self.save();
+            {
+                let inner = lock(&self.inner);
+                inner.tell(
+                    json!({"t": "done", "item": item, "treasure": inner.is_treasure(&result)}),
+                );
+            }
+            self.post();
+        }
+    }
+}
+
+impl Inner {
+    fn tell(&self, message: Value) {
+        if let Some(game) = &self.game {
+            let _ = game.send(message);
+        }
+    }
+
+    fn is_treasure(&self, result: &[u8; 32]) -> bool {
+        wire::public_hex(&hunt::item_key(result)) == self.hunt.treasure
+    }
+
+    fn sweep(&mut self, now: u64) {
+        let here: BTreeSet<String> = self.room.peers(now).keys().cloned().collect();
+        let gone: Vec<String> = self.known.difference(&here).cloned().collect();
+        for id in gone {
+            self.known.remove(&id);
+            self.tell(json!({"t": "left", "id": id}));
+        }
+    }
+
+    fn judge(&mut self, bytes: &[u8]) {
+        let Some((signer, body)) = wire::open(bytes) else {
+            return;
+        };
+        let Body::Verdict {
+            world,
+            player,
+            key,
+            found,
+            place,
+        } = body
+        else {
+            return;
+        };
+        if signer != self.organiser || world != self.hunt.world || self.verdicts.len() >= NOTICES {
+            return;
+        }
+        let mine = player == self.room.me();
+        let who = if mine {
+            self.room.name.clone()
+        } else {
+            self.room
+                .peers(now_ms())
+                .get(&player)
+                .map_or_else(|| player.chars().take(8).collect(), |p| p.name.clone())
+        };
+        let verdict = json!({"t": "verdict", "who": who, "mine": mine, "found": found && key == self.hunt.treasure, "place": place});
+        if self
+            .verdicts
+            .insert(format!("{player}{key}"), verdict.clone())
+            .is_none()
+        {
+            self.tell(verdict);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::wire::PowParams;
+    use std::sync::mpsc::{channel, Receiver};
+    use std::time::Duration;
+
+    const FAST: PowParams = PowParams {
+        mem_kib: 64,
+        steps: 4,
+    };
+
+    struct Player {
+        session: Arc<Session>,
+        game: Receiver<Value>,
+        network: Receiver<Packet>,
+    }
+
+    fn item(n: u8) -> String {
+        hex::encode([n; 32])
+    }
+
+    fn hunt() -> Hunt {
+        let result = hunt::work(hunt::item_hash("w", "s", &item(7)), &FAST, |_| true).unwrap();
+        Hunt {
+            world: "w".into(),
+            seed: "s".into(),
+            pow: FAST,
+            treasure: wire::public_hex(&hunt::item_key(&result)),
+            hints: vec!["under glass".into()],
+        }
+    }
+
+    fn organiser() -> SigningKey {
+        SigningKey::from_bytes(&[9; 32])
+    }
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("glassworks-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn join(name: &str, dir: &Path) -> Player {
+        let (network, sent) = channel();
+        let session =
+            Session::start(hunt(), wire::public_hex(&organiser()), name, dir, network).unwrap();
+        let (game, heard) = channel();
+        session.attach(game);
+        Player {
+            session,
+            game: heard,
+            network: sent,
+        }
+    }
+
+    fn wait(from: &Receiver<Value>, kind: &str) -> Value {
+        loop {
+            let message = from.recv_timeout(Duration::from_secs(20)).expect(kind);
+            if message["t"] == kind {
+                return message;
+            }
+        }
+    }
+
+    fn deliver(from: &Player, to: &Player) {
+        while let Ok(packet) = from.network.try_recv() {
+            to.session.from_network(&packet.topic, &packet.bytes, true);
+        }
+    }
+
+    #[test]
+    fn two_players_meet_talk_and_part() {
+        let (a, b) = (join("Ada", &folder("a")), join("Bruno", &folder("b")));
+        let welcome = wait(&b.game, "welcome");
+        assert_eq!(welcome["hints"][0], "under glass");
+        a.session
+            .from_game(&json!({"t": "pos", "at": [1.0, 0.0, 2.0, 0.5, 0, 1.0]}));
+        a.session.from_game(&json!({"t": "chat", "text": "hello"}));
+        deliver(&a, &b);
+        let peer = wait(&b.game, "peer");
+        assert_eq!(
+            (&peer["name"], &peer["path"][0][2]),
+            (&json!("Ada"), &json!(2.0))
+        );
+        assert_eq!(wait(&b.game, "chat")["text"], "hello");
+        a.session.detach();
+        deliver(&a, &b);
+        assert_eq!(wait(&b.game, "left")["id"], peer["id"]);
+    }
+
+    #[test]
+    fn nothing_is_posted_until_the_player_chooses_to_post_everything() {
+        let dir = folder("post");
+        let a = join("Ada", &dir);
+        for n in [6, 7] {
+            a.session
+                .from_game(&json!({"t": "inspect", "item": item(n)}));
+            assert_eq!(wait(&a.game, "done")["treasure"], n == 7);
+        }
+        assert!(a.network.try_recv().is_err());
+        a.session.from_game(&json!({"t": "post_all", "on": true}));
+        let claims: Vec<_> = (0..2)
+            .map(|_| {
+                hunt()
+                    .judge(
+                        &a.network
+                            .recv_timeout(Duration::from_secs(5))
+                            .unwrap()
+                            .bytes,
+                    )
+                    .unwrap()
+                    .found
+            })
+            .collect();
+        assert_eq!(claims.iter().filter(|found| **found).count(), 1);
+        assert!(a.network.try_recv().is_err());
+    }
+
+    #[test]
+    fn finished_work_survives_a_restart_and_stays_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = folder("save");
+        let a = join("Ada", &dir);
+        a.session
+            .from_game(&json!({"t": "inspect", "item": item(7)}));
+        wait(&a.game, "done");
+        a.session.close();
+        let again = join("Ada", &dir);
+        assert_eq!(wait(&again.game, "welcome")["done"][0]["treasure"], true);
+        for file in ["player.key", "w.json"] {
+            let mode = std::fs::metadata(dir.join(file))
+                .unwrap()
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+    }
+
+    #[test]
+    fn only_the_organiser_can_announce_a_verdict() {
+        let a = join("Ada", &folder("verdict"));
+        let body = Body::Verdict {
+            world: "w".into(),
+            player: "ab".into(),
+            key: hunt().treasure,
+            found: true,
+            place: 1,
+        };
+        let topic = wire::topic("w", "board");
+        let liar = SigningKey::from_bytes(&[3; 32]);
+        a.session
+            .from_network(&topic, &wire::seal(&liar, &body), true);
+        a.session
+            .from_network(&topic, &wire::seal(&organiser(), &body), true);
+        assert_eq!(wait(&a.game, "verdict")["found"], true);
+        assert!(a.game.try_recv().is_err());
+    }
+}

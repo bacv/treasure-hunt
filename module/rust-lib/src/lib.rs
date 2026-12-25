@@ -1,4 +1,11 @@
-mod game;
+mod node;
+
+use glassworks_net::game::Game;
+use glassworks_net::session::{self, Session};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::mpsc::channel;
+use std::sync::Arc;
 
 pub trait TreasureHuntModule: Send + 'static {
     fn launch(&mut self) -> String;
@@ -7,39 +14,97 @@ pub trait TreasureHuntModule: Send + 'static {
     fn on_context_ready(&mut self, _context: &RustModuleContext) {}
 }
 
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/generated/provider_gen.rs"));
+include!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/generated/provider_gen.rs"
+));
 
 #[derive(Default)]
 struct TreasureHunt {
-    game: Option<game::Game>,
+    session: Option<Arc<Session>>,
+    game: Option<Game>,
+}
+
+fn engine(dir: &Path) -> PathBuf {
+    if cfg!(target_os = "macos") {
+        dir.join("Godot.app/Contents/MacOS/Godot")
+    } else {
+        dir.join("godot")
+    }
+}
+
+fn command(dir: &Path) -> Command {
+    let mut command = Command::new(engine(dir));
+    command
+        .arg("--main-pack")
+        .arg(dir.join("game.pck"))
+        .env_remove("LD_LIBRARY_PATH")
+        .env_remove("LD_PRELOAD");
+    if let Some(path) = std::env::var_os("GLASSWORKS_LIBRARY_PATH") {
+        command.env("LD_LIBRARY_PATH", path);
+    }
+    command.arg("--");
+    if let Ok(extra) = std::env::var("GLASSWORKS_GAME_ARGS") {
+        command.args(extra.split_whitespace());
+    }
+    command
+}
+
+impl TreasureHunt {
+    fn session(&mut self) -> Result<Arc<Session>, String> {
+        if let Some(session) = &self.session {
+            return Ok(Arc::clone(session));
+        }
+        let context = context().ok_or("the module has no context yet")?;
+        let file = Path::new(&context.module_path).join("game/hunt.json");
+        let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let (hunt, organiser) =
+            session::open_hunt(&text).ok_or("the hunt is not signed by its organiser")?;
+        let (network, packets) = channel();
+        let store = Path::new(&context.instance_persistence_path);
+        let session = Session::start(hunt, organiser, "Explorer", store, network)
+            .map_err(|e| format!("cannot open the save folder: {e}"))?;
+        if let Err(error) = node::connect(&session, packets) {
+            session.link(&format!("offline: {error}"));
+        }
+        self.session = Some(Arc::clone(&session));
+        Ok(session)
+    }
+
+    fn try_launch(&mut self) -> Result<&'static str, String> {
+        if self.game.as_mut().is_some_and(|game| game.exit().is_none()) {
+            return Ok("already running");
+        }
+        let session = self.session()?;
+        let context = context().ok_or("the module has no context yet")?;
+        let dir = Path::new(&context.module_path).join("game");
+        self.game = Some(
+            Game::launch(command(&dir), session)
+                .map_err(|e| format!("cannot start the game: {e}"))?,
+        );
+        Ok("started")
+    }
 }
 
 impl TreasureHuntModule for TreasureHunt {
     fn launch(&mut self) -> String {
-        if self.game.as_mut().is_some_and(game::Game::running) {
-            return "already running".to_owned();
-        }
-        let Some(context) = context() else {
-            return "the module has no context yet".to_owned();
-        };
-        match game::Game::launch(std::path::Path::new(&context.module_path)) {
-            Ok(game) => {
-                self.game = Some(game);
-                "started".to_owned()
-            }
-            Err(error) => format!("cannot start the game: {error}"),
+        match self.try_launch() {
+            Ok(state) => state.to_owned(),
+            Err(error) => error,
         }
     }
 
     fn status(&mut self) -> String {
-        let Some(game) = self.game.as_mut() else {
-            return "not started".to_owned();
+        let game = match self.game.as_mut() {
+            None => "not started".to_owned(),
+            Some(game) => match (game.exit(), game.adapter()) {
+                (Some(_), _) => "closed".to_owned(),
+                (None, Some(adapter)) => format!("running on {adapter}"),
+                (None, None) => "starting".to_owned(),
+            },
         };
-        if game.running() {
-            game.status.lock().unwrap().clone()
-        } else {
-            "closed".to_owned()
-        }
+        let hunt = self.session.as_ref().map(|s| s.summary());
+        serde_json::json!({"game": game, "hunt": hunt}).to_string()
     }
 
     fn quit(&mut self) -> bool {

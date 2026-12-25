@@ -4,10 +4,12 @@ version = "0.1.0"
 edition = "2021"
 
 [workspace]
+exclude = ["core"]
 
 [lib]
 crate-type = ["staticlib"]
 
 [dependencies]
+glassworks-net = { path = "core" }
 serde_json = "1"
 logos-rust-sdk = { path = "../logos-rust-sdk-src" }

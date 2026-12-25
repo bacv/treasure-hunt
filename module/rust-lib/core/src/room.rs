@@ -1,3 +1,4 @@
+pub use crate::wire::Sample;
 use crate::wire::{self, Body};
 use ed25519_dalek::SigningKey;
 use serde::Serialize;
@@ -9,14 +10,13 @@ pub const CHAT_KEEP: usize = 100;
 pub const CHAT_MAX_CHARS: usize = 280;
 pub const NAME_MAX_CHARS: usize = 24;
 pub const MAX_PEERS: usize = 64;
-const COORD_LIMIT: f32 = 100_000.0;
+pub const PATH_MAX: usize = 16;
+const COORD_LIMIT: f32 = 1000.0;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Peer {
     pub name: String,
-    pub p: [f32; 3],
-    pub yaw: f32,
-    pub anim: u8,
+    pub at: Sample,
     pub seq: u64,
     pub seen_ms: u64,
 }
@@ -29,11 +29,16 @@ pub struct Line {
     pub text: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Pose {
-    pub p: [f32; 3],
-    pub yaw: f32,
-    pub anim: u8,
+#[derive(Debug, PartialEq)]
+pub enum Heard {
+    Nothing,
+    Chat(Line),
+    Move {
+        id: String,
+        name: String,
+        path: Vec<Sample>,
+    },
+    Left(String),
 }
 
 #[derive(Debug)]
@@ -76,7 +81,7 @@ pub struct Room {
     peers: BTreeMap<String, Peer>,
     chat: VecDeque<Line>,
     last_seq: u64,
-    sent: Option<(Pose, u64)>,
+    sent: Option<(Sample, u64)>,
 }
 
 fn clip(text: &str, max: usize) -> String {
@@ -88,9 +93,15 @@ fn clip(text: &str, max: usize) -> String {
         .collect()
 }
 
-fn moved(a: &Pose, b: &Pose) -> bool {
-    let distance: f32 = a.p.iter().zip(b.p).map(|(x, y)| (x - y) * (x - y)).sum();
-    distance > 0.0025 || (a.yaw - b.yaw).abs() > 0.05 || a.anim != b.anim
+fn moved(a: &Sample, b: &Sample) -> bool {
+    let distance = (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2) + (a.2 - b.2).powi(2);
+    distance > 0.0025 || (a.3 - b.3).abs() > 0.05 || a.4 != b.4
+}
+
+fn sane(sample: &Sample) -> bool {
+    [sample.0, sample.1, sample.2, sample.3, sample.5]
+        .iter()
+        .all(|c| c.is_finite() && c.abs() < COORD_LIMIT)
 }
 
 impl Room {
@@ -99,13 +110,20 @@ impl Room {
             world: world.to_owned(),
             name: clip(name, NAME_MAX_CHARS),
             key,
-            interval_ms: 1000,
+            interval_ms: 1400,
             heartbeat_ms: 10_000,
             budget,
             peers: BTreeMap::new(),
             chat: VecDeque::new(),
             last_seq: 0,
             sent: None,
+        }
+    }
+
+    pub fn rename(&mut self, name: &str) {
+        let name = clip(name.trim(), NAME_MAX_CHARS);
+        if !name.is_empty() {
+            self.name = name;
         }
     }
 
@@ -118,26 +136,35 @@ impl Room {
         self.last_seq
     }
 
-    pub fn movement(&mut self, pose: Pose, now_ms: u64) -> Option<Vec<u8>> {
+    pub fn movement(
+        &mut self,
+        mut path: Vec<Sample>,
+        now_ms: u64,
+    ) -> Result<Option<Vec<u8>>, Vec<Sample>> {
+        path.drain(..path.len().saturating_sub(PATH_MAX));
+        let Some(end) = path.last().copied() else {
+            return Ok(None);
+        };
         if let Some((last, at)) = self.sent {
             let since = now_ms.saturating_sub(at);
-            if since < self.interval_ms || (!moved(&last, &pose) && since < self.heartbeat_ms) {
-                return None;
+            if since < self.interval_ms {
+                return Err(path);
+            }
+            if since < self.heartbeat_ms && !path.iter().any(|sample| moved(&last, sample)) {
+                return Ok(None);
             }
         }
         if !self.budget.take(now_ms, 5.0) {
-            return None;
+            return Err(path);
         }
-        self.sent = Some((pose, now_ms));
+        self.sent = Some((end, now_ms));
         let body = Body::Move {
             world: self.world.clone(),
             name: self.name.clone(),
             seq: self.next_seq(now_ms),
-            p: pose.p,
-            yaw: pose.yaw,
-            anim: pose.anim,
+            path,
         };
-        Some(wire::seal(&self.key, &body))
+        Ok(Some(wire::seal(&self.key, &body)))
     }
 
     pub fn say(&mut self, text: &str, now_ms: u64) -> Option<Vec<u8>> {
@@ -169,27 +196,28 @@ impl Room {
         wire::seal(&self.key, &body)
     }
 
-    fn push(&mut self, line: Line) {
+    fn push(&mut self, line: Line) -> bool {
         if self
             .chat
             .iter()
             .any(|l| l.from == line.from && l.seq == line.seq)
         {
-            return;
+            return false;
         }
         let at = self.chat.partition_point(|l| l.seq <= line.seq);
         self.chat.insert(at, line);
         while self.chat.len() > CHAT_KEEP {
             self.chat.pop_front();
         }
+        true
     }
 
-    pub fn receive(&mut self, bytes: &[u8], live: bool, now_ms: u64) -> bool {
+    pub fn receive(&mut self, bytes: &[u8], live: bool, now_ms: u64) -> Heard {
         let Some((from, body)) = wire::open(bytes) else {
-            return false;
+            return Heard::Nothing;
         };
         if from == self.me() {
-            return false;
+            return Heard::Nothing;
         }
         match body {
             Body::Chat {
@@ -198,48 +226,57 @@ impl Room {
                 seq,
                 text,
             } if world == self.world && seq <= now_ms + CLOCK_SKEW_MS => {
-                self.push(Line {
+                let line = Line {
                     from,
                     name: clip(&name, NAME_MAX_CHARS),
                     seq,
                     text: clip(&text, CHAT_MAX_CHARS),
-                });
-                true
+                };
+                if self.push(line.clone()) {
+                    Heard::Chat(line)
+                } else {
+                    Heard::Nothing
+                }
             }
             Body::Move {
                 world,
                 name,
                 seq,
-                p,
-                yaw,
-                anim,
+                path,
             } if world == self.world && live && seq.abs_diff(now_ms) <= CLOCK_SKEW_MS => {
-                let sane = p.iter().all(|c| c.is_finite() && c.abs() < COORD_LIMIT);
                 let old = self.peers.get(&from).is_some_and(|peer| peer.seq >= seq);
                 self.expire(now_ms);
                 let full = self.peers.len() >= MAX_PEERS && !self.peers.contains_key(&from);
-                if !sane || !yaw.is_finite() || old || full {
-                    return false;
+                let end = path.last().copied();
+                if old || full || path.len() > PATH_MAX || !path.iter().all(sane) {
+                    return Heard::Nothing;
                 }
+                let Some(at) = end else {
+                    return Heard::Nothing;
+                };
+                let name = clip(&name, NAME_MAX_CHARS);
                 let peer = Peer {
-                    name: clip(&name, NAME_MAX_CHARS),
-                    p,
-                    yaw,
-                    anim,
+                    name: name.clone(),
+                    at,
                     seq,
                     seen_ms: now_ms,
                 };
-                self.peers.insert(from, peer);
-                true
+                self.peers.insert(from.clone(), peer);
+                Heard::Move {
+                    id: from,
+                    name,
+                    path,
+                }
             }
             Body::Leave { world, seq } if world == self.world && live => {
-                let current = self.peers.get(&from).is_some_and(|peer| peer.seq < seq);
-                if current {
+                if self.peers.get(&from).is_some_and(|peer| peer.seq < seq) {
                     self.peers.remove(&from);
+                    Heard::Left(from)
+                } else {
+                    Heard::Nothing
                 }
-                current
             }
-            _ => false,
+            _ => Heard::Nothing,
         }
     }
 
@@ -273,42 +310,56 @@ mod tests {
         )
     }
 
-    fn pose(x: f32) -> Pose {
-        Pose {
-            p: [x, 0.0, 0.0],
-            yaw: 0.0,
-            anim: 0,
-        }
+    fn path(x: f32) -> Vec<Sample> {
+        vec![Sample(x, 0.0, 0.0, 0.0, 0, 0.0)]
     }
 
     #[test]
     fn movement_is_throttled_and_heartbeats() {
         let mut a = room(1);
-        assert!(a.movement(pose(0.0), T).is_some());
-        assert!(a.movement(pose(1.0), T + 500).is_none());
-        assert!(a.movement(pose(1.0), T + 1000).is_some());
-        assert!(a.movement(pose(1.0), T + 2000).is_none());
-        assert!(a.movement(pose(1.0), T + 11_000).is_some());
+        assert!(a.movement(path(0.0), T).unwrap().is_some());
+        assert_eq!(a.movement(path(1.0), T + 500), Err(path(1.0)));
+        assert!(a.movement(path(1.0), T + 1400).unwrap().is_some());
+        assert_eq!(a.movement(path(1.0), T + 2800), Ok(None));
+        assert!(a.movement(path(1.0), T + 11_400).unwrap().is_some());
     }
 
     #[test]
     fn a_peer_appears_moves_and_leaves() {
         let (mut a, mut b) = (room(1), room(2));
-        let first = a.movement(pose(1.0), T).unwrap();
-        let second = a.movement(pose(2.0), T + 1000).unwrap();
-        assert!(b.receive(&second, true, T + 1100));
-        assert!(!b.receive(&first, true, T + 1200));
-        assert_eq!(b.peers(T + 1200)[&a.me()].p[0], 2.0);
-        assert!(b.receive(&a.leave(T + 2000), true, T + 2100));
+        let first = a.movement(path(1.0), T).unwrap().unwrap();
+        let second = a.movement(path(2.0), T + 1400).unwrap().unwrap();
+        assert!(matches!(
+            b.receive(&second, true, T + 1500),
+            Heard::Move { .. }
+        ));
+        assert_eq!(b.receive(&first, true, T + 1600), Heard::Nothing);
+        assert_eq!(b.peers(T + 1600)[&a.me()].at.0, 2.0);
+        assert_eq!(
+            b.receive(&a.leave(T + 2000), true, T + 2100),
+            Heard::Left(a.me())
+        );
         assert!(b.peers(T + 2100).is_empty());
+    }
+
+    #[test]
+    fn a_path_is_bounded_and_must_be_finite() {
+        let (mut a, mut b) = (room(1), room(2));
+        let long = a.movement(vec![path(1.0)[0]; 40], T).unwrap().unwrap();
+        let Heard::Move { path: kept, .. } = b.receive(&long, true, T) else {
+            panic!("not a move");
+        };
+        assert_eq!(kept.len(), PATH_MAX);
+        let far = a.movement(path(5000.0), T + 1400).unwrap().unwrap();
+        assert_eq!(b.receive(&far, true, T + 1400), Heard::Nothing);
     }
 
     #[test]
     fn silent_and_historic_peers_are_not_shown() {
         let (mut a, mut b) = (room(1), room(2));
-        let m = a.movement(pose(1.0), T).unwrap();
-        assert!(!b.receive(&m, false, T));
-        assert!(b.receive(&m, true, T));
+        let m = a.movement(path(1.0), T).unwrap().unwrap();
+        assert_eq!(b.receive(&m, false, T), Heard::Nothing);
+        assert!(matches!(b.receive(&m, true, T), Heard::Move { .. }));
         assert!(b.peers(T + PEER_TIMEOUT_MS).is_empty());
     }
 
@@ -317,9 +368,9 @@ mod tests {
         let (mut a, mut b) = (room(1), room(2));
         let one = a.say("one", T).unwrap();
         let two = a.say("tw\u{202e}o\n", T + 1).unwrap();
-        for m in [&two, &one, &two] {
-            assert!(b.receive(m, false, T + 5));
-        }
+        let heard = [&two, &one, &two].map(|m| b.receive(m, false, T + 5));
+        assert_eq!(heard[2], Heard::Nothing);
+        assert!(heard[..2].iter().all(|h| matches!(h, Heard::Chat(_))));
         let text: Vec<_> = b.chat().map(|l| l.text.as_str()).collect();
         assert_eq!(text, ["one", "two"]);
     }
@@ -330,7 +381,7 @@ mod tests {
         a.interval_ms = 0;
         a.budget = Budget::new(600, 600, 8);
         let sent = (0..20)
-            .filter(|i| a.movement(pose(*i as f32), T).is_some())
+            .filter(|i| matches!(a.movement(path(*i as f32), T), Ok(Some(_))))
             .count();
         assert_eq!(sent, 3);
         assert!(a.say("still here", T).is_some());
@@ -340,9 +391,11 @@ mod tests {
     fn forged_and_foreign_messages_are_dropped() {
         let (mut a, mut b) = (room(1), room(2));
         let good = String::from_utf8(a.say("hello", T).unwrap()).unwrap();
-        assert!(!b.receive(good.replace("hello", "jello").as_bytes(), true, T));
+        let forged = good.replace("hello", "jello");
+        assert_eq!(b.receive(forged.as_bytes(), true, T), Heard::Nothing);
         b.world = "other".into();
-        assert!(!b.receive(good.as_bytes(), true, T));
-        assert!(!b.receive(&vec![b'x'; wire::MAX_WIRE + 1], true, T));
+        assert_eq!(b.receive(good.as_bytes(), true, T), Heard::Nothing);
+        let huge = vec![b'x'; wire::MAX_WIRE + 1];
+        assert_eq!(b.receive(&huge, true, T), Heard::Nothing);
     }
 }

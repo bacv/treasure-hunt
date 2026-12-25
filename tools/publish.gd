@@ -11,9 +11,12 @@ func _init() -> void:
 		quit(1)
 		return
 	var world := WorldGen.generate(WorldGen.DEFAULT_SEED)
-	var pack := Hints.publish(world, secret)
+	var treasure := Hints.choose_treasure(world, secret)
+	var texts: Dictionary = Hints.build(world, treasure, secret).pack.texts
+	var lines: PackedStringArray = [world.seed, WorldGen.digest(world), WorldGen.item_by_id(world, treasure).hash]
+	for spot: Dictionary in world.spots:
+		lines.append(texts[spot.id])
 	var file := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
-	file.store_string(JSON.stringify(pack, " "))
+	file.store_string("\n".join(lines) + "\n")
 	file.close()
-	print("PUBLISHED %s" % pack.commitment)
 	quit()

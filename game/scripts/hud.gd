@@ -9,6 +9,7 @@ signal resumed
 signal posting_chosen(all: bool)
 signal ps1_chosen(on: bool)
 signal said(text: String)
+signal name_chosen(called: String)
 
 var prompt: Label
 var paper: PanelContainer
@@ -23,6 +24,8 @@ var pages: Label
 var menu: PanelContainer
 var posting: CheckButton
 var ps1: CheckButton
+var called: LineEdit
+var network: Label
 var log_box: VBoxContainer
 var entry: LineEdit
 var toast_left := 0.0
@@ -124,6 +127,14 @@ func build_menu() -> void:
 	var inside := column(menu, 14)
 	var heading := label(38, PALE, inside)
 	heading.text = "Glassworks"
+	network = label(15, Color(PALE, 0.75), inside)
+	network.text = "Playing alone. Start from Basecamp to play with others."
+	called = LineEdit.new()
+	called.placeholder_text = "Your name"
+	called.max_length = 24
+	called.text_submitted.connect(func(text: String) -> void: name_chosen.emit(text))
+	called.focus_exited.connect(func() -> void: name_chosen.emit(called.text))
+	inside.add_child(called)
 	posting = CheckButton.new()
 	posting.text = "Post the work for every item I inspect to the channel"
 	posting.toggled.connect(func(on: bool) -> void: posting_chosen.emit(on))
