@@ -35,6 +35,8 @@ pub enum Body {
         name: String,
         seq: u64,
         path: Vec<Sample>,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        extra: String,
     },
     Leave {
         world: String,

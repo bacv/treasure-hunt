@@ -514,3 +514,7 @@ def murals():
 
 
 murals()
+
+streaks = noise(1.6, 1, 60, stretch=(1, 6))
+streaks = (streaks - streaks.min()) / (streaks.max() - streaks.min())
+Image.fromarray((np.dstack([0.72 + 0.28 * streaks] * 3) * 255).astype(np.uint8)).resize((256, 256), Image.LANCZOS).save(OUT / "glass.png")

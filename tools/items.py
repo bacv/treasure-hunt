@@ -37,7 +37,7 @@ class Items:
         self.k.tube(self.g, self.m @ Vector(a), self.m @ Vector(b), rad, mat, seg, tint)
 
     def bottle(self, x, y, z, s=1.0):
-        self.lathe((x, y, z), [(.045 * s, 0), (.048 * s, .17 * s), (.018 * s, .24 * s), (.018 * s, .30 * s)], "steel", 6, self.r.choice(GLASS))
+        self.lathe((x, y, z), [(.045 * s, 0), (.048 * s, .17 * s), (.018 * s, .24 * s), (.018 * s, .30 * s)], "glass", 8, self.r.choice(GLASS))
 
     def crate(self):
         w, d, h, t = self.w, self.d, self.h, .04

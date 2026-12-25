@@ -8,6 +8,7 @@ uniform sampler2D albedo_map : source_color, repeat_enable, filter_linear_mipmap
 uniform float textured = 0.0;
 uniform float highlight = 0.0;
 uniform float cloth = 0.0;
+uniform float ragged = 0.0;
 
 varying vec3 world;
 varying vec3 world_normal;
@@ -40,6 +41,16 @@ void fragment() {
 	vec3 n = normalize(world_normal);
 	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 albedo = COLOR.rgb * tint * mix(vec3(1.0), texture(albedo_map, UV).rgb, textured);
+	if (ragged > 0.0) {
+		vec2 size = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
+		vec2 e = min(UV, 1.0 - UV) * size;
+		float bite = noise3(world * 9.0) * 0.6 + noise3(world * 31.0) * 0.4;
+		float streak = noise3(vec3(local.x * size.x * 1.5, local.y * size.y * 40.0, ragged));
+		if (min(e.x * 0.7, e.y) < bite * 0.13 || streak * 0.6 + bite * 0.4 > 0.86) {
+			discard;
+		}
+		albedo *= 0.80 + 0.35 * streak;
+	}
 	if (cloth > 0.0) {
 		float folds = noise3(local * vec3(22.0, 8.0, 22.0)) * 0.65 + noise3(local * vec3(55.0, 30.0, 55.0)) * 0.35;
 		float grain = noise3(local * 260.0);
@@ -52,5 +63,5 @@ void fragment() {
 }
 
 void light() {
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * max(dot(NORMAL, LIGHT), 0.0) * sun * ATTENUATION;
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * max(dot(NORMAL, LIGHT), 0.0) * (LIGHT_IS_DIRECTIONAL ? sun : 1.0) * ATTENUATION;
 }

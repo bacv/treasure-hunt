@@ -1,0 +1,12 @@
+{
+  "mode": "Core",
+  "messagingOverrides": {
+    "clusterId": 198,
+    "numShardsInCluster": 8,
+    "tcp-port": 61011,
+    "discv5Discovery": false,
+    "nat": "none",
+    "rln-relay": false,
+    "mix": false
+  }
+}

@@ -32,7 +32,28 @@ const FLAVOUR := [
 	"Cold glass lies. Warm glass forgets.",
 	"K. was here, then the roof was not.",
 	"No smoking near the soda.",
-	"Listen: the pipes still tick."
+	"Listen: the pipes still tick.",
+	"The kettle in the canteen still smells of iron.",
+	"Who left the yard gate to the foxes?",
+	"Twelve on the roster, eleven coats.",
+	"Sand in my boots, sand in my bread.",
+	"The blue batch was never signed for.",
+	"Do not sit under the skylights.",
+	"Ask the gaffer about the second ledger.",
+	"One pot cracked at midnight. We heard it sing.",
+	"GONE FISHING, BACK NEVER",
+	"The clock in the office runs on spite.",
+	"Straw keeps secrets better than men.",
+	"My lungs are full of Sunday.",
+	"Somebody keeps moving the ladder.",
+	"The fern came in before the owners left.",
+	"PAY THE BLOWERS",
+	"Seven bottles on the sill, none of them ours.",
+	"If the whistle blows twice, keep walking.",
+	"The night train took the last good crates.",
+	"Mind the step that is not there.",
+	"Glass remembers the breath that made it.",
+	"The rats have formed a union."
 ]
 
 static func choose_treasure(world: Dictionary, secret: String) -> String:
@@ -127,8 +148,9 @@ static func build(world: Dictionary, treasure_id: String, secret: String) -> Dic
 	assert(order.size() >= clues.size())
 	var texts := {}
 	var shuffled := rng.shuffled(clues)
+	var flavour := rng.shuffled(FLAVOUR)
 	for i in order.size():
-		texts[order[i].id] = shuffled[i].text if i < shuffled.size() else rng.pick(FLAVOUR)
+		texts[order[i].id] = shuffled[i].text if i < shuffled.size() else flavour[(i - shuffled.size()) % flavour.size()]
 	var sorted := {}
 	for spot in world.spots:
 		sorted[spot.id] = texts[spot.id]

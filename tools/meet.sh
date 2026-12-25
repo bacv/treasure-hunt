@@ -7,5 +7,6 @@ organiser=-
 [[ -s .work/organiser ]] && organiser=$(< .work/organiser)
 extra=()
 [[ ${1:-} == test ]] && extra=(--run=meet --board=1 --role={name} --out="$PWD/.work/meet")
+[[ ${1:-} == solve ]] && export PLAYERS=Ada HUNT_SECRET=$(< .work/secret) && extra=(--run=solve --out="$PWD/.work/solve")
 "$BIN/glassworks-local" game/hunt.json "$store" "${PLAYERS:-Ada,Bruno}" "$organiser" \
   godot --path game --audio-driver Dummy --resolution "${SIZE:-960x540}" -- "${extra[@]}"

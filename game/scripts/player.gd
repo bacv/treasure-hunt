@@ -15,6 +15,7 @@ var body: Body
 var pivot: Node3D
 var arm: SpringArm3D
 var camera: Camera3D
+var lamp: SpotLight3D
 var state := "ground"
 var shown := "ground"
 var yaw := 0.0
@@ -31,6 +32,12 @@ var driven := false
 var wish := Vector2.ZERO
 var want_jump := false
 var want_run := false
+var turning := 1.0
+var edge := Rect2(-1000, -1000, 2000, 2000)
+var trail: Array[Vector3] = []
+var wedged := 0.0
+var post := Vector3.ZERO
+var rescued := 0
 
 
 func _ready() -> void:
@@ -62,6 +69,18 @@ func _ready() -> void:
 	camera.near = 0.08
 	camera.far = 260
 	arm.add_child(camera)
+	lamp = SpotLight3D.new()
+	lamp.position = Vector3(0.35, -0.25, -0.35)
+	lamp.light_color = Color(1.0, 0.86, 0.62)
+	lamp.light_energy = 4.5
+	lamp.spot_range = 17.0
+	lamp.spot_angle = 34.0
+	lamp.spot_angle_attenuation = 3.0
+	lamp.spot_attenuation = 1.1
+	lamp.shadow_enabled = true
+	lamp.shadow_bias = 0.05
+	lamp.visible = false
+	pivot.add_child(lamp)
 	place(global_position, yaw)
 
 
@@ -74,8 +93,8 @@ func place(p: Vector3, angle: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.relative.x * 0.0026
-		pitch = clampf(pitch - event.relative.y * 0.0024, -1.2, 0.9)
+		yaw -= event.relative.x * 0.0026 * turning
+		pitch = clampf(pitch - event.relative.y * 0.0024 * turning, -1.2, 0.9)
 
 
 func read_input() -> void:
@@ -108,6 +127,62 @@ func _physics_process(delta: float) -> void:
 		speed = absf(velocity.y) * 2.0
 	body.animate(shown, speed, delta)
 	look_for_items()
+	keep_safe(delta)
+
+
+func keep_safe(delta: float) -> void:
+	if state != "ground":
+		return
+	var inside := Vector2(global_position.x, global_position.z).clamp(edge.position, edge.end)
+	global_position.x = inside.x
+	global_position.z = inside.y
+	if global_position.y < -8.0:
+		rescue()
+	if is_on_floor() and (trail.is_empty() or trail[-1].distance_to(global_position) > 1.2) and exits() > 5:
+		trail.append(global_position)
+		if trail.size() > 12:
+			trail.pop_front()
+	if wish.length() < 0.3 or post.distance_to(global_position) > 0.3:
+		post = global_position
+		wedged = 0.0
+	wedged += delta
+	if wedged > 3.0 and jammed() or wedged > 7.0:
+		wedged = 0.0
+		rescue()
+
+
+func jammed() -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.278
+	capsule.height = 1.66
+	query.shape = capsule
+	query.transform = Transform3D(Basis(), global_position + Vector3(0, 0.88, 0))
+	query.exclude = [get_rid()]
+	return exits() < 3 or not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+func exits() -> int:
+	var free := 0
+	var raised := global_transform.translated(Vector3(0, STEP, 0))
+	for i in 8:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8.0) * 0.45
+		if not test_move(global_transform, way) or not test_move(raised, way):
+			free += 1
+	return free
+
+
+func rescue() -> void:
+	rescued += 1
+	var here := global_position
+	while not trail.is_empty():
+		var spot: Vector3 = trail.pop_back()
+		if spot.distance_to(here) > 1.0:
+			velocity = Vector3.ZERO
+			place(spot + Vector3(0, 0.05, 0), yaw)
+			return
+	velocity = Vector3.ZERO
+	place(Vector3(7.5, 0.1, 0.4), yaw)
 
 
 func _process(delta: float) -> void:
@@ -142,8 +217,6 @@ func walk(delta: float) -> void:
 	if is_on_floor():
 		step_up(delta)
 	move_and_slide()
-	if global_position.y < -8.0:
-		place(Vector3(0, 0.2, 0), yaw)
 
 
 func step_up(delta: float) -> void:
@@ -176,11 +249,11 @@ func try_mantle() -> bool:
 		if not cast(global_position + Vector3(0, 1.0, 0), Vector3(global_position.x, spot.y + 0.4, global_position.z)).is_empty():
 			continue
 		var capsule := CapsuleShape3D.new()
-		capsule.radius = 0.24
-		capsule.height = 1.5
+		capsule.radius = 0.30
+		capsule.height = 1.72
 		var room := PhysicsShapeQueryParameters3D.new()
 		room.shape = capsule
-		room.transform = Transform3D(Basis(), spot + Vector3(0, 0.85, 0))
+		room.transform = Transform3D(Basis(), spot + Vector3(0, 0.89, 0))
 		room.exclude = [get_rid()]
 		if not get_world_3d().direct_space_state.intersect_shape(room, 1).is_empty():
 			continue
@@ -245,7 +318,9 @@ func look_for_items() -> void:
 
 func seen(eye: Vector3, item: Dictionary) -> bool:
 	var middle: Vector3 = (item.low + item.high) / 2.0
+	if item.has("out") and (eye - middle).dot(item.out) < 0.05:
+		return false
 	var hit := cast(eye, middle)
 	if hit.is_empty():
 		return true
-	return AABB(item.low, item.high - item.low).grow(0.25).has_point(hit.position)
+	return AABB(item.low, item.high - item.low).grow(0.25 if item.type == "hint" else 0.07).has_point(hit.position)

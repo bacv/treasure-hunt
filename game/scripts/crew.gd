@@ -9,6 +9,7 @@ const STEP := 0.2
 
 signal joined(who: String)
 signal departed(who: String)
+signal acted(what: Variant)
 
 var people := {}
 
@@ -49,6 +50,18 @@ func hear(message: Dictionary) -> void:
 	while who.queue.size() > 24:
 		who.from = who.queue.pop_front()
 	who.quiet = 0.0
+	if not "+" in id:
+		others(id, message.get("extra", []))
+
+
+func others(id: String, extra: Variant) -> void:
+	if not extra is Array:
+		return
+	for one: Variant in extra.slice(0, 40):
+		if one is Dictionary and one.get("k") == "mate":
+			hear({"id": id + "+", "name": String(one.get("name", "Agent")).left(16) + " (agent)", "path": one.get("path")})
+		else:
+			acted.emit(one)
 
 
 func welcome(id: String, called: String) -> Dictionary:
@@ -68,6 +81,8 @@ func welcome(id: String, called: String) -> Dictionary:
 
 
 func leave(id: String) -> void:
+	if people.has(id + "+"):
+		leave(id + "+")
 	if people.has(id):
 		departed.emit(people[id].name)
 		people[id].body.queue_free()

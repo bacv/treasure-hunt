@@ -25,7 +25,7 @@ func _ready() -> void:
 		add_child(player)
 		player.play()
 		beds[kind] = player
-	for i in 6:
+	for i in 20:
 		var player := AudioStreamPlayer3D.new()
 		player.unit_size = 5.0
 		player.max_distance = 40.0
@@ -68,7 +68,10 @@ func surface() -> String:
 	var part: String = hit.collider.get_parent().name
 	if not main.look.slots.has(part):
 		return "stone"
-	var kind: String = main.look.surface_kind(part, hit.face_index)
+	return family(main.look.surface_kind(part, hit.face_index))
+
+
+func family(kind: String) -> String:
 	if kind in METAL:
 		return "metal"
 	if kind in WOOD:

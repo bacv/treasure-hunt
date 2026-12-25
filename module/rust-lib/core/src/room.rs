@@ -10,8 +10,9 @@ pub const CHAT_KEEP: usize = 100;
 pub const CHAT_MAX_CHARS: usize = 280;
 pub const NAME_MAX_CHARS: usize = 24;
 pub const MAX_PEERS: usize = 64;
-const MAX_GONE: usize = 256;
 pub const PATH_MAX: usize = 16;
+pub const EXTRA_MAX: usize = 1500;
+const MAX_GONE: usize = 256;
 const COORD_LIMIT: f32 = 1000.0;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -38,6 +39,7 @@ pub enum Heard {
         id: String,
         name: String,
         path: Vec<Sample>,
+        extra: String,
     },
     Left(String),
 }
@@ -141,7 +143,16 @@ impl Room {
 
     pub fn movement(
         &mut self,
+        path: Vec<Sample>,
+        now_ms: u64,
+    ) -> Result<Option<Vec<u8>>, Vec<Sample>> {
+        self.movement_with(path, String::new(), now_ms)
+    }
+
+    pub fn movement_with(
+        &mut self,
         mut path: Vec<Sample>,
+        extra: String,
         now_ms: u64,
     ) -> Result<Option<Vec<u8>>, Vec<Sample>> {
         path.drain(..path.len().saturating_sub(PATH_MAX));
@@ -153,7 +164,10 @@ impl Room {
             if since < self.interval_ms {
                 return Err(path);
             }
-            if since < self.heartbeat_ms && !path.iter().any(|sample| moved(&last, sample)) {
+            if extra.is_empty()
+                && since < self.heartbeat_ms
+                && !path.iter().any(|sample| moved(&last, sample))
+            {
                 return Ok(None);
             }
         }
@@ -166,11 +180,17 @@ impl Room {
             name: self.name.clone(),
             seq: self.next_seq(now_ms),
             path,
+            extra,
         };
         Ok(Some(wire::seal(&self.key, &body)))
     }
 
     pub fn say(&mut self, text: &str, now_ms: u64) -> Option<Vec<u8>> {
+        self.say_as(&self.name.clone(), text, now_ms)
+    }
+
+    pub fn say_as(&mut self, name: &str, text: &str, now_ms: u64) -> Option<Vec<u8>> {
+        let name = clip(name, NAME_MAX_CHARS);
         let text = clip(text.trim(), CHAT_MAX_CHARS);
         if text.is_empty() || !self.budget.take(now_ms, 0.0) {
             return None;
@@ -178,13 +198,13 @@ impl Room {
         let seq = self.next_seq(now_ms);
         self.push(Line {
             from: self.me(),
-            name: self.name.clone(),
+            name: name.clone(),
             seq,
             text: text.clone(),
         });
         let body = Body::Chat {
             world: self.world.clone(),
-            name: self.name.clone(),
+            name: name.clone(),
             seq,
             text,
         };
@@ -246,13 +266,19 @@ impl Room {
                 name,
                 seq,
                 path,
+                extra,
             } if world == self.world && live && seq.abs_diff(now_ms) <= CLOCK_SKEW_MS => {
                 let old = self.peers.get(&from).is_some_and(|peer| peer.seq >= seq)
                     || self.gone.get(&from).is_some_and(|left| *left >= seq);
                 self.expire(now_ms);
                 let full = self.peers.len() >= MAX_PEERS && !self.peers.contains_key(&from);
                 let end = path.last().copied();
-                if old || full || path.len() > PATH_MAX || !path.iter().all(sane) {
+                if old
+                    || full
+                    || extra.len() > EXTRA_MAX
+                    || path.len() > PATH_MAX
+                    || !path.iter().all(sane)
+                {
                     return Heard::Nothing;
                 }
                 let Some(at) = end else {
@@ -270,6 +296,7 @@ impl Room {
                     id: from,
                     name,
                     path,
+                    extra,
                 }
             }
             Body::Leave { world, seq }
@@ -375,6 +402,20 @@ mod tests {
     }
 
     #[test]
+    fn a_sender_cannot_be_renamed_by_changing_the_case_of_its_key() {
+        let (mut a, mut b) = (room(1), room(2));
+        let good = String::from_utf8(a.say("hello", T).unwrap()).unwrap();
+        let renamed = good.replace(&a.me(), &a.me().to_uppercase());
+        assert_ne!(renamed, good);
+        assert_eq!(b.receive(renamed.as_bytes(), true, T), Heard::Nothing);
+        assert_eq!(a.receive(renamed.as_bytes(), true, T), Heard::Nothing);
+        assert!(matches!(
+            b.receive(good.as_bytes(), true, T),
+            Heard::Chat(_)
+        ));
+    }
+
+    #[test]
     fn a_path_is_bounded_and_must_be_finite() {
         let (mut a, mut b) = (room(1), room(2));
         let long = a.movement(vec![path(1.0)[0]; 40], T).unwrap().unwrap();
@@ -417,20 +458,6 @@ mod tests {
             .count();
         assert_eq!(sent, 3);
         assert!(a.say("still here", T).is_some());
-    }
-
-    #[test]
-    fn a_sender_cannot_be_renamed_by_changing_the_case_of_its_key() {
-        let (mut a, mut b) = (room(1), room(2));
-        let good = String::from_utf8(a.say("hello", T).unwrap()).unwrap();
-        let renamed = good.replace(&a.me(), &a.me().to_uppercase());
-        assert_ne!(renamed, good);
-        assert_eq!(b.receive(renamed.as_bytes(), true, T), Heard::Nothing);
-        assert_eq!(a.receive(renamed.as_bytes(), true, T), Heard::Nothing);
-        assert!(matches!(
-            b.receive(good.as_bytes(), true, T),
-            Heard::Chat(_)
-        ));
     }
 
     #[test]

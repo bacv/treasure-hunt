@@ -10,6 +10,7 @@ const WET := {"floor": 1.0, "cement": 0.8, "checker": 0.7, "tiles": 0.5, "concre
 const DAMP_GROUPS := ["floor", "outside"]
 
 const INSIDE := 2.1
+const USUAL := 0.075
 const OUTSIDE := 0.8
 
 static var mode := "baked"
@@ -19,12 +20,19 @@ var slots: Dictionary
 var rooms: Array = []
 var materials := {}
 var faces := {}
+var solids: Array[MeshInstance3D] = []
 var gate: Array = []
+var site: Array = []
+var woods: Woods
+var world: Dictionary
+var grade: ShaderMaterial
+var mood: Dictionary = Moods.NONE
 var air: ShaderMaterial
 var sun: DirectionalLight3D
 var environment: Environment
 var exposure := INSIDE
-var ambient: PackedFloat32Array
+var ambient: PackedByteArray
+var ambient_origin: Vector3
 var ambient_dims: Vector3i
 
 
@@ -56,6 +64,7 @@ static func bind_globals() -> void:
 	set_global("volume_size", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(info.amb[0], info.amb[1], info.amb[2]))
 	set_global("sun_color", RenderingServer.GLOBAL_VAR_TYPE_VEC3, SUN_COLOR)
 	set_global("sun_direction", RenderingServer.GLOBAL_VAR_TYPE_VEC3, SUN_DIRECTION.normalized())
+	set_global("site", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(-38, -91.3, 108.4, 32))
 	set_global("focus_low", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
 	set_global("focus_high", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 9999.0)
 	set_global("ps1", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0 if mode == "ps1" else 0.0)
@@ -72,6 +81,8 @@ func _ready() -> void:
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/slots.json"))
 	slots = map.parts
 	gate = map.gate
+	site = map.site
+	RenderingServer.global_shader_parameter_set("site", Vector4(site[0], -site[3], site[2], -site[1]))
 	for part: String in slots:
 		var r: Variant = slots[part].room
 		if r != null and not rooms.has(r):
@@ -84,6 +95,8 @@ func _ready() -> void:
 		add_air()
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://light/volume.json"))
 	ambient_dims = Vector3i(info.amb[0], info.amb[1], info.amb[2])
+	ambient_origin = Vector3(info.origin[0], info.origin[1], info.origin[2])
+	ambient = FileAccess.get_file_as_bytes("res://light/amb.bin")
 
 
 func dress(node: MeshInstance3D) -> void:
@@ -102,6 +115,7 @@ func dress(node: MeshInstance3D) -> void:
 			total += node.mesh.surface_get_array_index_len(i) / 3
 			ends.append(total)
 		faces[part] = ends
+		solids.append(node)
 		node.create_trimesh_collision()
 
 
@@ -118,6 +132,8 @@ func make_material(part: String, kind: String) -> ShaderMaterial:
 	var texture: Texture2D = load("res://textures/%s.png" % kind)
 	if kind == "panes":
 		material.shader = load("res://shaders/pane.gdshader")
+	elif kind == "glass":
+		material.shader = load("res://shaders/glass.gdshader")
 	elif kind in LEAVES:
 		material.shader = load("res://shaders/leaf.gdshader")
 		material.set_shader_parameter("translucency", 0.65 if kind in SWAY else 0.0)
@@ -153,6 +169,27 @@ func realtime_material(kind: String) -> StandardMaterial3D:
 		material.backlight_enabled = true
 		material.backlight = Color(0.8, 0.8, 0.7)
 	return material
+
+
+func add_motes() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 7
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = true
+	many.mesh = QuadMesh.new()
+	many.instance_count = 900
+	for i in many.instance_count:
+		many.set_instance_transform(i, Transform3D())
+		many.set_instance_custom_data(i, Color(random.randf(), random.randf(), random.randf(), random.randf()))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = many
+	node.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000))
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/mote.gdshader")
+	node.material_override = material
+	add_child(node)
 
 
 func add_sun() -> void:
@@ -220,6 +257,7 @@ func add_air() -> void:
 	material.render_priority = 100
 	material.set_shader_parameter("blue_noise", load("res://textures/bluenoise.png"))
 	air = material
+	add_motes()
 	quad.material_override = material
 	add_child(quad)
 
@@ -232,6 +270,14 @@ func surface_kind(part: String, face: int) -> String:
 	return ""
 
 
+func edge() -> Rect2:
+	return Rect2(site[0], -site[3], site[2] - site[0], site[3] - site[1]).grow(62.0)
+
+
+func deep(p: Vector3) -> float:
+	return smoothstep(2.0, 20.0, maxf(maxf(site[0] - p.x, p.x - site[2]), maxf(-site[3] - p.z, p.z + site[1])))
+
+
 func indoors(p: Vector3) -> bool:
 	for r: Array in rooms:
 		if p.x > r[0] and p.x < r[2] and -p.z > r[1] and -p.z < r[3] and p.y < r[4]:
@@ -239,10 +285,37 @@ func indoors(p: Vector3) -> bool:
 	return false
 
 
-func adapt(eye: Vector3, delta: float) -> void:
-	var target := INSIDE if indoors(eye) else OUTSIDE
+func brightness(p: Vector3) -> float:
+	var q := Vector3i((Vector3(p.x, -p.z, p.y) - ambient_origin).floor())
+	if q.x < 0 or q.y < 0 or q.z < 0 or q.x >= ambient_dims.x or q.y >= ambient_dims.y or q.z >= ambient_dims.z:
+		return 0.4
+	var at := (q.x + ambient_dims.x * (q.y + ambient_dims.y * q.z)) * 8
+	return ambient.decode_half(at) * 0.3 + ambient.decode_half(at + 2) * 0.59 + ambient.decode_half(at + 4) * 0.11
+
+
+func eyes(eye: Vector3, ahead: Vector3) -> float:
+	var sum := 0.0
+	for reach: float in [0.0, 1.5, 3.5, 6.0]:
+		sum += log(maxf(brightness(eye + ahead * reach), 0.003))
+	return clampf(pow(USUAL / exp(sum / 4.0), 0.38), 0.9, 2.1)
+
+
+func fitting(eye: Vector3, ahead: Vector3) -> float:
+	return INSIDE * eyes(eye, ahead) if indoors(eye) else lerpf(OUTSIDE, 1.75, deep(eye))
+
+
+func adapt(eye: Vector3, ahead: Vector3, delta: float) -> void:
+	var target := fitting(eye, ahead)
 	exposure = lerpf(exposure, target, 1.0 - exp(-delta * 1.6))
-	environment.tonemap_exposure = exposure
+	if world and grade:
+		mood = Moods.blend(mood, Moods.at(world, eye), 1.0 - exp(-delta * 2.2))
+		for key: String in ["low", "high"]:
+			grade.set_shader_parameter(key, Vector3(mood[key].r, mood[key].g, mood[key].b))
+		for key: String in ["colour", "punch"]:
+			grade.set_shader_parameter(key, mood[key])
+		if air:
+			air.set_shader_parameter("thickness", mood.haze)
+	environment.tonemap_exposure = exposure * mood.light
 
 
 func _process(_delta: float) -> void:

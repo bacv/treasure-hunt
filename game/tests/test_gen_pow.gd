@@ -7,7 +7,7 @@ const Hints := preload("../scripts/gen/hints.gd")
 const Chain := preload("../scripts/pow/chain.gd")
 const Worker := preload("../scripts/pow/worker.gd")
 
-const GOLDEN_DIGEST := "677dc681370d64b082d9d08c878f09a49042fc902a354f71b98c0f7422d82edd"
+const GOLDEN_DIGEST := "a4dba1b246141f97ece2b515cb948ac6e4dc12887193bb1c6c99447fcbd5cdd3"
 const VECTOR_HASH := "b0d51c58c8b9c1f458fadf16c7d375630ef51da4df81915893b05c0fa4ed8bc6"
 const VECTOR_RESULT := "beaf0e6e4466de913821150d17ad3672c1eb7b8020bd40d1a135bd4a150fe8db"
 const VECTOR_WORDS := [4194189086, 2888374477, 3701357944, 2400920893, 3204701290, 2416220266, 233882277, 255476761, 2009385317, 2965621252]
@@ -132,6 +132,10 @@ func test_hints() -> void:
 		var treasure := Hints.choose_treasure(world, secret)
 		var built := Hints.build(world, treasure, secret)
 		check(Hints.candidates(world, built.clues) == [treasure], "seed-%d clues identify one item" % n)
+		var distinct := {}
+		for text: String in built.pack.texts.values():
+			distinct[text] = true
+		check(distinct.size() == mini(built.pack.texts.size(), built.clues.size() + Hints.FLAVOUR.size()), "seed-%d no line repeats early" % n)
 		check(built.pack.texts.size() == world.spots.size(), "every spot has text")
 		var texts: Array = built.pack.texts.values()
 		for clue in built.clues:

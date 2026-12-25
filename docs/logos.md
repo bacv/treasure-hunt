@@ -206,7 +206,7 @@ On 2026-12-25, one machine, a local 0.4.0 chain (blocks about every 3 s, 30 to f
 | Daemon of the relay stopped and started | the relay reconnected and took the next claim |
 | An old claim sent again | its verdict came again within 1 s |
 | Wrong organiser key, key file others can read, channel of another hunt, key that may not post, second relay on the same state | refused with a message |
-@@LOAD@@
+| Load: 36 claims sent in 3 s, stage 4 (`run/relay/stage4b.log`) | winner posted, all claims taken in, final and announced after 1770 s. **Two checks fail, cause not yet found:** "each claim once on the channel" (43 lines counted) and "the other host got all verdicts" (24) |
 | Fee | about 1500 per post on this chain |
 
 Rules are covered by unit tests in `core/src/relay.rs` and `core/src/session.rs` (`cargo test` in `module/rust-lib/core`), the `logosctl` format by tests in `chain/src/mail.rs`.
@@ -221,3 +221,11 @@ Not run:
 - The relay reads the channel from its first slot at every start. A long-lived chain needs a stored checkpoint.
 - Current node master needs the channel to be configured before the first inscription. The relay does not do that.
 - Release builds must use the `lgx-portable` output. Basecamp needs `delivery_module` and its RLN chain installed.
+
+## Integration
+- One module, `treasure_hunt`. `core/src/session.rs` connects the game to the network, saves finished work and posts all claims or none. `core/src/game.rs` starts the game.
+- Differences from the design above: a `move` carries a path of up to 16 samples `[x, y, z, yaw, state, speed]`, 0.2 s apart, sent every 1.4 s. The organiser signs `verdict {world,player,key,found,place}` on the topic `board-<world>`. `place` counts the claims with the same `found`, so the first finder of the treasure has place 1.
+- The module lists `delivery_module` 0.4.2 in `dependencies`. Basecamp needs it and its RLN modules installed. They are in the public catalog.
+- The delivery config is `logos.dev`, or the file named in `GLASSWORKS_DELIVERY_CONFIG`.
+- `tools/net.sh` tests two hosts on a private two-node cluster. `tools/meet.sh test` tests the same without Logos.
+- The organiser relay (`chain/`) posts claims from the claims topic to the channel.

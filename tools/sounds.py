@@ -135,3 +135,51 @@ for k, f in enumerate((523.3, 659.3, 784, 1046.5, 1318.5, 1568)):
     i = int(k * 0.16 * SR)
     found[i:i + len(bell)] += bell
 save("found", room(found, 2.8, 0.5), 0.6)
+
+
+def pane(size, k):
+    length = 1.5 + size
+    t = seconds(length)
+    out = np.zeros(len(t))
+    crack = band(noise(0.12), 1200, 11000) * np.exp(-seconds(0.12) * 70)
+    out[:len(crack)] += crack * (1.6 + size)
+    body = low(noise(0.2), 500) * np.exp(-seconds(0.2) * 35) * size * 2.2
+    out[:len(body)] += body
+    for _ in range(int(14 + 46 * size)):
+        at = rng.exponential(0.16 + 0.22 * size)
+        if at > length - 0.4:
+            continue
+        f = rng.uniform(2300, 8200) * (1.25 - 0.5 * size)
+        d = rng.uniform(14, 60)
+        tt = seconds(0.35)
+        ring = sum(np.sin(2 * np.pi * f * m * tt + rng.uniform(0, 6)) * np.exp(-tt * d * m) / m for m in (1, 1.51, 2.32) if f * m < 16000)
+        i = int(at * SR)
+        out[i:i + len(ring)] += ring[:len(out) - i] * rng.uniform(0.08, 0.5) * np.exp(-at * 1.6)
+    return out
+
+
+for i in range(4):
+    save(f"pane_small{i}", room(pane(rng.uniform(0.1, 0.35), i), 1.4, 0.25), 0.55)
+    save(f"pane_big{i}", room(pane(rng.uniform(0.7, 1.2), i), 2.4, 0.4), 0.8)
+    t = seconds(0.4)
+    f = rng.uniform(2600, 6400)
+    save(f"shard{i}", room(sum(np.sin(2 * np.pi * f * m * t) * np.exp(-t * 26 * m) / m for m in (1, 1.47, 2.1)), 1.0, 0.2), 0.3)
+t = seconds(0.35)
+save("throw", band(noise(0.35), 300, 1800) * np.exp(-((t - 0.12) / 0.07) ** 2), 0.3)
+save("pick", band(noise(0.35), 1200, 5200) * (np.exp(-t * 40) + 0.5 * np.exp(-((t - 0.12) / 0.02) ** 2)), 0.35)
+
+n = 9
+crackle = np.zeros(n * SR)
+for _ in range(150):
+    i = int(rng.uniform(0, n - 0.1) * SR)
+    c = band(noise(0.03), 900, 9000) * np.exp(-seconds(0.03) * rng.uniform(150, 500)) * rng.exponential(0.5)
+    crackle[i:i + len(c)] += c
+save("fire", loop(crackle + low(noise(n), 260) * 0.8 * (0.7 + 0.3 * slow(n, 0.8))), 0.6, True)
+n = 11
+stream = band(noise(n), 350, 2600) * (0.55 + 0.45 * slow(n, 1.2))
+for _ in range(420):
+    i = int(rng.uniform(0, n - 0.12) * SR)
+    t = seconds(rng.uniform(0.03, 0.10))
+    f = rng.uniform(380, 1500)
+    stream[i:i + len(t)] += np.sin(2 * np.pi * np.cumsum(f * (1 + t * 6)) / SR) * np.sin(np.pi * t / t[-1]) * rng.uniform(0.1, 0.6) * 0.5
+save("creek", loop(stream), 0.45, True)

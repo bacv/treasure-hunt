@@ -53,6 +53,7 @@
           mkdir $out
           $engine --headless --path project --export-pack game $out/game.pck
           test -s $out/game.pck
+          test -s project/light/volume.json
         '';
       game = logos-module-builder.lib.mkLogosModule {
         src = ./module;
@@ -75,6 +76,7 @@
     {
       packages = builtins.mapAttrs (system: p: p // {
         module = game.packages.${system}.install;
+        module-portable = game.packages.${system}.install-portable;
         module-lgx = game.packages.${system}.lgx;
         module-lgx-portable = game.packages.${system}.lgx-portable;
       }) app.packages;
