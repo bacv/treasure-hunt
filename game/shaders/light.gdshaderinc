@@ -88,7 +88,7 @@ vec3 volume_uv(vec3 p) {
 
 float sun_at(vec3 p) {
 	vec3 u = volume_uv(p);
-	float inside = step(max(max(abs(u.x - 0.5), abs(u.y - 0.5)), abs(u.z - 0.5)), 0.5);
+	float inside = step(max(max(abs(u.x - 0.5), abs(u.y - 0.5)), u.z - 0.5), 0.5);
 	float sun = mix(1.0, textureLod(sun_volume, u, 0.0).r, inside);
 	float shade = canopy(p) * (1.0 - smoothstep(13.0, 24.0, p.y));
 	return shade > 0.0 ? sun * mix(1.0, sunbeam(p), shade) : sun;
