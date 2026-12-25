@@ -6,6 +6,7 @@ const RUN := 4.8
 const JUMP := 5.4
 const GRAVITY := 14.0
 const REACH := 1.7
+const AIMED := 0.9
 const STEP := 0.36
 const SOLE := 0.26
 const STEEP := 0.64
@@ -375,6 +376,8 @@ func look_for_items() -> void:
 	var score := 0.45
 	var eye := global_position + Vector3(0, 1.2, 0)
 	var ahead := -Basis(Vector3.UP, yaw).z
+	var from := camera.global_position
+	var aim := -camera.global_basis.z
 	for item in items:
 		var near: Vector3 = eye.clamp(item.low, item.high)
 		var d := near - eye
@@ -385,6 +388,13 @@ func look_for_items() -> void:
 		var flat := Vector3(d.x, 0, d.z)
 		var facing := 0.7 if flat.length() < 0.15 else ahead.dot(flat.normalized())
 		var s := facing + 0.6 * (1.0 - d.length() / reach) + (0.25 if hint else 0.0)
+		if s + AIMED <= score:
+			continue
+		var box := AABB(item.low, item.high - item.low).grow(0.04)
+		var middle := box.get_center()
+		var hit: Variant = box.intersects_ray(from, aim)
+		if hit != null:
+			s += AIMED * (1.0 - 0.5 * clampf(aim.cross(middle - from).length() / (box.size.length() * 0.5), 0.0, 1.0))
 		if s > score and seen(eye, item):
 			score = s
 			best = item
