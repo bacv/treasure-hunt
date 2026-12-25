@@ -117,6 +117,9 @@ func run() -> void:
 	check("E opens the note", hud.paper.visible and hud.writing.text == note.text, hud.writing.text)
 	await tap(KEY_E)
 	check("E closes it", not hud.paper.visible, hud.paper.visible)
+	await tap(KEY_E)
+	await hold(KEY_S, 0.5)
+	check("walking on closes it too", not hud.paper.visible, hud.paper.visible)
 	await tap(KEY_TAB)
 	check("Tab opens the notebook with the note", hud.notebook.visible and note.text in hud.pages.text, hud.pages.text.length())
 	await tap(KEY_TAB)
@@ -129,6 +132,17 @@ func run() -> void:
 	check("typing goes to the chat, not to the legs", hud.entry.text == "wade" and player.global_position.distance_to(before) < 0.1, hud.entry.text)
 	await tap(KEY_ENTER)
 	check("Enter sends the line", said == (["wade"] as Array[String]) and not hud.entry.visible, said)
+	player.place(Vector3(-16.6, 0.05, 6.1), PI / 2.0)
+	await wait(0.3)
+	key(KEY_W, true)
+	for i in 120:
+		await get_tree().physics_frame
+		if player.state == "ladder":
+			break
+	key(KEY_W, false)
+	var caught := player.state
+	await hold(KEY_SPACE, 3.5)
+	check("Space climbs the ladder to the top", caught == "ladder" and player.global_position.y > 3.2, "%s, height %.2f" % [caught, player.global_position.y])
 	await hold(KEY_W, 0.6)
 	await tap(KEY_ESCAPE)
 	check("Esc opens the menu", hud.menu.visible and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, Input.mouse_mode)

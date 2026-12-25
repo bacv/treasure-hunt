@@ -101,7 +101,7 @@ func _ready() -> void:
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "witness"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "witness"]:
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
 		node.main = self
 		add_child(node)
@@ -324,6 +324,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			inspect(false)
 		elif not player.target.is_empty():
 			inspect(true)
+	elif player.inspecting and ["forward", "back", "left", "right"].any(func(way: String) -> bool: return event.is_action_pressed(way)):
+		inspect(false)
 	elif event.is_action_pressed("pick"):
 		stones.pick_up()
 		lessons.did("pick")

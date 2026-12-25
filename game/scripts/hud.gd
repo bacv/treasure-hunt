@@ -59,6 +59,8 @@ func label(size: int, colour: Color, to: Node = self) -> Label:
 	if colour == PALE:
 		node.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 		node.add_theme_constant_override("shadow_outline_size", 6)
+		node.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		node.add_theme_constant_override("outline_size", 5)
 	node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	node.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	to.add_child(node)
@@ -114,6 +116,9 @@ func build_paper() -> void:
 	verdict = label(15, INK, inside)
 	verdict.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	verdict.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var leave := label(14, Color(INK, 0.7), inside)
+	leave.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	leave.text = "E or walk on to close"
 
 
 func build_notebook() -> void:
