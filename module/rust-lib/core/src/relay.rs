@@ -9,6 +9,7 @@ use std::ops::Bound::{Excluded, Unbounded};
 
 const REPEAT_MS: u64 = 2_000;
 const RECHECK: usize = 1024;
+const WINNER_REST: u8 = 4;
 
 type Id = (String, String);
 
@@ -124,10 +125,12 @@ pub struct Relay {
     budget: Budget,
     paid: bool,
     told: usize,
+    early: BTreeSet<usize>,
     recheck: usize,
-    again: VecDeque<usize>,
+    again: [VecDeque<usize>; 2],
     again_set: BTreeSet<usize>,
-    again_at: u64,
+    again_at: [u64; 2],
+    rest: u8,
 }
 
 fn id(claim: &Claim) -> Id {
@@ -152,10 +155,12 @@ impl Relay {
             ahead: BTreeMap::new(),
             paid: false,
             told: 0,
+            early: BTreeSet::new(),
             recheck: 0,
-            again: VecDeque::new(),
+            again: Default::default(),
             again_set: BTreeSet::new(),
-            again_at: 0,
+            again_at: [0; 2],
+            rest: 0,
         }
     }
 
@@ -365,18 +370,22 @@ impl Relay {
     }
 
     pub fn verdict(&self, now: u64) -> Option<(usize, Vec<u8>)> {
-        let n = if self.told < self.board.entries.len() {
-            self.told
-        } else if now >= self.again_at {
-            *self.again.front()?
-        } else {
-            return None;
+        let entries = &self.board.entries;
+        let repeat = |found: bool| {
+            let first = self.again[usize::from(found)].front().copied();
+            first.filter(|_| now >= self.again_at[usize::from(found)])
         };
+        let n = (self.told..entries.len())
+            .find(|n| entries[*n].found && !self.early.contains(n))
+            .or_else(|| repeat(true).filter(|_| self.rest == 0))
+            .or_else(|| (self.told < entries.len()).then_some(self.told))
+            .or_else(|| repeat(true))
+            .or_else(|| repeat(false))?;
         let Entry {
             claim,
             found,
             place,
-        } = &self.board.entries[n];
+        } = &entries[n];
         let body = Body::Verdict {
             world: self.hunt.world.clone(),
             hunt: self.hunt.treasure.clone(),
@@ -394,18 +403,26 @@ impl Relay {
     }
 
     pub fn told(&mut self, n: usize, now: u64) {
-        if n == self.told {
-            self.told += 1;
-        } else if self.again.front() == Some(&n) {
-            self.again.pop_front();
-            self.again_set.remove(&n);
-            self.again_at = now + REPEAT_MS;
+        if n >= self.told && self.early.insert(n) {
+            if !self.board.entries[n].found {
+                self.rest = self.rest.saturating_sub(1);
+            }
+            while self.early.remove(&self.told) {
+                self.told += 1;
+            }
+        } else if self.again_set.remove(&n) {
+            let found = usize::from(self.board.entries[n].found);
+            self.again[found].retain(|again| *again != n);
+            self.again_at[found] = now + REPEAT_MS;
+            if found == 1 {
+                self.rest = WINNER_REST;
+            }
         }
     }
 
     pub fn retell(&mut self, n: usize) {
-        if n < self.told && self.again_set.insert(n) {
-            self.again.push_back(n);
+        if (n < self.told || self.early.contains(&n)) && self.again_set.insert(n) {
+            self.again[usize::from(self.board.entries[n].found)].push_back(n);
         }
     }
 
@@ -576,7 +593,7 @@ mod tests {
                 }
             })
             .collect();
-        assert_eq!(salts, [(false, String::new()), (true, answer().salt)]);
+        assert_eq!(salts, [(true, answer().salt), (false, String::new())]);
         assert_eq!(relay.verdict(10_000), None);
         relay.repeat(&right(2));
         assert_eq!(relay.verdict(10_000).unwrap().0, 1);
@@ -607,10 +624,10 @@ mod tests {
         assert_eq!(
             verdicts(&mut relay, 0),
             [
-                (name(3), false, 1),
                 (name(2), true, 1),
-                (name(3), false, 3),
-                (name(1), true, 2)
+                (name(1), true, 2),
+                (name(3), false, 1),
+                (name(3), false, 3)
             ]
         );
         assert_eq!(relay.next(0), None);
@@ -814,5 +831,148 @@ mod tests {
         again.finalized(&posted[0]).unwrap();
         assert_eq!(again.verdict(1_000_000_000).unwrap().0, 0);
         assert_eq!(drain(&mut again, 1_000_000_001).len(), 0);
+    }
+
+    fn order(relay: &mut Relay, now: u64) -> Vec<usize> {
+        let mut order = Vec::new();
+        while let Some((n, _)) = relay.verdict(now) {
+            relay.told(n, now);
+            order.push(n);
+        }
+        order
+    }
+
+    #[test]
+    fn winning_verdicts_come_before_older_junk_and_each_verdict_is_sent_once() {
+        let mut relay = relay(Limits::default());
+        for bytes in [wrong(1, 1), wrong(1, 2), right(2), wrong(1, 3), right(3)] {
+            relay.finalized(&bytes);
+        }
+        assert_eq!(order(&mut relay, 0), [2, 4, 0, 1, 3]);
+        relay.finalized(&wrong(1, 4));
+        assert_eq!(order(&mut relay, 100_000), [5]);
+        assert_eq!(relay.save()["told"], 6);
+    }
+
+    #[test]
+    fn a_winner_finalized_during_a_send_is_next_and_the_send_still_counts() {
+        let mut relay = relay(Limits::default());
+        for item in 0..3 {
+            relay.finalized(&wrong(1, item));
+        }
+        let (sending, _) = relay.verdict(0).unwrap();
+        assert_eq!(sending, 0);
+        relay.finalized(&right(2));
+        relay.told(sending, 0);
+        assert_eq!(order(&mut relay, 0), [3, 1, 2]);
+        assert_eq!(relay.verdict(100_000), None);
+    }
+
+    #[test]
+    fn a_lost_winning_verdict_overtakes_junk_but_replays_stay_paced() {
+        let mut relay = relay(Limits::default());
+        for item in 0..5 {
+            relay.finalized(&wrong(1, item));
+        }
+        relay.finalized(&right(2));
+        let mut sent = Vec::new();
+        for now in [0, 0, 1000, 1999, 2000, 2000] {
+            let (n, _) = relay.verdict(now).unwrap();
+            relay.told(n, now);
+            relay.retell(5);
+            relay.hear(&right(2));
+            sent.push(n);
+        }
+        assert_eq!(sent, [5, 5, 0, 1, 2, 3]);
+        assert_eq!(order(&mut relay, 2000), [5, 4]);
+        assert_eq!(relay.verdict(100_000), None);
+    }
+
+    #[test]
+    fn replays_of_a_winner_take_at_most_one_send_in_five_from_new_verdicts() {
+        let mut relay = relay(Limits::default());
+        relay.finalized(&right(2));
+        assert_eq!(order(&mut relay, 0), [0]);
+        for item in 0..10 {
+            relay.finalized(&wrong(1, item));
+        }
+        let mut sent = Vec::new();
+        for step in 1..=13 {
+            relay.hear(&right(2));
+            let (n, _) = relay.verdict(step * REPEAT_MS).unwrap();
+            relay.told(n, step * REPEAT_MS);
+            sent.push(n);
+        }
+        assert_eq!(sent, [0, 1, 2, 3, 4, 0, 5, 6, 7, 8, 0, 9, 10]);
+    }
+
+    #[test]
+    fn a_new_winner_comes_before_the_repeat_of_an_older_one() {
+        let mut relay = relay(Limits::default());
+        relay.finalized(&right(2));
+        assert_eq!(order(&mut relay, 0), [0]);
+        relay.hear(&right(2));
+        relay.finalized(&right(3));
+        assert_eq!(order(&mut relay, 0), [1, 0]);
+    }
+
+    #[test]
+    fn replays_of_a_winner_do_not_hold_back_the_repeat_of_another_verdict() {
+        let mut relay = relay(Limits::default());
+        relay.finalized(&wrong(1, 1));
+        relay.finalized(&right(2));
+        assert_eq!(order(&mut relay, 0), [1, 0]);
+        relay.hear(&right(2));
+        relay.hear(&wrong(1, 1));
+        let (n, _) = relay.verdict(0).unwrap();
+        assert_eq!(n, 1);
+        relay.told(n, 0);
+        relay.hear(&right(2));
+        assert_eq!(order(&mut relay, 1999), [0]);
+    }
+
+    #[test]
+    fn a_state_file_of_the_old_order_loads_and_is_written_the_same() {
+        let waiting = serde_json::to_string(&String::from_utf8(wrong(5, 5)).unwrap()).unwrap();
+        let text = format!(
+            r#"{{"budget":[256.0,0],"told":2,"treasure":"{}","waiting":[{waiting}]}}"#,
+            hunt().treasure
+        );
+        let mut relay = Relay::new(hunt(), answer(), key(0), Limits::default());
+        relay.restore(&serde_json::from_str(&text).unwrap()).unwrap();
+        assert_eq!(relay.save().to_string(), text);
+        relay.finalized(&hunt().seal(&key(0)));
+        for bytes in [wrong(1, 1), right(2), wrong(1, 2), wrong(1, 3), right(3)] {
+            relay.finalized(&bytes);
+        }
+        assert_eq!(order(&mut relay, 0), [4, 1, 2, 3, 0]);
+        assert_eq!(drain(&mut relay, 0), [wrong(5, 5)]);
+    }
+
+    #[test]
+    fn a_restart_before_the_count_reaches_an_early_winner_only_repeats_that_winner() {
+        let claims = [wrong(1, 1), wrong(1, 2), wrong(1, 3), right(2), wrong(1, 4)];
+        let mut old = relay(Limits::default());
+        for bytes in &claims {
+            old.finalized(bytes);
+        }
+        for expected in [3, 0] {
+            let (n, _) = old.verdict(0).unwrap();
+            assert_eq!(n, expected);
+            old.told(n, 0);
+        }
+        let saved = old.save();
+        assert_eq!(saved["told"], 1);
+        assert_eq!(order(&mut old, 0), [1, 2, 4]);
+
+        let mut new = Relay::new(hunt(), answer(), key(0), Limits::default());
+        new.restore(&saved).unwrap();
+        new.finalized(&hunt().seal(&key(0)));
+        for bytes in &claims {
+            new.finalized(bytes);
+        }
+        assert_eq!(order(&mut new, 0), [3, 1, 2, 4, 0]);
+        assert_eq!(new.save()["told"], 5);
+        assert_eq!(new.verdict(100_000), None);
     }
 }

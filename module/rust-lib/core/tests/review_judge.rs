@@ -109,7 +109,6 @@ fn f1_a_bot_that_worked_every_item_cannot_overtake_a_claim_it_saw_in_the_mempool
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn f2_claims_that_took_no_work_cannot_hold_back_the_verdict_of_the_winner() {
     let answer = answer(7, "5a");
     let mut relay = judge(&answer);

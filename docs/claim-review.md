@@ -9,7 +9,7 @@ No way was found to win without the item's key, to forge a winning verdict, or t
 
 ## State
 
-Findings 1 and 3 are fixed here, and 10 by 7a1260c on `master`. The others are open.
+Findings 1, 3 and 4 are fixed here, and 10 by 7a1260c on `master`. The others are open.
 
 - `module/`, `tools/claim.py` and `tools/publish.sh` changed. `game/hunt.json` needs no new signature, but claims and
   verdicts have a new form: the old and new game and judge do not understand each other. Ship them together **with a new
@@ -34,7 +34,7 @@ Each test asserts the safe behaviour. Those of open findings are marked ignored 
     cargo test --offline --no-fail-fast
     cargo test --offline --no-fail-fast -- --ignored
 
-On 2026-12-25 the normal run passed, with the seven tests of findings 1 and 3, and the eleven others failed. A fix
+On 2026-12-25 the normal run passed, with the eight tests of findings 1, 3 and 4, and the ten others failed. A fix
 should remove the `ignore` line of its test.
 
 ## Findings, worst first
@@ -89,15 +89,35 @@ and `publish.sh` keeps the organiser key.
 - Fixed: `hunt.treasure` is in the claim's signature, the verdict and the name of the payments file, and `publish.sh`
   makes a new secret each time, keeping the old one and its answer if the publish fails.
 
-### 4. High: claims that took no work delay the winner's verdict
+### 4. Fixed, was high: claims that took no work delayed the winner's verdict
 
-Any Ed25519 key passes as an item key, and verdicts are sent one at a time in board order. With N junk claims ahead,
-the winner waits for N verdicts. The cost to the attacker is only the fee of each.
+Any Ed25519 key passes as an item key, and verdicts were sent one at a time in board order. With N junk claims ahead,
+the winner waited for N verdicts. The cost to the attacker is only the fee of each.
 
 - Test: `f2_claims_that_took_no_work_cannot_hold_back_the_verdict_of_the_winner`
-- Proposed, not built: in `relay.rs` send a winning verdict before any other, which needs a set of told entries in
-  place of the count; this is the main fix. Also have the organiser work all 217 items once (about 40 minutes) and
-  drop claims with other keys, which removes the free junk but not junk from someone who worked the items.
+- Fixed: `relay.rs` sends new winning verdicts first, then repeats of winning ones, then new other verdicts, then
+  repeats of those. Winning and other repeats each have their own pause of 2 s, so asking again and again for a
+  winning verdict does not hold back repeats of others. While new other verdicts wait, a repeat of a winning one goes
+  ahead of them at most once in five sends, so such asking slows them by at most a quarter. The state file is unchanged: it counts the
+  verdicts sent without a gap, so after a restart a winning verdict sent ahead of that count is sent once more.
+- Still possible, once the winning claim is final and read:
+  - The one send in flight goes first: up to 30 s if `logosctl` hangs, and 5 s more if it fails.
+  - New verdicts of earlier winners go first, one send each. Their number has no limit, but each needs the worked result
+    of the treasure item and a fee. With `interim`, the organiser pays the fee for claims that arrive by messaging,
+    outside the post budget, up to `limits.finders` (1,024).
+  - A lost winning verdict is repeated after all new winning ones, later winners too, and after the winning repeats
+    already waiting, one every 2 s at most. Anyone can ask for those, but only one per winner waits at a time, so
+    with 1,024 winners it can wait 34 minutes, and longer while new verdicts wait.
+  - The judge handles messages in the order they arrive, so up to 1,024 waiting claim messages, junk too, are checked
+    before it sees that a send has ended.
+- Still possible, before that: every inscription up to the last final block is read and checked before any verdict is
+  sent, without a limit on their number. A restart reads again from `from_slot`, and so does a failed read of the first
+  scan. Junk on the chain makes this longer, by a check for each and not by a send. With `interim`, a winning claim
+  from messaging also waits for the posts not yet mined (one by default).
+- Junk still delays the verdicts of honest wrong claims, one send each. Their repeats also wait behind repeats of
+  junk, which anyone can ask for without a fee: 2 s for each junk entry, as before this change.
+- Not built, for the user to decide: the organiser works all 217 items once (about 40 minutes) and the judge drops
+  claims with other keys. This removes the free junk, but not junk from someone who worked the items.
 
 ### 5. Medium: a short fork or a slow wallet makes the game forget a claim that can still be mined, then pay again
 
