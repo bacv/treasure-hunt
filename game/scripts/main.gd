@@ -38,6 +38,8 @@ func _ready() -> void:
 	Look.mode = argument("look", "baked")
 	look = Look.new()
 	add_child(look)
+	look.woods = Woods.new(look.site)
+	look.add_child(look.woods)
 	hunt = Hunt.new()
 	add_child(hunt)
 	look.world = hunt.world

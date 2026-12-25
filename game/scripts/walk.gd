@@ -52,6 +52,8 @@ func flood(seeds: Array, rise: float) -> Dictionary:
 		head += 1
 		for step: Vector3 in [Vector3(CELL, 0, 0), Vector3(-CELL, 0, 0), Vector3(0, 0, CELL), Vector3(0, 0, -CELL)]:
 			var n := p + step
+			if main.look.deep(n) > 0.001:
+				continue
 			var tops := [p.y + 0.4]
 			if rise > 0.4:
 				tops.append(p.y + rise)

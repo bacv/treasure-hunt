@@ -44,7 +44,7 @@ func _ready() -> void:
 	voice = Voice.new()
 	add_child(voice)
 	map = NavigationServer3D.map_create()
-	NavigationServer3D.map_set_cell_size(map, 0.1)
+	NavigationServer3D.map_set_cell_size(map, 0.15)
 	NavigationServer3D.map_set_cell_height(map, 0.05)
 	NavigationServer3D.map_set_active(map, true)
 	region = NavigationServer3D.region_create()

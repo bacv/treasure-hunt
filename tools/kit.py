@@ -26,9 +26,12 @@ class Kit:
     def __init__(self, seed):
         self.parts = defaultdict(Part)
         self.r = random.Random(seed)
+        self.mute = False
         self.leafy = random.Random(seed + 9)
 
     def face(self, group, pts, uvs, mat, tint=1.0):
+        if self.mute:
+            return
         p = self.parts[group]
         i = len(p.v)
         p.v.extend(tuple(q) for q in pts)

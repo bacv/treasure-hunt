@@ -52,7 +52,8 @@ void fragment() {
 	}
 	float beyond = depth > 0.0 ? max(far - reach, 0.0) : 60.0;
 	float haze = 1.0 - exp(-min(beyond, 400.0) * 0.0024);
-	light += through * haze * (vec3(0.50, 0.62, 0.72) + sun_color * 0.04 * forward);
+	float shade = max(canopy(eye), depth > 0.0 ? canopy(hit) * smoothstep(9.0, 24.0, far) * (1.0 - smoothstep(10.0, 26.0, hit.y)) : 0.0);
+	light += through * haze * mix(vec3(0.50, 0.62, 0.72) + sun_color * 0.04 * forward, vec3(0.045, 0.075, 0.066), shade);
 	through *= 1.0 - haze;
 	ALBEDO = light;
 	ALPHA = 1.0 - through;

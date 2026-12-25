@@ -60,6 +60,12 @@ func run() -> void:
 		main.hud.menu.visible = true
 		await frames(10)
 		get_viewport().get_texture().get_image().save_png("%s/menu.png" % dir)
+	views["edge"] = [Vector3(-20, 2.0, 24.0), Vector3(-60, 3.5, 42.0), Vector3(-25, 0.0, 27.0), 1.0]
+	views["forest"] = [Vector3(-66, 1.8, 44.0), Vector3(-92, 4.0, 30.0), Vector3(-70, main.look.woods.height(-70, -42), 42.0), 1.0]
+	views["creek"] = [Vector3(-46, 1.2, 28.0), Vector3(-30, -0.4, 27.0), Vector3(-39, 0.0, 24.5), 0.6]
+	views["chill"] = [Vector3(5.5, 2.0, 17.6), Vector3(14, 0.8, 23.5), Vector3(10.2, 0.0, 20.8), 1.0]
+	views["tent"] = [Vector3(-35.0, 2.0, -78.0), Vector3(-29.5, 0.6, -84.5), Vector3(-34, 0.0, -80.9), 1.0]
+	views["back"] = [Vector3(-60, 2.2, 30.0), Vector3(-20, 3.0, 8.0), Vector3(-54, main.look.woods.height(-54, -28.5), 28.5), 0.0]
 	for thing: Dictionary in main.hunt.things:
 		if thing.type == "hint":
 			var middle: Vector3 = (thing.low + thing.high) / 2.0

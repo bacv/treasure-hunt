@@ -167,3 +167,19 @@ for i in range(4):
 t = seconds(0.35)
 save("throw", band(noise(0.35), 300, 1800) * np.exp(-((t - 0.12) / 0.07) ** 2), 0.3)
 save("pick", band(noise(0.35), 1200, 5200) * (np.exp(-t * 40) + 0.5 * np.exp(-((t - 0.12) / 0.02) ** 2)), 0.35)
+
+n = 9
+crackle = np.zeros(n * SR)
+for _ in range(150):
+    i = int(rng.uniform(0, n - 0.1) * SR)
+    c = band(noise(0.03), 900, 9000) * np.exp(-seconds(0.03) * rng.uniform(150, 500)) * rng.exponential(0.5)
+    crackle[i:i + len(c)] += c
+save("fire", loop(crackle + low(noise(n), 260) * 0.8 * (0.7 + 0.3 * slow(n, 0.8))), 0.6, True)
+n = 11
+stream = band(noise(n), 350, 2600) * (0.55 + 0.45 * slow(n, 1.2))
+for _ in range(420):
+    i = int(rng.uniform(0, n - 0.12) * SR)
+    t = seconds(rng.uniform(0.03, 0.10))
+    f = rng.uniform(380, 1500)
+    stream[i:i + len(t)] += np.sin(2 * np.pi * np.cumsum(f * (1 + t * 6)) / SR) * np.sin(np.pi * t / t[-1]) * rng.uniform(0.1, 0.6) * 0.5
+save("creek", loop(stream), 0.45, True)

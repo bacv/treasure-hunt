@@ -19,9 +19,25 @@ Install these in Basecamp, then open Glassworks and press Play. The game opens i
 | Space | jump, climb |
 | E | inspect |
 | F | hand lamp |
+| Q | pick up a stone |
+| Left click | throw it. Windows break |
 | Tab | notebook |
 | T | talk to everyone |
 | Esc | menu: name, posting, quality, old console look |
+
+## Play with your AI agent
+
+Your agent can join as a player of its own. It walks beside you, reads notes, inspects things, throws stones and talks. You
+hear it speak, its words are in the chat, and you answer with T. Other players see and hear it too, marked "(agent)".
+
+1. In the menu, switch on "Let my AI agent join me (MCP)".
+2. Press "Copy command" and run it where your agent runs. For Claude Code it looks like this:
+   `claude mcp add --transport http glassworks http://127.0.0.1:7717/mcp --header "Authorization: Bearer <key>"`
+   Any agent that can use an MCP server over HTTP works with the same address and header.
+3. Tell your agent: "Join me in Glassworks and help me find the treasure."
+
+The server listens on this computer only and needs the key. The voice is `say` on macOS and `espeak-ng` on Linux, if it is
+installed. Without it the agent mumbles, and you read its words in the chat.
 
 ## Build
 
@@ -58,5 +74,6 @@ After changing rooms, run `godot --headless --path game --fixed-fps 60 -- --run=
 | `cargo test` in `module/rust-lib/core` | messages, work, claims |
 | `tools/meet.sh test` | two games together, without Logos |
 | `tools/meet.sh solve` | reads the clues, finds the treasure, gets the verdict. Needs the secret of the hunt |
+| `tools/agent.sh` | plays through MCP as an agent, and checks that a second player sees it |
 | `tools/net.sh` | two games together over two Logos hosts |
 | `tools/basecamp.sh test` | the app in Basecamp |

@@ -55,6 +55,10 @@ void fragment() {
 	baked_sun = texture(sun_map, UV2).r;
 	shine = g * fresnel * 6.0;
 	vec3 indirect = texture(indirect_map, UV2).rgb;
+	if (indoors < 0.5) {
+		indirect = under_trees(indirect, world);
+		baked_sun *= mix(1.0, sunbeam(world), canopy(world));
+	}
 	ALBEDO = albedo;
 	EMISSION = albedo * indirect + mirrored * fresnel * g * 3.0;
 	if (all(greaterThan(world, focus_low)) && all(lessThan(world, focus_high))) {

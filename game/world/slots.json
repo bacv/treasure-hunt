@@ -113,15 +113,21 @@
     "blue",
     "board",
     "brick",
+    "burlap",
     "cement",
     "concrete",
     "corrugated",
+    "crate",
     "dark",
+    "glass",
+    "moss",
     "paint",
     "rust",
     "steel",
+    "teal",
     "timber",
-    "wood"
+    "wood",
+    "yellow"
    ],
    "lit": true,
    "room": null

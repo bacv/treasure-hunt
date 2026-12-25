@@ -11,14 +11,14 @@ func run() -> void:
 	var mesh := NavigationMesh.new()
 	mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	mesh.geometry_collision_mask = 1
-	mesh.cell_size = 0.1
+	mesh.cell_size = 0.15
 	mesh.cell_height = 0.05
 	mesh.agent_radius = 0.3
 	mesh.agent_height = 1.7
 	mesh.agent_max_climb = 0.3
 	mesh.agent_max_slope = 45.0
 	mesh.region_min_size = 40.0
-	mesh.filter_baking_aabb = AABB(Vector3(-45, -1, -100), Vector3(150, 5, 140))
+	mesh.filter_baking_aabb = AABB(Vector3(-92, -3, -146), Vector3(256, 7, 232))
 	var source := NavigationMeshSourceGeometryData3D.new()
 	var begun := Time.get_ticks_msec()
 	NavigationServer3D.parse_source_geometry_data(mesh, source, main.look)
