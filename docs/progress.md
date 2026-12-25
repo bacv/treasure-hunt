@@ -32,7 +32,7 @@ Work is on branch `world`, in the worktree `~/code/logos/treasure-hunt-world`. I
 - `. ~/.local/opt/th-tools/env.sh` puts Blender and Godot on the path on this machine.
 - `tools/build.sh all` makes textures, geometry and light. `SIZE` and `SPP` set the quality.
 - `tools/publish.sh` chooses the treasure and signs the hunt. Its secrets are in `.work/`, which is not in git: keep
-  `.work/secret` and `.work/organiser`, or nobody can prove who runs the hunt.
+  `.work/secret` and `.work/organiser` (or set `HUNT_KEYS` to a directory outside the repo), or nobody can prove who runs the hunt.
 - `tools/meet.sh` starts two players locally. `tools/shoot.sh baked <views>` takes pictures.
 
 ## How the game runs in Basecamp
