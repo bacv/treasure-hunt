@@ -172,6 +172,8 @@ func leave(id: String) -> void:
 func _process(delta: float) -> void:
 	clock += delta
 	for id: String in people.keys():
+		if not people.has(id):
+			continue
 		var one: Dictionary = people[id]
 		one.quiet += delta
 		if one.quiet > SILENCE:

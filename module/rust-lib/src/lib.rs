@@ -41,7 +41,8 @@ fn command(dir: &Path) -> Command {
         .arg("--main-pack")
         .arg(dir.join("game.pck"))
         .env_remove("LD_LIBRARY_PATH")
-        .env_remove("LD_PRELOAD");
+        .env_remove("LD_PRELOAD")
+        .env("GLASSWORKS_MOUTH", dir.join("voice"));
     if let Some(path) = std::env::var_os("GLASSWORKS_LIBRARY_PATH") {
         command.env("LD_LIBRARY_PATH", path);
     }

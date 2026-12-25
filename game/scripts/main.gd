@@ -77,7 +77,9 @@ func _ready() -> void:
 	hud.said.connect(on_said)
 	crew = Crew.new()
 	add_child(crew)
-	crew.joined.connect(func(who: String) -> void: hud.add_line("", "%s is in the factory" % who))
+	crew.joined.connect(func(who: String) -> void:
+		Mouth.wake(self)
+		hud.add_line("", "%s is in the factory" % who))
 	crew.departed.connect(func(who: String) -> void: hud.add_line("", "%s left" % who))
 	if argument("port"):
 		link = Link.new(argument("port").to_int())

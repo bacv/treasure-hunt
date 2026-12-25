@@ -2,11 +2,14 @@ class_name Voice
 extends Node3D
 
 signal made(stream: AudioStreamWAV)
-signal began(text: String, seconds: float)
+signal began(text: String, seconds: float, from: float, to: float)
 
 const MANY := 3
 const ROOMS := 6
-const WAITING := 4
+const WAITING := 12
+const HEART := 3
+const EMMA := 21
+const GEORGE := 26
 const MUFFLED := 900.0
 const CLEAR := 12000.0
 const MAC := ["Samantha", "Daniel", "Karen", "Moira", "Tessa", "Rishi", "Fred"]
@@ -22,9 +25,12 @@ var busy := false
 var thread: Thread
 var tool := ""
 var spoke := 0
+var made_so_far := 0
 var kind := 0
+var tone := 1.0
+var natural := HEART
+var line := {}
 var pitch := 1.0
-var words := ""
 var look_again := 0.0
 var behind := false
 var echo: AudioEffectReverb
@@ -47,6 +53,8 @@ func choose(who: String) -> void:
 	var number := absi(hash(who))
 	kind = number % MAC.size()
 	pitch = 0.93 + float(number / 7 % 15) * 0.01
+	natural = [HEART, EMMA, GEORGE][number / 105 % 3]
+	tone = 0.97 + float(number / 315 % 7) * 0.01
 
 
 func find() -> String:
@@ -68,24 +76,67 @@ static func plain(text: String) -> String:
 
 
 func say(text: String, aloud := true) -> void:
-	queue.append({"text": text, "aloud": aloud})
-	if queue.size() > WAITING:
+	var parts := sentences(text) if aloud and on and Mouth.ready_to_speak() else PackedStringArray([text])
+	var from := 0
+	for part in parts:
+		var one := {"text": text, "part": part, "from": float(from) / text.length(), "aloud": aloud, "state": "plain"}
+		from += part.length()
+		one.to = float(from) / text.length()
+		if aloud and on and Mouth.ready_to_speak():
+			one.state = "asked"
+			one.path = file()
+			Mouth.one.ask(natural, plain(part), one.path, answered.bind(one))
+		queue.append(one)
+	while queue.size() > WAITING:
 		queue.pop_front()
+	next()
+
+
+static func sentences(text: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	var part := ""
+	for i in text.length():
+		part += text[i]
+		var ends := text[i] in ".!?" and (i + 1 == text.length() or text[i + 1] == " ")
+		if part.length() > 24 and (ends or part.length() > 90 and text[i] in ",;:" or part.length() > 160 and text[i] == " "):
+			out.append(part)
+			part = ""
+	if part:
+		out.append(part)
+	return out
+
+
+func file() -> String:
+	made_so_far += 1
+	return OS.get_user_data_dir().path_join("voice-%d-%d-%d.wav" % [OS.get_process_id(), get_instance_id(), made_so_far])
+
+
+func answered(fine: bool, one: Dictionary) -> void:
+	one.state = "plain"
+	if fine:
+		var stream := AudioStreamWAV.load_from_file(one.path)
+		if stream:
+			one.stream = stream
+			one.state = "made"
 	next()
 
 
 func next() -> void:
 	if busy or queue.is_empty():
 		return
-	var line: Dictionary = queue.pop_front()
-	words = line.text
+	if queue[0].state == "asked":
+		return
+	line = queue.pop_front()
 	busy = true
-	if not on or not line.aloud or plain(words).is_empty() or working >= MANY:
-		rest(clampf(words.length() / 14.0, 0.8, 12.0))
+	if line.state == "made":
+		sing(line.stream, tone)
+		return
+	if not on or not line.aloud or plain(line.part).is_empty() or working >= MANY:
+		rest(clampf(line.part.length() / 14.0, 0.8, 12.0))
 		return
 	working += 1
 	thread = Thread.new()
-	thread.start(make.bind(plain(words), OS.get_user_data_dir().path_join("voice-%d-%d.wav" % [OS.get_process_id(), get_instance_id()])))
+	thread.start(make.bind(plain(line.part), file()))
 
 
 func make(text: String, path: String) -> void:
@@ -112,13 +163,17 @@ func orders(text: String, path: String) -> Array[PackedStringArray]:
 func play(stream: AudioStreamWAV) -> void:
 	thread.wait_to_finish()
 	working -= 1
+	sing(stream, pitch)
+
+
+func sing(stream: AudioStreamWAV, height: float) -> void:
 	spoke += 1
 	speaker.stream = stream
-	speaker.pitch_scale = pitch
+	speaker.pitch_scale = height
 	enter_room()
 	hear_walls()
 	speaker.play()
-	rest(stream.get_length() / pitch)
+	rest(stream.get_length() / height)
 
 
 func enter_room() -> void:
@@ -156,8 +211,8 @@ func fit_echo() -> void:
 
 
 func rest(seconds: float) -> void:
-	began.emit(words, seconds)
-	await get_tree().create_timer(seconds + 0.3).timeout
+	began.emit(line.text, seconds, line.from, line.to)
+	await get_tree().create_timer(seconds + (0.3 if line.to >= 0.999 else 0.05)).timeout
 	busy = false
 	next()
 
