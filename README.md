@@ -8,6 +8,8 @@ shows whether the item is the treasure. You can post the result of every item yo
 
 ## Play
 
+On x86_64 the CPU needs ADX (Intel Broadwell or newer, AMD Zen or newer). A module that `delivery_module` needs crashes without it.
+
 Install these in Basecamp, then open Glassworks and press Play. The game opens in its own window.
 
 - `delivery_module` from the package catalog, with the modules it asks for

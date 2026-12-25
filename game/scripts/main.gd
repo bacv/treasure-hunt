@@ -35,6 +35,7 @@ func argument(key: String, fallback := "") -> String:
 
 func _ready() -> void:
 	bind_keys()
+	DisplayServer.window_set_title("Glassworks")
 	settings = Settings.new(not argument("shots") and not argument("run"))
 	Look.mode = argument("look", "baked")
 	look = Look.new()
