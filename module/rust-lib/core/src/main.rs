@@ -1,5 +1,6 @@
 use ed25519_dalek::SigningKey;
 use glassworks_net::hunt::{self, Answer, Hunt};
+use glassworks_net::post::Post;
 use glassworks_net::wire::{self, PowParams};
 use std::io::Read;
 use std::time::Instant;
@@ -11,13 +12,19 @@ const USAGE: &str = "usage:
   glassworks-cli work <world> <seed> <item> [mem-kib steps]
   glassworks-cli announce <organiser-seed-hex> <world> <seed> <treasure-item> <mem-kib> <steps> [hint]...   (prints the announcement, then the secret answer)
   glassworks-cli claim <player-seed-hex> <world> <seed> <item> <mem-kib> <steps>
-  glassworks-cli judge <organiser-public-hex> <hunt-file> <answer-file>   (claim on stdin)";
+  glassworks-cli judge <organiser-public-hex> <hunt-file> <answer-file>   (claim on stdin)
+  glassworks-cli fund <channel-seed-hex> <wallet-public-hex> <claim-file> <max-fee>   (prints the request for wallet_fund_tx)
+  glassworks-cli sign <channel-seed-hex> <wallet-public-hex> <claim-file>   (reply of wallet_fund_tx on stdin, prints the transaction)";
 
 fn key(hex_seed: &str) -> Result<SigningKey, Failure> {
     let seed: [u8; 32] = hex::decode(hex_seed)?
         .try_into()
         .map_err(|_| "a seed is 32 bytes")?;
     Ok(SigningKey::from_bytes(&seed))
+}
+
+fn claim_text(path: &str) -> Result<String, Failure> {
+    Ok(std::fs::read_to_string(path)?.trim().to_owned())
 }
 
 fn solve(world: &str, seed: &str, item: &str, pow: &PowParams) -> Result<[u8; 32], Failure> {
@@ -97,6 +104,16 @@ fn main() -> Result<(), Failure> {
                 },
                 verdict.player
             );
+        }
+        ["fund", seed, wallet, claim, max] => {
+            let post = Post::new(claim_text(claim)?.as_bytes(), key(seed)?.to_bytes(), wallet);
+            eprintln!("channel {}", post.channel());
+            println!("{}", post.fund_request(max.parse()?));
+        }
+        ["sign", seed, wallet, claim] => {
+            let post = Post::new(claim_text(claim)?.as_bytes(), key(seed)?.to_bytes(), wallet);
+            let funded = serde_json::from_reader(std::io::stdin())?;
+            println!("{}", post.sign(&funded)?);
         }
         _ => return Err(USAGE.into()),
     }

@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-24 23:00 EST. Deadline 2026-12-25 05:58 EST.
+Updated 2026-12-24 23:55 EST. Deadline 2026-12-25 05:58 EST.
 
 Work is on `master`. `world` is the same commit.
 
@@ -18,7 +18,8 @@ Work is on `master`. `world` is the same commit.
 ## Doing
 - Rule from the user: the player chooses what to claim, because claims cost gas. The answer comes only after the claim. Done
   in the game and the Rust core.
-- Decision of the user: every player posts and pays through `blockchain_module`. Design in `docs/design.md`, not built yet.
+- Decision of the user: every player posts and pays through `blockchain_module`. A claim was
+  posted that way on a local chain from a script. The game does not do it yet. Design in `docs/design.md`.
   The relay of k-op2 is no longer needed for posting; its reading and judging side is.
 - k-fb1: frame times with the forest on an Intel HD 4600.
 

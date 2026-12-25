@@ -134,7 +134,12 @@ def lightmaps():
         a, b = (w // 2, h // 2) if name != "ground" else (SIZE // 2, SIZE // 2)
         portals(part)
         light(True, False)
+        crown = bpy.data.objects.get("crown_leaf")
+        if crown and not part["room"]:
+            crown.visible_shadow = False
         d = bake(ob, "DIFFUSE", w, h, max(12, SPP // 8), 0, pass_filter={"DIRECT"})
+        if crown:
+            crown.visible_shadow = True
         i = bake(ob, "DIFFUSE", a, b, SPP, 0, pass_filter={"INDIRECT"})
         light(False, True)
         k = bake(ob, "DIFFUSE", a, b, SPP, 0, pass_filter={"DIRECT", "INDIRECT"})
@@ -208,7 +213,7 @@ def volume():
                     u, w = (sum(uv[i].uv[a] for i in q.loops) / 3 for a in (0, 1))
                     tr.append(PANE[int(w * 4) % 4, int(u * 4) % 4])
                 else:
-                    tr.append({"leaves": .45, "ivy": .5}.get(mt, .85))
+                    tr.append({"leaves": .45, "spray": .45, "strands": .6, "ivy": .5}.get(mt, .85))
         return BVHTree.FromPolygons(v, t, all_triangles=True), tr
 
     im = next(m for m in bpy.data.materials if m.name == "panes").node_tree.nodes["Image Texture"].image
@@ -218,7 +223,7 @@ def volume():
     PANE = np.array([[float((1 - a[j * c:(j + 1) * c, i * c:(i + 1) * c, 3]).mean()) for i in range(4)] for j in range(4)])
     print("pane transmission", PANE.round(2).tolist())
     solid, _ = tree([q["group"] for q in layout])
-    thin, trans = tree([o.name for o in bpy.data.objects if o.type == "MESH" and o.name.endswith(("_glass", "_leaf"))])
+    thin, trans = tree([o.name for o in bpy.data.objects if o.type == "MESH" and o.name.endswith(("_glass", "_leaf")) and o.name != "crown_leaf"])
     back = -SUN_DIR
     nx, ny, nz = (d * FINE for d in DIM)
     out = np.zeros((nz, ny, nx), "f")

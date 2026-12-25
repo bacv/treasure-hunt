@@ -26,10 +26,40 @@ float canopy(vec3 p) {
 	return smoothstep(0.0, 15.0, beyond_site(p));
 }
 
+global uniform sampler2D crown_map : repeat_disable, filter_linear;
+global uniform sampler2D dapple_map : repeat_enable, filter_linear_mipmap;
+global uniform vec4 crown_area;
+
+vec2 along_sun(vec3 p) {
+	return p.xz + vec2(0.692, -1.423) * p.y;
+}
+
+float crown_cover(vec3 p) {
+	vec2 u = (along_sun(p) - crown_area.xy) / crown_area.zw;
+	vec2 c = texture(crown_map, u).rg;
+	return c.r * step(p.y, c.g * 24.0) * step(max(abs(u.x - 0.5), abs(u.y - 0.5)), 0.5);
+}
+
+float dapple(vec3 p) {
+	vec2 q = along_sun(p);
+	float gust = 0.6 + 0.4 * sin(time_of_play * 0.37 + q.x * 0.05);
+	vec2 high = vec2(sin(time_of_play * 0.9 + q.y * 0.31), cos(time_of_play * 0.7 + q.x * 0.27)) * 0.055 * gust;
+	vec2 low = vec2(sin(time_of_play * 1.7 + q.x * 0.9), sin(time_of_play * 1.3 + q.y * 1.1)) * 0.022 * gust;
+	float clump = textureLod(dapple_map, (q + high * 2.0) * 0.055, 4.5).r;
+	float near = texture(dapple_map, (q + high) * 0.25).r;
+	float far = texture(dapple_map, (q.yx * vec2(1.0, -1.0) + low) * 0.29 + 0.37).g;
+	return near * far * smoothstep(0.42, 0.78, clump);
+}
+
+float leaf_light(vec3 p) {
+	float cover = max(crown_cover(p), canopy(p) * (1.0 - smoothstep(13.0, 24.0, p.y)));
+	return cover > 0.0 ? mix(1.0, dapple(p), cover) : 1.0;
+}
+
 float sunbeam(vec3 p) {
-	vec2 q = p.xz + vec2(-0.69, 1.42) * p.y;
+	vec2 q = along_sun(p);
 	float gap = forest_noise(q * 0.31) * 0.65 + forest_noise(q * 0.9 + 7.0) * 0.35;
-	return smoothstep(0.66, 0.78, gap);
+	return smoothstep(0.58, 0.74, gap);
 }
 
 vec3 volume_uv(vec3 p) {
