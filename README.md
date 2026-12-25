@@ -2,8 +2,8 @@
 
 A treasure hunt for several players in an abandoned glass factory. It runs from Logos Basecamp on Linux and macOS.
 
-Somewhere in the building is one item that holds the treasure. Notes, graffiti and scrawls on the walls say which one it
-is not. To check an item you inspect it, and your computer works on it with one core for a few seconds. Only that work
+Somewhere in the building is one item that holds the treasure. A few of the notes, graffiti and scrawls on the
+walls describe it, the others are only scribbles. To check an item you inspect it, and your computer works on it with one core for a few seconds. Only that work
 shows whether the item is the treasure. You can post the result of every item you worked on, or of none.
 
 ## Play
@@ -57,5 +57,6 @@ After changing rooms, run `godot --headless --path game --fixed-fps 60 -- --run=
 | `godot --path game -- --run=hands` | plays with real key presses and mouse moves, needs a display |
 | `cargo test` in `module/rust-lib/core` | messages, work, claims |
 | `tools/meet.sh test` | two games together, without Logos |
+| `tools/meet.sh solve` | reads the clues, finds the treasure, gets the verdict. Needs the secret of the hunt |
 | `tools/net.sh` | two games together over two Logos hosts |
 | `tools/basecamp.sh test` | the app in Basecamp |

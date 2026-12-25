@@ -259,7 +259,9 @@ func look_for_items() -> void:
 
 func seen(eye: Vector3, item: Dictionary) -> bool:
 	var middle: Vector3 = (item.low + item.high) / 2.0
+	if item.has("out") and (eye - middle).dot(item.out) < 0.05:
+		return false
 	var hit := cast(eye, middle)
 	if hit.is_empty():
 		return true
-	return AABB(item.low, item.high - item.low).grow(0.25).has_point(hit.position)
+	return AABB(item.low, item.high - item.low).grow(0.25 if item.type == "hint" else 0.07).has_point(hit.position)

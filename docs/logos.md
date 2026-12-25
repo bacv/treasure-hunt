@@ -130,7 +130,7 @@ The game polls `snapshot()`. Events can replace polling later.
 
 ## Integration
 - One module, `treasure_hunt`. `core/src/session.rs` connects the game to the network, saves finished work and posts all claims or none. `core/src/game.rs` starts the game.
-- Differences from the design above: a `move` carries a path of up to 16 samples `[x, y, z, yaw, state, speed]`, 0.2 s apart, sent every 1.4 s. The organiser signs `verdict {world,player,key,found,place}` on the topic `board-<world>`.
+- Differences from the design above: a `move` carries a path of up to 16 samples `[x, y, z, yaw, state, speed]`, 0.2 s apart, sent every 1.4 s. The organiser signs `verdict {world,player,key,found,place}` on the topic `board-<world>`. `place` counts the claims with the same `found`, so the first finder of the treasure has place 1.
 - The module lists `delivery_module` 0.4.2 in `dependencies`. Basecamp needs it and its RLN modules installed. They are in the public catalog.
 - The delivery config is `logos.dev`, or the file named in `GLASSWORKS_DELIVERY_CONFIG`.
 - `tools/net.sh` tests two hosts on a private two-node cluster. `tools/meet.sh test` tests the same without Logos.

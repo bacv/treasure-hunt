@@ -38,17 +38,18 @@ fn main() -> Result<(), Failure> {
         bus.lock().unwrap().push(Arc::clone(&session));
         let (bus, judge, hunt) = (Arc::clone(&bus), judge.clone(), hunt.clone());
         std::thread::spawn(move || {
-            let mut place = 0;
+            let mut places = [0, 0];
             for packet in packets {
                 let mut out = vec![packet];
                 if let Some((key, claim)) = judge.as_ref().zip(hunt.judge(&out[0].bytes)) {
-                    place += 1;
+                    let place = &mut places[usize::from(claim.found)];
+                    *place += 1;
                     let body = Body::Verdict {
                         world: hunt.world.clone(),
                         player: claim.player,
                         key: claim.key,
                         found: claim.found,
-                        place,
+                        place: *place,
                     };
                     out.push(session::Packet {
                         topic: wire::topic(&hunt.world, "board"),

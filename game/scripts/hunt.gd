@@ -81,6 +81,8 @@ func add_spot(spot: Dictionary, text: String) -> void:
 	var middle := at + (Vector3(0, 1.2, 0) if outdoor else Vector3.ZERO)
 	var thing := {"id": spot.id, "type": "hint", "low": middle - Vector3(0.5, 0.4, 0.5), "high": middle + Vector3(0.5, 0.4, 0.5),
 		"name": {"note": "Pinned note", "graffiti": "Graffiti", "tag": "Scrawl"}[spot.kind], "text": text, "room": world.rooms[spot.room].name}
+	if not outdoor:
+		thing.out = holder.basis.z.round()
 	things.append(thing)
 	by_id[spot.id] = thing
 

@@ -13,6 +13,8 @@ var hud: Hud
 var grade: ShaderMaterial
 var opened := {}
 var crew: Crew
+var reveal: Reveal
+var crowned := ""
 var settings: Settings
 var quality: Quality
 var since_told := 0.0
@@ -74,7 +76,7 @@ func _ready() -> void:
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve"]:
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
 		node.main = self
 		add_child(node)
@@ -159,9 +161,17 @@ func on_asked(thing: Dictionary) -> void:
 
 func on_worked(thing: Dictionary, treasure: bool) -> void:
 	if treasure:
-		hud.announce("This is it. The treasure of the glassworks.")
+		show_treasure(thing, true)
+		hud.crown("The heart of the glassworks", "You found the treasure.")
 	else:
 		hud.announce("%s: worked, and empty." % thing.name)
+
+
+func show_treasure(thing: Dictionary, fresh: bool) -> void:
+	if reveal:
+		return
+	reveal = Reveal.new(thing, fresh)
+	add_child(reveal)
 
 
 func on_said(text: String) -> void:
@@ -174,6 +184,9 @@ func on_message(message: Dictionary) -> void:
 	match message.get("t"):
 		"welcome":
 			hunt.hear(message)
+			for id: String in hunt.results:
+				if hunt.results[id]:
+					show_treasure(hunt.by_id[id], false)
 			hud.posting.set_pressed_no_signal(bool(message.post_all))
 			hud.called.text = message.name
 			hud.network.text = network(message.link)
@@ -183,7 +196,9 @@ func on_message(message: Dictionary) -> void:
 			hunt.hear(message)
 		"verdict":
 			if message.found:
-				hud.announce("%s found the treasure" % message.who if message.place != 1 else "%s found the treasure first" % message.who)
+				var who: String = "You" if message.mine else String(message.who).left(24)
+				crowned = "%s found the treasure%s" % [who, " first" if message.place == 1 else ", as number %d" % message.place]
+				hud.crown("The heart of the glassworks", crowned + ".")
 			elif message.mine:
 				hud.add_line("", "Your claim no. %d is on the channel. Not the treasure." % message.place)
 		"chat":
