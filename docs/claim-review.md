@@ -26,7 +26,7 @@ Pass: a paid claim is reported final, and only one payment is made. If 1 fails, 
 claim that is on the chain is reported "not sent" shortly after finality ("the money was used for something else"),
 because its money is spent. Nothing is paid again by itself, but a player who claims again pays twice.
 
-## Unrun on `k-op1/claim-forget`, check before merging
+## Unrun, check before merging
 
 State at d5e430b on 2026-12-25. The core tests pass on this machine. Not run:
 
@@ -66,11 +66,11 @@ who inscribes to it first owns the channel, and the victim's transaction becomes
 - Fixed: a claim counts as on chain only while the channel's last message is its own inscription, and as final when
   that slot is final. A channel taken by another is paid for again, once that is final and our money is still unspent.
   If the new payment cannot be made, the claim goes back to "worked".
-- Fixed on `k-op1/claim-squat`: a channel made in front of ours with the keys `[theirs, ours]` counted as free, so the
+- Fixed: a channel made in front of ours with the keys `[theirs, ours]` counted as free, so the
   refused transaction was sent for ever and every later claim waited behind it. A channel without an inscription is now
   free only when our key is its only key. Tests: `tests/review_channel.rs`. The node's rule that only the first key may
   inscribe is read from source 445493b and not run.
-- Fixed on `k-op1/claim-reconfig`: an owner who reconfigured the channel moved `tip_slot` each time, so it was never
+- Fixed: an owner who reconfigured the channel moved `tip_slot` each time, so it was never
   final and the claim was never paid again. The payer now saves the chain slot where it first saw the channel taken and
   waits for that or for `tip_slot`, whichever is earlier. Left over: if a fork removes the take and it is mined again
   between two looks at the channel, or while the game is closed, the claim can be paid again before the take is final,
@@ -112,7 +112,7 @@ and `publish.sh` keeps the organiser key.
 - Fixed: `hunt.treasure` is in the claim's signature, the verdict and the name of the payments file, and `publish.sh`
   makes a new secret each time, keeping the old one and its answer if the publish fails.
 
-### Found by the second review, fixed on `k-op1/claim-queue`
+### Found by the second review, fixed
 
 A claim waiting for the change of an earlier payment was only in memory. After a restart it was back to "worked", with no
 payment and no message. Waiting claims are now saved beside the payments file and paid after a restart. Test:
@@ -150,7 +150,7 @@ the winner waited for N verdicts. The cost to the attacker is only the fee of ea
 
 ### 5. Medium: a short fork or a slow wallet makes the game forget a claim that can still be mined, then pay again
 
-Fixed on `k-op1/claim-forget`: a claim is now handed back only when its money has been missing for 12 steps and a block
+Fixed: a claim is now handed back only when its money has been missing for 12 steps and a block
 later than the first miss is final. So "not sent" comes about one finality later than before, and claims queued behind it
 wait as long. Still possible: a wallet that leaves the money out of its list for longer than that.
 
@@ -164,7 +164,7 @@ be mined. The steps are not time: every queued claim adds one, so 36 s can shrin
 
 ### 6. Medium: two saves at once can leave a broken progress file, which is then read as empty
 
-Fixed on `k-op1/save-race`: saves of one session take turns, so an older state cannot overwrite a newer one either. Still
+Fixed: saves of one session take turns, so an older state cannot overwrite a newer one either. Still
 open: a file that does not parse is read as empty progress without a message.
 
 All threads write the same temporary file without a lock. A file that does not parse becomes empty progress without a
