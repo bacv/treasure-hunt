@@ -19,11 +19,13 @@ Work is on `master`. `world` is the same commit.
   a row of panes where the room is bright, not the real windows.
 
 ## Doing
-- Milestone 4: final packages and report. Frame times with the new trees on an Intel HD 4600.
+- Milestone 4: `reports/milestone-4.md`. Packages exist for linux-arm64 only. Frame times with the new trees are missing.
 - A larger factory (two more halls, roofs, doorways) is being built on a branch.
 
 ## Next
-- The game and the judge in one run with the newest claim format, on a local chain.
+- The game and the judge in one run with the newest claim format, on a local chain. The claim fixes were merged before
+  this, so use test money only.
+- A second review of how the judge counts sent verdicts (`8986e5b`).
 - Open findings in `docs/claim-review.md`, and the user's decision about a prize.
 
 ## Blockers and limits
