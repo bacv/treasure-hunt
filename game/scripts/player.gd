@@ -249,7 +249,7 @@ func slip_past(direction: Vector3, delta: float) -> void:
 	if direction.length() < 0.5:
 		return
 	var ahead := direction.normalized()
-	if not test_move(global_transform, ahead * 0.1):
+	if not test_move(global_transform, ahead * 0.1) or not test_move(global_transform.translated(Vector3(0, 0.1, 0)), ahead * 0.1):
 		return
 	var side := ahead.cross(Vector3.UP)
 	var here := global_transform.translated(-ahead * 0.06 + Vector3(0, 0.03, 0))
