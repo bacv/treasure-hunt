@@ -389,7 +389,7 @@ func busy() -> bool:
 	return menu.visible or notebook.visible or entry.visible
 
 
-func turn_compass(yaw: float) -> void:
+func turn_compass(yaw: float, place: String) -> void:
 	var names := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 	var at := roundi(fposmod(-rad_to_deg(yaw), 360.0) / 45.0)
-	compass.text = "%s   ·   [%s]   ·   %s" % [names[(at + 7) % 8], names[at % 8], names[(at + 1) % 8]]
+	compass.text = "%s   ·   [%s]   ·   %s\n%s" % [names[(at + 7) % 8], names[at % 8], names[(at + 1) % 8], place.left(1).to_upper() + place.substr(1)]

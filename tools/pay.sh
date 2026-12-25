@@ -21,7 +21,7 @@ tools/chain.sh start
 ctl install --dir "$PACKAGES" -y > "$CHAIN/install"
 ctl module load treasure_hunt
 ctl call treasure_hunt launch
-for _ in $(seq "${WAIT:-240}"); do
+for _ in $(seq "${WAIT:-800}"); do
   [[ $(ctl call treasure_hunt status) == *'closed'* ]] && break
   sleep 1
 done

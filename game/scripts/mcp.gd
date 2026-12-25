@@ -259,19 +259,7 @@ func run(called: String, a: Dictionary) -> Dictionary:
 
 
 func room_of(p: Vector3) -> String:
-	var yard := "Yard"
-	for room: Dictionary in main.hunt.world.rooms:
-		var r: Array = room.rect
-		if p.x * 10 >= r[0] and p.x * 10 <= r[2] and p.z * 10 >= r[1] and p.z * 10 <= r[3]:
-			if not room.outdoor:
-				return room.name
-	if main.look.deep(p) > 0.05:
-		return "forest"
-	if p.distance_to(Vector3(12, 0, 22)) < 7.0:
-		return "workers' resting place by the creek"
-	if p.distance_to(Vector3(-30.5, 0, -84)) < 9.0:
-		return "camp with the tent"
-	return yard if p.z > 10.0 and p.z < 21.0 and p.x < 36.0 else "meadow round the factory"
+	return main.place_at(p)
 
 
 func facing(d: Vector3) -> String:

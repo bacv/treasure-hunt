@@ -8,6 +8,7 @@ const GRAVITY := 14.0
 const REACH := 1.7
 const STEP := 0.34
 const SHOULDER := 0.45
+const LADDER_TOP := AABB(Vector3(-18.4, 3.2, 5.6), Vector3(1.2, 0.7, 1.0))
 const BEHIND := 3.3
 const LADDER := AABB(Vector3(-17.75, -0.2, 5.75), Vector3(0.95, 4.2, 0.75))
 
@@ -39,6 +40,8 @@ var turning := 1.0
 var edge := Rect2(-1000, -1000, 2000, 2000)
 var trail: Array[Vector3] = []
 var wedged := 0.0
+var descending := false
+var tried := {}
 var post := Vector3.ZERO
 var rescued := 0
 
@@ -150,8 +153,10 @@ func keep_safe(delta: float) -> void:
 	if wish.length() < 0.3 or post.distance_to(global_position) > 0.3:
 		post = global_position
 		wedged = 0.0
+		tried.clear()
 	wedged += delta
-	if wedged > 3.0 and jammed() or wedged > 7.0:
+	tried[posmod(roundi((yaw + atan2(-wish.x, -wish.y)) / (PI / 2.0)), 4)] = true
+	if wedged > 3.0 and jammed() or wedged > 7.0 and tried.size() > 2:
 		wedged = 0.0
 		rescue()
 
@@ -227,6 +232,11 @@ func walk(delta: float) -> void:
 		return
 	if LADDER.has_point(global_position + Vector3(0, 0.2, 0)) and direction.length() > 0.5 and direction.x < -0.3 and global_position.y < 3.2:
 		state = "ladder"
+		velocity = Vector3.ZERO
+		return
+	if LADDER_TOP.has_point(global_position) and is_on_floor() and direction.x > 0.6:
+		state = "ladder"
+		descending = true
 		velocity = Vector3.ZERO
 		return
 	if is_on_floor():
@@ -313,6 +323,10 @@ func ladder() -> void:
 	global_position.x = lerpf(global_position.x, -17.02, 0.2)
 	global_position.z = lerpf(global_position.z, 6.1, 0.2)
 	var climb := 1.0 if want_climb and wish.y <= 0.0 else -wish.y
+	if wish.length() < 0.1:
+		descending = false
+	if descending:
+		climb = -absf(climb)
 	velocity = Vector3(0, climb * 1.9, 0)
 	move_and_slide()
 	if want_jump and wish.y > 0.0:
@@ -323,8 +337,9 @@ func ladder() -> void:
 		from = global_position
 		to = Vector3(-17.85, 3.5, 6.1)
 		progress = 0.0
-	elif is_on_floor() and wish.y > 0.0:
+	elif is_on_floor() and climb < 0.0 and global_position.y < 1.0:
 		state = "ground"
+		descending = false
 
 
 func look_for_items() -> void:
