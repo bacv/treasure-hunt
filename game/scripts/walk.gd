@@ -7,10 +7,9 @@ const RISE := 2.0
 const CLEAR := 0.34
 const CAP := 400000
 const SEEDS: Array[Vector3] = [Vector3(7.5, 0.0, 0.4), Vector3(-17.85, 3.47, 6.1)]
-const PROUD := 0.075
-const GRID := Vector2i(5, 3)
+const GRID := Vector2i(9, 5)
+const FRAY := Vector2(0.09, 0.065)
 const FLUES := {"boiler": [0.3, 0.09, 0.15, 1.4]}
-const LETTERING := {"note": [0.23, 0.0, 0.17], "tag": [0.6, 0.1, 0.2], "graffiti": [1.0, 0.35, 0.35]}
 
 var main: Node3D
 var space: PhysicsDirectSpaceState3D
@@ -21,7 +20,7 @@ var index := {}
 var fault := Fault.new()
 var ended := false
 var cut := false
-var tally := {"unreachable": 0, "clipped": 0, "buried": 0, "unbacked": 0, "blocked": 0}
+var tally := {"unreachable": 0, "clipped": 0, "buried": 0, "unbacked": 0, "stale": 0, "blocked": 0}
 var bodies := {}
 var rects := {}
 var spots := {}
@@ -62,8 +61,8 @@ func finish(broken := "") -> void:
 	var total: int = tally.values().reduce(func(a: int, b: int) -> int: return a + b)
 	if broken:
 		print("BROKEN  %s" % broken)
-	print("WALK %s, of %d things %d unreachable, %d clipped, %d buried, %d unbacked, %d floor regions blocked" % ["BROKEN" if broken else ("FAILED" if total else "PASSED"),
-		main.hunt.things.size() if main.hunt else 0, tally.unreachable, tally.clipped, tally.buried, tally.unbacked, tally.blocked])
+	print("WALK %s, of %d things %d unreachable, %d clipped, %d buried, %d unbacked, %d stale, %d floor regions blocked" % ["BROKEN" if broken else ("FAILED" if total else "PASSED"),
+		main.hunt.things.size() if main.hunt else 0, tally.unreachable, tally.clipped, tally.buried, tally.unbacked, tally.stale, tally.blocked])
 	get_tree().quit(1 if broken or total else 0)
 
 
@@ -299,8 +298,6 @@ func run() -> void:
 		return finish("only %d of %d solid meshes have collision" % [main.look.solids.size(), solids().size()])
 	if things.is_empty() or things.size() != world.items.size() + world.spots.size():
 		return finish("%d things for %d items and %d hint spots" % [things.size(), world.items.size(), world.spots.size()])
-	if overflowing():
-		return finish("lettering larger than the area checked for its kind: %s" % [overflowing()])
 	var climbing := flood(RISE)
 	var walking := flood(0.4)
 	var grid := columns(climbing)
@@ -324,19 +321,20 @@ func run() -> void:
 		if inside.has(thing.id):
 			tally.clipped += 1
 			print("CLIPPED  %s  -  %s" % [describe(thing), inside[thing.id]])
-	var hidden: Array[String] = []
 	for spot: Dictionary in world.spots:
 		if world.rooms[spot.room].outdoor:
 			continue
-		var back := bare(spot)
-		if buried(spot):
+		var what := describe(main.hunt.by_id[spot.id])
+		var total := GRID.x * GRID.y
+		if not main.hunt.spots.has(spot.id):
+			tally.stale += 1
+			print("STALE  %s  -  not in spots.json" % what)
+		if buried(spot.id):
 			tally.buried += 1
-			print("BURIED  %s  -  %d of %d points of its lettering are covered" % [describe(main.hunt.by_id[spot.id]), covered(spot), GRID.x * GRID.y])
-		if back:
+			print("BURIED  %s  -  %d of %d points of it are covered" % [what, covered(spot.id), total])
+		if bare(spot.id):
 			tally.unbacked += 1
-			print("UNBACKED  %s  -  no wall behind %d of %d points of its lettering" % [describe(main.hunt.by_id[spot.id]), back, GRID.x * GRID.y])
-		if buried(spot) or back:
-			hidden.append(spot.id)
+			print("UNBACKED  %s  -  no wall behind %d of %d points of it" % [what, bare(spot.id), total])
 	var own := {}
 	for thing: Dictionary in items:
 		own.merge(owned(thing))
@@ -359,8 +357,8 @@ func run() -> void:
 	var empty := flood(0.4)
 	print("cells walking without items %d, triangles removed %d" % [empty.size(), (faces.size() - kept.size()) / 3])
 	tally.blocked = pockets(empty, climbing, items)
-	if inside or hidden:
-		var moves := await propose(inside.keys(), hidden, columns(walking))
+	if inside:
+		var moves := await propose(inside.keys(), columns(walking))
 		await verify(moves, empty)
 	finish()
 
@@ -370,16 +368,14 @@ func box_of(item: Dictionary) -> Dictionary:
 	return {"id": item.id, "type": "item", "low": Vector3(a[0], item.pos[1], a[1]) / 10.0, "high": Vector3(a[2], item.pos[1] + item.size[1], a[3]) / 10.0}
 
 
-func wall_rect(spot: Dictionary) -> Array:
-	var x: int = spot.pos[0]
-	var z: int = spot.pos[2]
+func hint_rect(spot: Dictionary) -> Array:
 	if main.hunt.world.rooms[spot.room].outdoor:
-		return [x - 8, z - 8, x + 8, z + 8]
-	match int(spot.yaw):
-		0: return [x - 10, z, x + 10, z + 3]
-		1: return [x, z - 10, x + 3, z + 10]
-		2: return [x - 10, z - 3, x + 10, z]
-	return [x - 3, z - 10, x, z + 10]
+		return [spot.pos[0] - 8, spot.pos[2] - 8, spot.pos[0] + 8, spot.pos[2] + 8]
+	var points := sheet(spot.id)
+	var box := AABB(points[0], Vector3.ZERO)
+	for p in points:
+		box = box.expand(p)
+	return [floori(box.position.x * 10.0) - 1, floori(box.position.z * 10.0) - 1, ceili(box.end.x * 10.0) + 1, ceili(box.end.z * 10.0) + 1]
 
 
 func reserved(room: Dictionary) -> Array:
@@ -407,7 +403,7 @@ func solidify(thing: Dictionary) -> void:
 	bodies[thing.id] = body
 
 
-func propose(clipped: Array, hidden: Array[String], grid: Dictionary) -> Dictionary:
+func propose(clipped: Array, grid: Dictionary) -> Dictionary:
 	var world: Dictionary = main.hunt.world
 	var moves := {}
 	var done := {}
@@ -415,7 +411,7 @@ func propose(clipped: Array, hidden: Array[String], grid: Dictionary) -> Diction
 		rects[item.id] = {"room": item.room, "rect": main.hunt.WorldGen.footprint(item)}
 		solidify(box_of(item))
 	for spot: Dictionary in world.spots:
-		spots[spot.id] = {"room": spot.room, "rect": wall_rect(spot)}
+		spots[spot.id] = {"room": spot.room, "rect": hint_rect(spot)}
 	for id: String in clipped:
 		var item: Dictionary = main.hunt.WorldGen.item_by_id(world, id)
 		var root: String = item.on if item.on else item.id
@@ -442,17 +438,6 @@ func propose(clipped: Array, hidden: Array[String], grid: Dictionary) -> Diction
 			rects[one.id] = {"room": one.room, "rect": main.hunt.WorldGen.footprint(now)}
 			solidify(box_of(now))
 		await frames(3)
-	for spot: Dictionary in world.spots:
-		if not hidden.has(spot.id):
-			continue
-		spots.erase(spot.id)
-		var now := rehang(spot, grid)
-		if now.has("pos"):
-			moves[spot.id] = now
-			tell(spot, now)
-		else:
-			print("NOMOVE %s %s" % [spot.id, now.why])
-		spots[spot.id] = {"room": spot.room, "rect": wall_rect(now if now.has("pos") else spot)}
 	return moves
 
 
@@ -545,137 +530,54 @@ func supported(thing: Dictionary, skip: Dictionary) -> bool:
 	return true
 
 
-func rehang(spot: Dictionary, grid: Dictionary) -> Dictionary:
-	var gen: GDScript = main.hunt.WorldGen
-	var room: Dictionary = main.hunt.world.rooms[spot.room]
-	var r: Array = room.rect
-	var taken: Array = gen.door_clearances(main.hunt.world, room.id)
-	for set: Dictionary in [rects, spots]:
-		for id: String in set:
-			if set[id].room == room.id:
-				taken.append(set[id].rect)
-	var failed := {"occupied": 0, "covered": 0, "without wall behind": 0, "out of reach": 0}
-	var list := []
-	for yaw in 4:
-		if room.type == "furnace_hall" and yaw % 2 == 1:
-			continue
-		var along_x := yaw % 2 == 0
-		for t in range((r[0] if along_x else r[1]) + 14, (r[2] if along_x else r[3]) - 13):
-			var p: Array = [[t, r[1]], [r[0], t], [t, r[3]], [r[2], t]][yaw]
-			list.append([0 if yaw == spot.yaw else 1, (p[0] - spot.pos[0]) * (p[0] - spot.pos[0]) + (p[1] - spot.pos[2]) * (p[1] - spot.pos[2]), yaw, p[0], p[1]])
-	list.sort()
-	for one: Array in list:
-		var now := spot.duplicate(true)
-		now.yaw = one[2]
-		now.pos = [one[3], spot.pos[1], one[4]]
-		var a := wall_rect(now)
-		if taken.any(func(b: Array) -> bool: return gen.overlaps(a, b)):
-			failed["occupied"] += 1
-		elif covered(now) > 0:
-			failed["covered"] += 1
-		elif bare(now) > 0:
-			failed["without wall behind"] += 1
-		elif focusable(sign_of(now), grid):
-			failed["out of reach"] += 1
-		else:
-			return now
-	return {"why": "no free wall in the room: %s" % failed}
-
-
-func sign_of(spot: Dictionary) -> Dictionary:
-	var at: Vector3 = main.hunt.WorldGen.metres(spot.pos)
-	return {"id": spot.id, "type": "hint", "low": at - Vector3(0.5, 0.4, 0.5), "high": at + Vector3(0.5, 0.4, 0.5)}
-
-
-func facing(spot: Dictionary) -> Vector3:
-	var turn: float = spot.yaw * PI / 2.0
-	return Vector3(sin(turn), 0, cos(turn))
-
-
-func lettering(spot: Dictionary, across: int, up: int) -> Array[Vector3]:
-	var out := facing(spot)
-	var at: Vector3 = main.hunt.WorldGen.metres(spot.pos)
-	var size: Array = LETTERING[spot.kind]
+func sheet(id: String) -> Array[Vector3]:
+	var order: Array = main.hunt.world.spots.map(func(s: Dictionary) -> String: return s.id)
+	var holder: Node3D = main.hunt.get_child(order.find(id))
+	var box := AABB()
+	var first := true
+	for node: MeshInstance3D in holder.get_children():
+		var part: AABB = node.transform * node.mesh.get_aabb()
+		if node.mesh is QuadMesh:
+			var fray := Vector3(FRAY.x, FRAY.y, 0)
+			part = AABB(part.position + fray, part.size - fray * 2.0)
+		box = part if first else box.merge(part)
+		first = false
 	var points: Array[Vector3] = []
-	for i in across:
-		for j in up:
-			points.append(at + Vector3(out.z, 0, -out.x) * size[0] * lerpf(-1.0, 1.0, i / (across - 1.0)) + Vector3(0, size[1] + size[2] * lerpf(-1.0, 1.0, j / (up - 1.0)), 0))
+	for i in GRID.x:
+		for j in GRID.y:
+			points.append(holder.global_transform * Vector3(lerpf(box.position.x, box.end.x, i / (GRID.x - 1.0)), lerpf(box.position.y, box.end.y, j / (GRID.y - 1.0)), 0))
 	return points
 
 
-func overflowing() -> Array:
-	var world: Dictionary = main.hunt.world
-	var out := []
-	for n in world.spots.size():
-		var spot: Dictionary = world.spots[n]
-		if world.rooms[spot.room].outdoor:
-			continue
-		var size: Array = LETTERING[spot.kind]
-		var allowed := Rect2(-size[0], size[1] - size[2], size[0] * 2.0, size[2] * 2.0).grow(0.02)
-		var frame := Transform3D(Basis(Vector3.UP, spot.yaw * PI / 2.0), main.hunt.WorldGen.metres(spot.pos)).affine_inverse()
-		for node: MeshInstance3D in main.hunt.get_child(n).get_children():
-			var box: AABB = frame * node.global_transform * node.mesh.get_aabb()
-			if not allowed.encloses(Rect2(box.position.x, box.position.y, box.size.x, box.size.y)):
-				out.append(spot.id)
-	return out
+func facing(id: String) -> Vector3:
+	var order: Array = main.hunt.world.spots.map(func(s: Dictionary) -> String: return s.id)
+	return main.hunt.get_child(order.find(id)).global_basis.z
 
 
-func covered(spot: Dictionary) -> int:
-	var near := facing(spot) * (PROUD + 0.02)
-	var far := facing(spot) * 0.6
-	return lettering(spot, GRID.x, GRID.y).filter(func(p: Vector3) -> bool: return not (main.player.cast(p + far, p + near).is_empty() and main.player.cast(p + near, p + far).is_empty())).size()
+func covered(id: String) -> int:
+	var near := facing(id) * 0.02
+	var far := facing(id) * 0.6
+	return sheet(id).filter(func(p: Vector3) -> bool: return not (main.player.cast(p + far, p + near).is_empty() and main.player.cast(p + near, p + far).is_empty())).size()
 
 
-func buried(spot: Dictionary) -> bool:
-	return covered(spot) * 3 >= GRID.x * GRID.y
+func buried(id: String) -> bool:
+	return covered(id) * 3 >= GRID.x * GRID.y
 
 
-func bare(spot: Dictionary) -> int:
-	var out := facing(spot)
-	return lettering(spot, GRID.x, GRID.y).filter(func(p: Vector3) -> bool: return main.player.cast(p + out * PROUD, p - out * 0.05).is_empty()).size()
-
-
-func walled(spot: Dictionary, skip: Dictionary) -> bool:
-	var out := facing(spot)
-	var points := lettering(spot, 9, 5)
-	var near := nearby(AABB(points[0], Vector3.ZERO).expand(points[-1]).grow(0.1))
-	for p in points:
-		var held := false
-		for i: int in near:
-			if skip.has(i):
-				continue
-			var hit: Variant = Geometry3D.ray_intersects_triangle(p + out * PROUD, -out, faces[i], faces[i + 1], faces[i + 2])
-			if hit != null and (p - hit).dot(out) < 0.05:
-				held = true
-				break
-		if not held:
-			return false
-	return true
-
-
-func on_wall(spot: Dictionary) -> bool:
-	var room: Dictionary = main.hunt.world.rooms[spot.room]
-	var r: Array = room.rect
-	var turned: bool = spot.yaw % 2 == 1
-	var along: int = spot.pos[2 if turned else 0]
-	if room.type == "furnace_hall" and turned:
-		return false
-	return spot.pos[0 if turned else 2] == r[[1, 0, 3, 2][spot.yaw]] and along >= r[1 if turned else 0] + 14 and along <= r[3 if turned else 2] - 14
+func bare(id: String) -> int:
+	var out := facing(id)
+	return sheet(id).filter(func(p: Vector3) -> bool: return main.player.cast(p + out * 0.005, p - out * 0.05).is_empty()).size()
 
 
 func verify(moves: Dictionary, empty: Dictionary) -> void:
 	var world: Dictionary = main.hunt.world
 	var gen: GDScript = main.hunt.WorldGen
 	var copies: Array = main.hunt.things.duplicate(true)
-	var signs := {}
-	for spot: Dictionary in world.spots:
-		signs[spot.id] = moves.get(spot.id, spot)
 	var skip := {}
 	for thing: Dictionary in copies:
 		if moves.has(thing.id):
-			if thing.type == "item":
-				skip.merge(owned(thing))
-			var to := box_of(moves[thing.id]) if thing.type == "item" else sign_of(moves[thing.id])
+			skip.merge(owned(thing))
+			var to := box_of(moves[thing.id])
 			thing.low = to.low
 			thing.high = to.high
 	var items := copies.filter(func(t: Dictionary) -> bool: return t.type == "item")
@@ -699,35 +601,20 @@ func verify(moves: Dictionary, empty: Dictionary) -> void:
 		var r: Array = world.rooms[item.room].rect
 		if not Rect2(r[0] / 10.0, r[1] / 10.0, (r[2] - r[0]) / 10.0, (r[3] - r[1]) / 10.0).grow(-0.099).encloses(a):
 			astray[thing.id] = true
-		for q: Array in reserved(world.rooms[item.room]) + signs.values().filter(func(s: Dictionary) -> bool: return s.room == item.room).map(wall_rect):
+		for q: Array in reserved(world.rooms[item.room]) + world.spots.filter(func(s: Dictionary) -> bool: return s.room == item.room).map(hint_rect):
 			if Rect2(q[0] / 10.0, q[1] / 10.0, (q[2] - q[0]) / 10.0, (q[3] - q[1]) / 10.0).grow(-0.001).intersects(a):
 				astray[thing.id] = true
 	report("1.0 m between moved items and all others", close.keys())
 	report("moved items 0.1 m inside their room, off doors, reserved floor and hints", astray.keys())
 	report("floor under moved items", hanging.keys())
-	var misplaced := []
-	for spot: Dictionary in signs.values():
-		if not moves.has(spot.id):
-			continue
-		var taken: Array = gen.door_clearances(world, spot.room)
-		for item: Dictionary in world.items:
-			if item.room == spot.room:
-				taken.append(gen.footprint(moves.get(item.id, item)))
-		for other: Dictionary in signs.values():
-			if other.room == spot.room and other.id != spot.id:
-				taken.append(wall_rect(other))
-		if not on_wall(spot) or taken.any(func(b: Array) -> bool: return gen.overlaps(wall_rect(spot), b)):
-			misplaced.append(spot.id)
-	report("moved hints on a wall of their room, off doors, items and other hints", misplaced)
 	for thing: Dictionary in items:
 		solidify(thing)
 	await frames(5)
 	var reach := flood(RISE)
 	var grid := columns(reach)
-	var indoor := signs.values().filter(func(s: Dictionary) -> bool: return not world.rooms[s.room].outdoor)
+	var indoor: Array = world.spots.filter(func(s: Dictionary) -> bool: return not world.rooms[s.room].outdoor).map(func(s: Dictionary) -> String: return s.id)
 	report("all %d things reachable" % copies.size(), copies.filter(func(t: Dictionary) -> bool: return focusable(t, grid) != "").map(func(t: Dictionary) -> String: return t.id))
-	report("no hint covered", indoor.filter(buried).map(func(s: Dictionary) -> String: return s.id))
-	report("wall behind every hint", indoor.filter(func(s: Dictionary) -> bool: return not walled(s, skip)).map(func(s: Dictionary) -> String: return s.id))
+	report("no hint covered", indoor.filter(buried))
 	report("no floor cut off, %d cells climbing" % reach.size(), range(pockets(empty, reach, items)))
 
 
