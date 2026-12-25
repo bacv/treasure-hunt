@@ -40,7 +40,9 @@ Prototype: `net/`. This document separates what was read in upstream source, wha
 - No separate reader. Reading uses `adapter::Node`: `zone_messages_in_blocks(slot_from, slot_to, channel)` for finalized blocks, `zone_messages_in_block(id, channel)` above the last irreversible block.
 - `NodeHttpClient` talks to a node's HTTP API. `module-backend` implements the same trait over `blockchain_module`.
 - Fees come from a wallet key the node holds.
-- On the node, an inscription is accepted only if its signer is the channel's accredited key on turn (`UnauthorizedSigner` otherwise). At 445493b the first inscription creates the channel with its signer as the only key. Current node master instead requires the channel to be configured first, so a node upgrade needs that extra step.
+- On the node, an inscription enters a block only if its signer is the channel's accredited key on turn. Run on a local 0.4.0 node: the mempool answers OK to a transaction from another key, then the block builder drops it with `UnauthorizedSigner` (visible only at TRACE). An OK from the node, or a hit on `/cryptarchia/transaction/{id}`, is therefore no proof of posting; only finalization is.
+- The SDK does not send a post for a channel whose keys exclude the signer: `publish` returns success and the post stays pending, so `net/chain` checks the channel's keys itself and exits with an error.
+- At 445493b the first inscription creates the channel with its signer as the only key. Current node master instead requires the channel to be configured first, so a node upgrade needs that extra step.
 
 ## What was run: the messaging module
 On 2026-12-25, two headless `logosctl` 1.0.0 hosts on one machine, each with its own `delivery_module` 0.4.2 Edge node and player key, `glassworks_net` 0.1.0 and the public `logos.dev` network. Driven with `logosctl call`.
