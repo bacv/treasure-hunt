@@ -105,7 +105,7 @@ func _ready() -> void:
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -450,7 +450,7 @@ func place_at(p: Vector3) -> String:
 		var r: Array = room.rect
 		if p.x * 10 >= r[0] and p.x * 10 <= r[2] and p.z * 10 >= r[1] and p.z * 10 <= r[3]:
 			if not room.outdoor:
-				return room.name
+				return room.name if p.y < room.height / 10.0 else "Roof of the %s" % room.name
 	for place: Dictionary in places:
 		var low := Vector3(place.low[0], place.low[1], place.low[2])
 		if AABB(low, Vector3(place.high[0], place.high[1], place.high[2]) - low).has_point(p):
