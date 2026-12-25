@@ -49,6 +49,9 @@ var post := Vector3.ZERO
 var rescued := 0
 var climbing := {}
 var grounded := false
+var slipping := Vector3.ZERO
+var slipped := {"at": Vector3.INF, "way": Vector3.ZERO, "left": 0.0}
+var checked := 0.0
 var sole := SphereShape3D.new()
 var lens := SphereShape3D.new()
 
@@ -150,7 +153,11 @@ func keep_safe(delta: float) -> void:
 	global_position.z = inside.y
 	if global_position.y < -8.0:
 		rescue()
-	if grounded and (trail.is_empty() or trail[-1].distance_to(global_position) > 1.2) and exits() > 5:
+	checked -= delta
+	var due := checked <= 0.0
+	if due:
+		checked = 0.25
+	if due and grounded and (trail.is_empty() or trail[-1].distance_to(global_position) > 1.2) and exits(6) > 5:
 		trail.append(global_position)
 		if trail.size() > 12:
 			trail.pop_front()
@@ -160,7 +167,7 @@ func keep_safe(delta: float) -> void:
 		tried.clear()
 	wedged += delta
 	tried[posmod(roundi((yaw + atan2(-wish.x, -wish.y)) / (PI / 2.0)), 4)] = true
-	if wedged > 3.0 and jammed() or wedged > 7.0 and tried.size() > 2:
+	if due and wedged > 3.0 and jammed() or wedged > 7.0 and tried.size() > 2:
 		wedged = 0.0
 		rescue()
 
@@ -173,16 +180,18 @@ func jammed() -> bool:
 	query.shape = capsule
 	query.transform = Transform3D(Basis(), global_position + Vector3(0, STEP + 0.01 + capsule.height / 2.0, 0))
 	query.exclude = [get_rid()]
-	return exits() < 3 or not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+	return exits(3) < 3 or not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
-func exits() -> int:
+func exits(enough := 8) -> int:
 	var free := 0
 	var raised := global_transform.translated(Vector3(0, STEP, 0))
 	for i in 8:
 		var way := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8.0) * 0.45
 		if not test_move(global_transform, way) or not test_move(raised, way):
 			free += 1
+			if free >= enough:
+				break
 	return free
 
 
@@ -310,17 +319,29 @@ func slip_past(direction: Vector3, delta: float) -> void:
 	if direction.length() < 0.5:
 		return
 	var ahead := direction.normalized()
+	slipped.left -= delta
+	if slipped.left <= 0.0 or slipped.way.dot(ahead) < 0.985 or slipping == Vector3.ZERO and slipped.at.distance_to(global_position) > 0.06:
+		slipping = way_round(ahead)
+		slipped = {"at": global_position, "way": ahead, "left": 0.07 if slipping else 1.0}
+	if slipping:
+		velocity.x = slipping.x
+		velocity.z = slipping.z
+
+
+func way_round(ahead: Vector3) -> Vector3:
 	if not test_move(global_transform, ahead * 0.1):
-		return
+		return Vector3.ZERO
 	var side := ahead.cross(Vector3.UP)
 	var here := global_transform.translated(-ahead * 0.06)
-	for off: float in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]:
-		for way: Vector3 in [side * off, -side * off]:
-			if not test_move(here, way) and not test_move(here.translated(way), ahead * 0.46):
-				var push := way.normalized() * WALK * 0.6
-				velocity.x = push.x + ahead.x * 0.2
-				velocity.z = push.z + ahead.z * 0.2
-				return
+	for way: Vector3 in [side, -side]:
+		if test_move(here, way * 0.15):
+			continue
+		for off: float in [0.15, 0.3, 0.45, 0.6]:
+			if off > 0.15 and test_move(here, way * off):
+				break
+			if not test_move(here.translated(way * off), ahead * 0.46):
+				return way * WALK * 0.6 + ahead * 0.2
+	return Vector3.ZERO
 
 
 func cast(a: Vector3, b: Vector3) -> Dictionary:
