@@ -22,9 +22,9 @@ Findings 1 and 3 are fixed here, and 10 by 7a1260c on `master`. The others are o
    and `accredited_keys` as hex.
 2. `message_id` (Blake2b-256 of the inscribe operation without its opcode byte) equals the node's `tip_message`.
 
-Pass: a paid claim is reported final, and only one payment is made. If 1 fails, claims stay "sent". If only 2 fails,
-every claim looks taken and **is paid for again each time the last one is final**, so stop the test after the first
-repeat.
+Pass: a paid claim is reported final, and only one payment is made. If 1 fails, claims stay "sent". If only 2 fails, a
+claim that is on the chain is reported "not sent" shortly after finality ("the money was used for something else"),
+because its money is spent. Nothing is paid again by itself, but a player who claims again pays twice.
 
 ## Running the tests
 
