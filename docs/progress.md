@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-24 21:10 EST. Deadline 2026-12-25 05:58 EST.
+Updated 2026-12-24 23:00 EST. Deadline 2026-12-25 05:58 EST.
 
 Work is on `master`. `world` is the same commit.
 
@@ -12,19 +12,20 @@ Work is on `master`. `world` is the same commit.
   levels, notes moved to clear wall, stuck games are closed, a test with real key presses and mouse moves.
 - One module for work, claims, chat and presence: `module/rust-lib/core`, with the relay rules.
 - Organiser relay from the claims topic to the channel and back as signed verdicts: `chain/`, `docs/logos.md`.
+- Requests from the user during the evening: `reports/playtest.md`. Stones and breaking windows, an AI agent as a player and
+  guide over MCP, an old forest with a creek and two camps. The user wants features first and polish later.
 
 ## Doing
-- k-op2: the relay from the claims topic to the channel on a local chain, and the run from start to end.
-- k-fb1: frame times of this version on a real GPU, and the x86_64 packages in Basecamp.
+- k-op2: relay runs with the rebuilt module, a clean load run and a restart run.
+- k-fb1: frame times with the forest on an Intel HD 4600.
 
 ## Next
-- Two stage-4 load checks of the relay fail: "each claim once on the channel" and "the other host got all verdicts".
-- Rebuild the module package and repeat the relay run with it, see "Not run" in `docs/logos.md`.
-- Report 3 when the relay works. Report 4 with the final packages.
+- Merge the relay from `k-op2/net`.
+- Report 3 when the relay is merged. Report 4 with the final packages.
 
 ## Blockers and limits
 - No GPU on this machine: all pictures are drawn by the CPU, a few frames per second. k-fb1 measures on an Intel HD 4600.
-- About 7 GB of disk are free here. `tools/net.sh` needs 1 GB while it runs, and cleans up.
+- About 5 GB of disk are free here. `tools/net.sh` needs 1 GB while it runs, and cleans up.
 - No macOS machine: nothing is tested there.
 
 ## How to rebuild
@@ -45,3 +46,5 @@ Work is on `master`. `world` is the same commit.
 - Every texture kind is a file in `game/textures`; every mesh surface is named in `game/world/slots.json`.
 - `game/world/plan.json` comes from `tools/plan.gd`. Change the seed in `world_gen.gd`, then rebuild everything.
 - The world is baked. Notes and players at run time use `game/shaders/actor.gdshader`, which reads the light volumes.
+- Extra things that travel between players (stones, panes, the agent) ride in the `extra` field of the move message.
+- After changing geometry: `tools/build.sh all`, then `--run=spots` (notes) and `--run=nav` (paths of the agent).

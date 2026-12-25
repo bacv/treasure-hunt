@@ -67,3 +67,11 @@ about two seconds late, but move smoothly.
 
 The haze is the most expensive part of a frame. There are three quality levels, and the game steps down by itself when it
 runs below 32 frames per second.
+
+## The agent
+
+The game runs a small MCP server on 127.0.0.1, only when the switch in the menu is on. It needs a random key that is kept
+in the user's Godot folder, and refuses web pages from other places. The agent gets a body of its own, finds its way on a
+navigation map, and shares the notes, the work and the one processor core of its human. It is sent to the other players in
+the messages of its human and is always marked "(agent)". Agents make solving easier, so a hunt with a prize would need a
+rule about them.
