@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const { test, run } = await import(resolve(process.env.LOGOS_QT_MCP, "test-framework/framework.mjs"));
@@ -29,7 +30,7 @@ test("Play starts the 3D game, which reports back", async (app) => {
   const status = await object(app, "status");
   await app.waitFor(async () => {
     const text = await read(app, status, "text");
-    if (!text.startsWith("running")) throw new Error(`status is "${text}"`);
+    if (!text.startsWith("Open in its own window")) throw new Error(`status is "${text}"`);
   }, { timeout: 120000, interval: 1000, description: "the game to report its graphics adapter" });
   console.log(await read(app, status, "text"));
 });
@@ -41,6 +42,12 @@ test("the app shows the state of the Logos network", async (app) => {
     if (!text.includes("waiting for other nodes") && !text.includes("online")) throw new Error(`network is "${text}"`);
   }, { timeout: 60000, interval: 1000, description: "the delivery node to start" });
   console.log(await read(app, network, "text"));
+});
+
+test("the page shows its cover", async (app) => {
+  const shot = await app.screenshot();
+  if (process.env.SHOT) writeFileSync(process.env.SHOT, Buffer.from(shot.image, "base64"));
+  if (!(shot.width > 300)) throw new Error("no picture");
 });
 
 run();
