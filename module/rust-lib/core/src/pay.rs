@@ -234,7 +234,10 @@ impl Payer {
     }
 
     fn pay(&mut self, item: &str, claim: &[u8]) -> Result<u64, Refused> {
-        self.ready().map_err(refused)?;
+        let info = self.ready().map_err(refused)?;
+        let from = number(&info["slot"])
+            .unwrap_or(0)
+            .saturating_sub(BLIND_SLOTS);
         let (wallet, balance) = self.wallet().map_err(refused)?;
         if balance == 0 {
             return Err("your wallet is empty".into());
@@ -281,7 +284,7 @@ impl Payer {
         self.paid.insert(
             item.to_owned(),
             json!({"channel": post.channel(), "wallet": wallet, "inputs": inputs, "fee": fee,
-                "hash": hash, "tx": tx.to_string()}),
+                "hash": hash, "tx": tx.to_string(), "from": from}),
         );
         if let Err(error) = self.save() {
             self.paid.remove(item);
@@ -353,7 +356,7 @@ impl Payer {
         let tx: Value = serde_json::from_str(one["tx"].as_str()?).ok()?;
         let op = &tx["mantle_tx"]["ops"][0];
         if one["from"].is_null() {
-            one["from"] = json!(tip.saturating_sub(BLIND_SLOTS));
+            one["from"] = json!(0);
         }
         let look = self.looks.remove(item);
         let taken = match self.channel(op)? {
