@@ -132,7 +132,10 @@ impl Payer {
 
     fn pay(&mut self, item: &str, claim: &[u8]) -> Result<u64, String> {
         self.ready()?;
-        let (wallet, _) = self.wallet()?;
+        let (wallet, balance) = self.wallet()?;
+        if balance == 0 {
+            return Err("your wallet is empty".to_owned());
+        }
         let notes = self.notes(&wallet)?;
         let mut seed = [0u8; 32];
         std::fs::File::open("/dev/urandom")
