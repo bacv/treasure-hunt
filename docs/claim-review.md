@@ -42,6 +42,9 @@ who inscribes to it first owns the channel, and the victim's transaction becomes
 - Fixed: a claim counts as on chain only while the channel's last message is its own inscription, and as final when
   that slot is final. A channel taken by another is paid for again, once that is final and our money is still unspent.
   If the new payment cannot be made, the claim goes back to "worked".
+- Still possible: taking the channel delays a claim by one finality each time, at one fee to the attacker, and it can be
+  done to each new attempt. Claims queued behind it wait too. The delayed claim also ranks later, so with finding 2 a
+  copier can get in front. Only commit, then reveal, closes this for the order of winners.
 - Left over: a channel's owner who sets our key as its signer and clears its last message, after we have paid again,
   could still get the first transaction mined and cost us a second fee. It costs them fees too.
 - Not run on a chain: that `get_channel_state` through `blockchain_module` gives `tip_message` and `tip_slot` as the
