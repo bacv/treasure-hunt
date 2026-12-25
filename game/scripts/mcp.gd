@@ -209,11 +209,13 @@ func run(called: String, a: Dictionary) -> Dictionary:
 				out.append("r%02d %s, %d x %d m, %s" % [room.id, room.name, (room.rect[2] - room.rect[0]) / 10, (room.rect[3] - room.rect[1]) / 10, bearing(middle)])
 			out.append("Galleries, lofts, roofs and corners:")
 			for place in Places.all():
+				if not place.has("stand"):
+					await get_tree().process_frame
 				var stand := Places.stand(mate, place)
 				out.append("%s %s, %s, %s" % [place.id, place.name, "ground level" if place.at.y < 1.5 else "%.0f m up" % place.at.y, bearing(stand) if stand.is_finite() else "no way there for you"])
 			return words("\n".join(out))
 		"go_to":
-			return await go(String(a.get("target", "")))
+			return await go(str(a.get("target", "")))
 		"follow":
 			mate.follows = bool(a.get("on", true))
 			return words("You follow your teammate." if mate.follows else "You stay here.")
@@ -223,7 +225,7 @@ func run(called: String, a: Dictionary) -> Dictionary:
 				return words("There is nothing with the id %s." % id, true)
 			var thing: Dictionary = main.hunt.by_id[id]
 			var walked := await go(id)
-			if walked.isError:
+			if walked.isError or mate.along < mate.path.size():
 				return walked
 			mate.stoop()
 			main.hunt.inspect(thing)
@@ -373,11 +375,11 @@ func go(target: String) -> Dictionary:
 		var size: Vector3 = thing.high - thing.low
 		if thing.has("out"):
 			for away: float in [1.0, 1.5, 0.7]:
-				goals.append(mate.below(Vector3(face.x, thing.low.y, face.z) + thing.out * away))
+				goals.append(Vector3(face.x, thing.low.y, face.z) + thing.out * away)
 		else:
 			for away: float in [0.7, 1.1]:
 				for side: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
-					goals.append(mate.below(Vector3(face.x, thing.low.y, face.z) + side * ((size * side.abs()).length() / 2.0 + away)))
+					goals.append(Vector3(face.x, thing.low.y, face.z) + side * ((size * side.abs()).length() / 2.0 + away))
 			goals.sort_custom(func(p: Vector3, q: Vector3) -> bool: return p.distance_squared_to(mate.global_position) < q.distance_squared_to(mate.global_position))
 	elif target.length() == 3 and target.begins_with("r") and target.substr(1).is_valid_int() and int(target.substr(1)) < main.hunt.world.rooms.size():
 		var room: Dictionary = main.hunt.world.rooms[int(target.substr(1))]
@@ -401,6 +403,7 @@ func go(target: String) -> Dictionary:
 		goals = [face]
 	for p in goals:
 		if main.hunt.by_id.has(target):
+			p = mate.below(p)
 			var stand: Vector3 = mate.floor_at(p)
 			if stand.distance_to(p) > 0.5 or not main.player.seen(stand + Vector3(0, 1.2, 0), main.hunt.by_id[target]):
 				continue

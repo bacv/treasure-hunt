@@ -39,17 +39,25 @@ static func add(called: String, at: Vector3, box: AABB) -> void:
 
 
 static func stand(mate: Mate, place: Dictionary) -> Vector3:
-	var spot := mate.floor_at(place.at)
+	if not place.has("stand"):
+		place.stand = search(mate, place)
+	return place.stand
+
+
+static func search(mate: Mate, place: Dictionary) -> Vector3:
 	if not place.box.has_volume():
+		var spot := mate.floor_at(place.at)
 		return spot if off(spot, place.at) < NEAR and absf(spot.y - place.at.y) < 0.7 else Vector3.INF
-	var best := Vector3.INF
+	var tries: Array[Vector3] = []
 	for x in range(1, 8):
 		for z in range(1, 8):
-			var p := Vector3(place.box.position.x + place.box.size.x * x / 8.0, place.at.y, place.box.position.z + place.box.size.z * z / 8.0)
-			var found := mate.floor_at(p)
-			if off(found, p) < NEAR and absf(found.y - p.y) < 0.7 and place.box.has_point(found) and off(found, place.at) < off(best, place.at):
-				best = found
-	return best
+			tries.append(Vector3(place.box.position.x + place.box.size.x * x / 8.0, place.at.y, place.box.position.z + place.box.size.z * z / 8.0))
+	tries.sort_custom(func(p: Vector3, q: Vector3) -> bool: return off(p, place.at) < off(q, place.at))
+	for p in tries:
+		var found := mate.floor_at(p)
+		if off(found, p) < NEAR and absf(found.y - p.y) < 0.7 and place.box.has_point(found):
+			return found
+	return Vector3.INF
 
 
 static func off(a: Vector3, b: Vector3) -> float:

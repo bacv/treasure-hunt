@@ -183,4 +183,4 @@ func things() -> void:
 		var said := await call_tool("go_to", {"target": thing.id})
 		if said.begins_with("ERROR") or not main.player.seen(mate.global_position + Vector3(0, 1.2, 0), thing):
 			lost.append(thing.id)
-	print("THINGS %d of %d reached, not %s" % [main.hunt.things.size() - lost.size(), main.hunt.things.size(), ", ".join(lost)])
+	result(lost.is_empty(), "THINGS %d of %d reached, not %s" % [main.hunt.things.size() - lost.size(), main.hunt.things.size(), ", ".join(lost)])
