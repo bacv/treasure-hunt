@@ -13,6 +13,7 @@ pub struct Chain {
     pub notes: BTreeMap<String, u64>,
     pub channels: BTreeMap<String, (String, u64, String)>,
     pub pool: Vec<Value>,
+    pub blocks: BTreeMap<u64, Vec<Value>>,
     pub funded: u32,
     pub submitted: u32,
     pub slot: u64,
@@ -23,21 +24,30 @@ pub struct Chain {
 }
 
 pub fn channel_of(tx: &Value) -> String {
-    tx["mantle_tx"]["ops"][0]["payload"]["channel_id"].as_str().unwrap().to_owned()
+    tx["mantle_tx"]["ops"][0]["payload"]["channel_id"]
+        .as_str()
+        .unwrap()
+        .to_owned()
 }
 
 pub fn change_id(tx: &Value) -> String {
     use sha2::{Digest, Sha256};
-    hex::encode(Sha256::digest(tx["mantle_tx"]["ops"][1].to_string().as_bytes()))
+    hex::encode(Sha256::digest(
+        tx["mantle_tx"]["ops"][1].to_string().as_bytes(),
+    ))
 }
 
 pub fn signer_of(tx: &Value) -> String {
-    tx["mantle_tx"]["ops"][0]["payload"]["signer"].as_str().unwrap().to_owned()
+    tx["mantle_tx"]["ops"][0]["payload"]["signer"]
+        .as_str()
+        .unwrap()
+        .to_owned()
 }
 
 impl Chain {
     pub fn mine(&mut self) {
         self.slot += 1;
+        self.blocks.entry(self.slot).or_default();
         let mut waiting = std::mem::take(&mut self.pool);
         loop {
             let before = waiting.len();
@@ -52,7 +62,9 @@ impl Chain {
                 if self.notes.remove(&input).is_some() {
                     let left = transfer["outputs"][0]["value"].as_u64().unwrap();
                     self.notes.insert(change_id(&tx), left);
-                    let message = glassworks_net::post::message_id(&tx["mantle_tx"]["ops"][0]).unwrap();
+                    self.blocks.entry(self.slot).or_default().push(tx.clone());
+                    let message =
+                        glassworks_net::post::message_id(&tx["mantle_tx"]["ops"][0]).unwrap();
                     self.channels
                         .insert(channel, (signer_of(&tx), self.slot, hex::encode(message)));
                 } else {
@@ -102,16 +114,32 @@ impl Chain {
             }
             "submit_signed_transaction" => {
                 self.submitted += 1;
-                self.pool.push(serde_json::from_str(args[0].as_str().unwrap()).unwrap());
+                self.pool
+                    .push(serde_json::from_str(args[0].as_str().unwrap()).unwrap());
                 json!("hash")
             }
             "get_channel_state" => {
                 let id = args[0].as_str().unwrap_or_default();
                 match self.channels.get(id) {
-                    Some((key, slot, message)) => json!({"accredited_keys": [key], "tip_slot": slot,
-                        "tip_message": message, "configuration_threshold": 1}),
+                    Some((key, slot, message)) => {
+                        json!({"accredited_keys": [key], "tip_slot": slot,
+                        "tip_message": message, "configuration_threshold": 1})
+                    }
                     None => return Err(format!("No channel found for id ChannelId({id})")),
                 }
+            }
+            "get_blocks" => {
+                let (from, to) = (args[0].as_u64().unwrap(), args[1].as_u64().unwrap());
+                let last = to.min(self.lib);
+                let blocks = if from > last {
+                    Vec::new()
+                } else {
+                    self.blocks
+                        .range(from..=last)
+                        .map(|(slot, txs)| json!({"header": {"slot": slot}, "transactions": txs}))
+                        .collect()
+                };
+                json!(blocks)
             }
             _ => return Err(format!("unknown method {method}")),
         })

@@ -182,7 +182,6 @@ fn a_rival_who_reads_the_mempool_cannot_get_in_front_with_the_same_item() {
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn a_payments_file_cut_short_by_a_crash_does_not_stop_the_hunt_for_good() {
     let dir = folder("cut");
     let player = join(hunt_with(7, "6b"), &dir);

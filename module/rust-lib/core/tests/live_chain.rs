@@ -8,7 +8,11 @@ use std::time::{Duration, Instant};
 
 fn node(method: &str, args: &Value) -> Result<Value, String> {
     let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tools/chain.sh");
-    let words = args.as_array().unwrap().iter().map(|a| a.as_str().unwrap());
+    let words = args
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a.as_str().map_or_else(|| a.to_string(), str::to_owned));
     let out = Command::new(script)
         .args(["call", method])
         .args(words)
@@ -107,7 +111,10 @@ fn a_claim_whose_channel_a_rival_takes_is_paid_again_and_becomes_final() {
         std::thread::sleep(Duration::from_secs(3));
     }
     assert!(
-        matches!(&events[..], [Event::Paid { .. }, Event::Paid { .. }, Event::Final { .. }]),
+        matches!(
+            &events[..],
+            [Event::Paid { .. }, Event::Paid { .. }, Event::Final { .. }]
+        ),
         "{events:?}"
     );
     let sent = sent.lock().unwrap();

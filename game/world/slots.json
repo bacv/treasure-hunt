@@ -861,6 +861,322 @@
     79.3,
     4.5
    ]
+  },
+  "roofs": {
+   "materials": [
+    "board",
+    "concrete",
+    "corrugated",
+    "crate",
+    "dark",
+    "rust",
+    "steel",
+    "teal",
+    "wood",
+    "yellow"
+   ],
+   "lit": true,
+   "room": null
+  },
+  "roofs_leaf": {
+   "materials": [
+    "fern",
+    "grass",
+    "ivy",
+    "leaves",
+    "litter"
+   ],
+   "lit": false,
+   "room": null
+  },
+  "f1": {
+   "materials": [
+    "brick",
+    "ceiling",
+    "cement",
+    "concrete",
+    "dark",
+    "floor",
+    "rust",
+    "teal"
+   ],
+   "lit": true,
+   "room": [
+    -30.0,
+    14.0,
+    18.0,
+    35.6,
+    11.0
+   ]
+  },
+  "f1_glass": {
+   "materials": [
+    "panes"
+   ],
+   "lit": false,
+   "room": [
+    -30.0,
+    14.0,
+    18.0,
+    35.6,
+    11.0
+   ]
+  },
+  "f1r": {
+   "materials": [
+    "bark",
+    "board",
+    "brick",
+    "burlap",
+    "concrete",
+    "corrugated",
+    "crate",
+    "dark",
+    "gravel",
+    "paint",
+    "rust",
+    "steel",
+    "teal",
+    "tiles",
+    "wood",
+    "yellow"
+   ],
+   "lit": true,
+   "room": null
+  },
+  "f1_leaf": {
+   "materials": [
+    "fern",
+    "grass",
+    "ivy",
+    "leaves",
+    "litter"
+   ],
+   "lit": false,
+   "room": [
+    -30.0,
+    14.0,
+    18.0,
+    35.6,
+    11.0
+   ]
+  },
+  "f1p": {
+   "materials": [
+    "board",
+    "brick",
+    "concrete",
+    "crate",
+    "dark",
+    "rust",
+    "steel",
+    "teal",
+    "wood",
+    "yellow"
+   ],
+   "lit": true,
+   "room": [
+    -30.0,
+    14.0,
+    18.0,
+    35.6,
+    11.0
+   ]
+  },
+  "f2": {
+   "materials": [
+    "board",
+    "brick",
+    "concrete",
+    "crate",
+    "dark",
+    "floor",
+    "rust",
+    "steel",
+    "wood"
+   ],
+   "lit": true,
+   "room": [
+    54.0,
+    -15.0,
+    82.0,
+    7.0,
+    7.5
+   ]
+  },
+  "f2_glass": {
+   "materials": [
+    "panes"
+   ],
+   "lit": false,
+   "room": [
+    54.0,
+    -15.0,
+    82.0,
+    7.0,
+    7.5
+   ]
+  },
+  "f2r": {
+   "materials": [
+    "brick",
+    "concrete",
+    "corrugated",
+    "crate",
+    "dark",
+    "gravel",
+    "rust",
+    "steel",
+    "teal",
+    "wood",
+    "yellow"
+   ],
+   "lit": true,
+   "room": null
+  },
+  "f2_leaf": {
+   "materials": [
+    "fern",
+    "grass",
+    "ivy",
+    "leaves",
+    "litter"
+   ],
+   "lit": false,
+   "room": [
+    54.0,
+    -15.0,
+    82.0,
+    7.0,
+    7.5
+   ]
+  },
+  "f3": {
+   "materials": [
+    "board",
+    "brick",
+    "ceiling",
+    "cement",
+    "concrete",
+    "dark",
+    "floor",
+    "plaster",
+    "rust",
+    "steel"
+   ],
+   "lit": true,
+   "room": [
+    -34.0,
+    44.0,
+    -6.0,
+    77.0,
+    23.5
+   ]
+  },
+  "f3_glass": {
+   "materials": [
+    "panes"
+   ],
+   "lit": false,
+   "room": [
+    -34.0,
+    44.0,
+    -6.0,
+    77.0,
+    23.5
+   ]
+  },
+  "f3r": {
+   "materials": [
+    "board",
+    "brick",
+    "concrete",
+    "corrugated",
+    "dark",
+    "gravel",
+    "plaster",
+    "rust",
+    "steel",
+    "teal",
+    "wood",
+    "yellow"
+   ],
+   "lit": true,
+   "room": null
+  },
+  "f3p": {
+   "materials": [
+    "bark",
+    "board",
+    "brick",
+    "concrete",
+    "corrugated",
+    "crate",
+    "dark",
+    "dirt",
+    "plaster",
+    "rust",
+    "steel",
+    "teal",
+    "wood",
+    "yellow"
+   ],
+   "lit": true,
+   "room": [
+    -34.0,
+    44.0,
+    -6.0,
+    77.0,
+    23.5
+   ]
+  },
+  "f3_leaf": {
+   "materials": [
+    "fern",
+    "grass",
+    "ivy",
+    "leaves",
+    "litter"
+   ],
+   "lit": false,
+   "room": [
+    -34.0,
+    44.0,
+    -6.0,
+    77.0,
+    23.5
+   ]
+  },
+  "tops": {
+   "materials": [
+    "brick",
+    "cement",
+    "concrete",
+    "dark",
+    "dirt",
+    "moss",
+    "rust",
+    "steel",
+    "teal",
+    "yellow"
+   ],
+   "lit": true,
+   "room": null
+  },
+  "tops_glass": {
+   "materials": [
+    "panes"
+   ],
+   "lit": false,
+   "room": null
+  },
+  "tops_leaf": {
+   "materials": [
+    "fern",
+    "grass"
+   ],
+   "lit": false,
+   "room": null
   }
  },
  "gate": [
@@ -872,6 +1188,22 @@
   -32.0,
   108.4,
   91.3
+ ],
+ "more": [
+  [
+   -30.0,
+   35.6,
+   0,
+   44.0,
+   11.0
+  ],
+  [
+   0,
+   35.6,
+   18.0,
+   44.0,
+   4.5
+  ]
  ],
  "crowns": [
   [
@@ -1295,12 +1627,6 @@
    4.26
   ],
   [
-   66.12,
-   -10.87,
-   6.23,
-   2.76
-  ],
-  [
    43.41,
    -9.48,
    4.92,
@@ -1331,12 +1657,6 @@
    3.17
   ],
   [
-   10.26,
-   39.62,
-   7.42,
-   2.56
-  ],
-  [
    100.14,
    -6.59,
    7.32,
@@ -1347,12 +1667,6 @@
    55.37,
    6.23,
    2.8
-  ],
-  [
-   -21.75,
-   44.43,
-   6.41,
-   2.86
   ],
   [
    -34.27,
@@ -1373,12 +1687,6 @@
    2.74
   ],
   [
-   74.11,
-   -6.87,
-   6.77,
-   2.49
-  ],
-  [
    -3.35,
    85.43,
    5.64,
@@ -1389,12 +1697,6 @@
    45.01,
    4.73,
    3.47
-  ],
-  [
-   61.34,
-   8.09,
-   7.94,
-   2.32
   ],
   [
    -25.31,
@@ -1413,12 +1715,6 @@
    13.16,
    7.23,
    2.34
-  ],
-  [
-   67.19,
-   7.01,
-   5.64,
-   3.38
   ],
   [
    28.16,
@@ -1445,18 +1741,6 @@
    2.66
   ],
   [
-   -3.51,
-   59.31,
-   6.2,
-   2.32
-  ],
-  [
-   -8.18,
-   27.51,
-   5.1,
-   3.23
-  ],
-  [
    70.8,
    -23.0,
    5.77,
@@ -1469,28 +1753,10 @@
    2.38
   ],
   [
-   79.61,
-   -6.33,
-   6.28,
-   2.82
-  ],
-  [
-   -26.93,
-   50.33,
-   5.44,
-   2.49
-  ],
-  [
    90.52,
    84.73,
    5.36,
    2.72
-  ],
-  [
-   -13.09,
-   77.92,
-   6.07,
-   2.62
   ],
   [
    8.51,

@@ -81,7 +81,7 @@ d = np.stack([d[..., 0], d[..., 2], -d[..., 1]], -1)
 lo, (nz, ny, nx) = v["lo"], avg.shape[:3]
 gz, gy, gx = np.meshgrid(np.arange(nz) + .5, np.arange(ny) + .5 + lo[1], np.arange(nx) + .5 + lo[0], indexing="ij")
 indoors = np.zeros(avg.shape[:3])
-for x0, y0, x1, y1, h in {tuple(q["room"]) for q in layout if q["room"]}:
+for x0, y0, x1, y1, h in {tuple(b) for q in layout for b in [q["room"], *q.get("more", [])] if b}:
     indoors[(gx > x0) & (gx < x1) & (gy > y0) & (gy < y1) & (gz < h + .6)] = 1
 rgba = lambda a: np.concatenate([a, indoors[..., None]], -1).astype("<f2").tobytes()
 (OUT / "amb.bin").write_bytes(rgba(avg))

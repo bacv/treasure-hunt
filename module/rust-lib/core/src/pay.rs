@@ -7,6 +7,10 @@ use std::path::PathBuf;
 
 pub const MAX_FEE: u64 = 10_000;
 const GONE: u32 = 12;
+const TRIES: u32 = 100;
+const BLIND_SLOTS: u64 = 120;
+const PAGE_SLOTS: u64 = 600;
+const PAGES: u32 = 5;
 
 pub type Call = Box<dyn Fn(&str, Value) -> Result<Value, String> + Send>;
 
@@ -15,12 +19,47 @@ pub enum Event {
     Paid { item: String, fee: u64 },
     Final { item: String },
     Unsent { item: String, why: String },
+    Waiting { item: String, why: String },
+}
+
+enum Refused {
+    Syncing(String),
+    Later(String),
+    Never(String),
+}
+
+fn refused(why: String) -> Refused {
+    if why.contains("syncing") {
+        Refused::Syncing(why)
+    } else if why.contains("does not answer") || why.contains("timeout") {
+        Refused::Later(why)
+    } else {
+        Refused::Never(why)
+    }
+}
+
+impl From<&str> for Refused {
+    fn from(why: &str) -> Self {
+        Self::Never(why.to_owned())
+    }
+}
+
+impl From<String> for Refused {
+    fn from(why: String) -> Self {
+        Self::Never(why)
+    }
 }
 
 enum Channel {
     Free,
-    Ours(u64),
+    Ours(u64, bool),
     Taken(u64),
+}
+
+struct Look {
+    first: u64,
+    last: u64,
+    tip: u64,
 }
 
 pub struct Payer {
@@ -28,6 +67,9 @@ pub struct Payer {
     path: PathBuf,
     paid: BTreeMap<String, Value>,
     queue: VecDeque<(String, Vec<u8>)>,
+    tries: u32,
+    said: Option<(String, String)>,
+    looks: BTreeMap<String, Look>,
 }
 
 fn decoded(value: Value) -> Value {
@@ -47,21 +89,53 @@ fn number(value: &Value) -> Option<u64> {
 
 impl Payer {
     pub fn open(path: PathBuf, call: Call) -> std::io::Result<Self> {
-        let paid = match std::fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes)?,
+        let mut damaged = false;
+        let paid: BTreeMap<String, Value> = match std::fs::read(&path) {
+            Ok(bytes) => serde_json::from_slice(&bytes).or_else(|error| {
+                eprintln!("treasure_hunt: the payments file is damaged: {error}");
+                damaged = true;
+                std::fs::rename(&path, path.with_extension("damaged"))?;
+                let before = std::fs::read(path.with_extension("before")).unwrap_or_default();
+                Ok::<_, std::io::Error>(serde_json::from_slice(&before).unwrap_or_default())
+            })?,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
             Err(error) => return Err(error),
         };
-        Ok(Self {
+        let queue: Vec<(String, String)> = std::fs::read(path.with_extension("queue"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        let saved = queue.len();
+        let queue: VecDeque<_> = queue
+            .into_iter()
+            .filter(|(item, _)| !damaged && !paid.contains_key(item))
+            .filter_map(|(item, claim)| Some((item, hex::decode(claim).ok()?)))
+            .collect();
+        let stale = queue.len() < saved;
+        let payer = Self {
             call,
             path,
             paid,
-            queue: VecDeque::new(),
-        })
+            queue,
+            tries: 0,
+            said: None,
+            looks: BTreeMap::new(),
+        };
+        if stale {
+            payer.save_queue();
+        }
+        if damaged {
+            payer.save()?;
+        }
+        Ok(payer)
     }
 
     pub fn knows(&self, item: &str) -> bool {
         self.paid.contains_key(item)
+    }
+
+    pub fn waits(&self, item: &str) -> bool {
+        self.queue.iter().any(|(queued, _)| queued == item)
     }
 
     pub fn settled(&self) -> Vec<String> {
@@ -73,8 +147,27 @@ impl Payer {
     }
 
     pub fn order(&mut self, item: String, claim: Vec<u8>) {
-        if !self.knows(&item) && !self.queue.iter().any(|(queued, _)| *queued == item) {
+        if !self.knows(&item) && !self.waits(&item) {
             self.queue.push_back((item, claim));
+            self.save_queue();
+        }
+    }
+
+    fn next(&mut self) {
+        self.tries = 0;
+        self.said = None;
+        self.save_queue();
+    }
+
+    fn save_queue(&self) {
+        let queue: Vec<(&String, String)> = self
+            .queue
+            .iter()
+            .map(|(item, claim)| (item, hex::encode(claim)))
+            .collect();
+        let path = self.path.with_extension("queue");
+        if let Err(error) = write_private(&path, json!(queue).to_string().as_bytes()) {
+            eprintln!("treasure_hunt: cannot save the waiting claims: {error}");
         }
     }
 
@@ -83,6 +176,9 @@ impl Payer {
     }
 
     fn save(&self) -> std::io::Result<()> {
+        let before = self.path.with_extension("before");
+        let _ = std::fs::remove_file(&before);
+        let _ = std::fs::hard_link(&self.path, before);
         write_private(&self.path, json!(self.paid).to_string().as_bytes())
     }
 
@@ -95,9 +191,14 @@ impl Payer {
             };
             let balance = self
                 .ask("wallet_get_balance", json!([address]))
-                .ok()
-                .and_then(|balance| number(&balance))
-                .unwrap_or(0);
+                .or_else(|why| {
+                    if why.contains("Unknown wallet") {
+                        Ok(json!(0))
+                    } else {
+                        Err(why)
+                    }
+                })
+                .map(|balance| number(&balance).unwrap_or(0))?;
             if best.as_ref().is_none_or(|(_, most)| balance > *most) {
                 best = Some((address.to_owned(), balance));
             }
@@ -123,34 +224,46 @@ impl Payer {
 
     fn notes(&self, wallet: &str) -> Result<BTreeMap<String, u64>, String> {
         let notes = self.ask("wallet_get_notes", json!([wallet, ""]))?;
-        let notes = notes["notes"].as_array().ok_or("the wallet did not list its money")?;
+        let notes = notes["notes"]
+            .as_array()
+            .ok_or("the wallet did not list its money")?;
         Ok(notes
             .iter()
             .filter_map(|note| Some((note["id"].as_str()?.to_owned(), number(&note["value"])?)))
             .collect())
     }
 
-    fn pay(&mut self, item: &str, claim: &[u8]) -> Result<u64, String> {
-        self.ready()?;
-        let (wallet, balance) = self.wallet()?;
+    fn pay(&mut self, item: &str, claim: &[u8]) -> Result<u64, Refused> {
+        self.ready().map_err(refused)?;
+        let (wallet, balance) = self.wallet().map_err(refused)?;
         if balance == 0 {
-            return Err("your wallet is empty".to_owned());
+            return Err("your wallet is empty".into());
         }
-        let notes = self.notes(&wallet)?;
+        let notes = self.notes(&wallet).map_err(refused)?;
         let mut seed = [0u8; 32];
         std::fs::File::open("/dev/urandom")
             .and_then(|mut source| source.read_exact(&mut seed))
             .map_err(|error| error.to_string())?;
         let post = Post::new(claim, seed, &wallet);
         let request = post.fund_request(MAX_FEE).to_string();
-        let funded = self.ask("wallet_fund_tx", json!([request]))?;
+        let funded = self
+            .ask("wallet_fund_tx", json!([request]))
+            .map_err(|why| {
+                if balance < MAX_FEE && why.contains("enough funds") {
+                    Refused::Never(why)
+                } else {
+                    Refused::Later(why)
+                }
+            })?;
         let tx = post.sign(&funded)?;
         let transfer = &tx["mantle_tx"]["ops"][1]["payload"];
         let mut spent = 0u64;
         let mut inputs = Vec::new();
         for input in transfer["inputs"].as_array().into_iter().flatten() {
             let id = input.as_str().unwrap_or_default();
-            let value = notes.get(id).ok_or("the wallet pays with unknown money")?;
+            let value = notes
+                .get(id)
+                .ok_or_else(|| Refused::Later("the wallet pays with unknown money".into()))?;
             spent = spent.saturating_add(*value);
             inputs.push(id.to_owned());
         }
@@ -162,7 +275,7 @@ impl Payer {
             .fold(0u64, u64::saturating_add);
         let fee = spent.checked_sub(back).ok_or("the fee makes no sense")?;
         if fee > MAX_FEE {
-            return Err(format!("the fee would be {fee}, more than {MAX_FEE}"));
+            return Err(format!("the fee would be {fee}, more than {MAX_FEE}").into());
         }
         let hash = tx_hash(&tx["mantle_tx"]).map(hex::encode);
         self.paid.insert(
@@ -172,7 +285,7 @@ impl Payer {
         );
         if let Err(error) = self.save() {
             self.paid.remove(item);
-            return Err(format!("cannot save the payment: {error}"));
+            return Err(format!("cannot save the payment: {error}").into());
         }
         self.submit(item);
         Ok(fee)
@@ -194,13 +307,13 @@ impl Payer {
         };
         let tip = state["tip_message"].as_str()?;
         let slot = number(&state["tip_slot"])?;
+        let keys = state["accredited_keys"].as_array();
+        let allowed = keys.is_some_and(|keys| keys.as_slice() == [payload["signer"].clone()]);
         if tip.eq_ignore_ascii_case(&ours) {
-            return Some(Channel::Ours(slot));
+            return Some(Channel::Ours(slot, !allowed));
         }
+        keys?;
         let unused = tip.bytes().all(|c| c == b'0');
-        let allowed = state["accredited_keys"]
-            .as_array()?
-            .contains(&payload["signer"]);
         Some(if unused && allowed {
             Channel::Free
         } else {
@@ -208,31 +321,82 @@ impl Payer {
         })
     }
 
+    fn landed(&mut self, item: &str, op: &Value, last_final: u64) -> Option<bool> {
+        let mut from = self.paid[item]["from"].as_u64()?;
+        for _ in 0..PAGES {
+            if from > last_final {
+                return self.paid[item]["looked"].as_bool()?.then_some(false);
+            }
+            let to = last_final.min(from + PAGE_SLOTS - 1);
+            let blocks = self.ask("get_blocks", json!([from, to])).ok()?;
+            let blocks = blocks.as_array()?;
+            let found = blocks
+                .iter()
+                .flat_map(|block| block["transactions"].as_array().into_iter().flatten())
+                .flat_map(|tx| tx["mantle_tx"]["ops"].as_array().into_iter().flatten())
+                .any(|one| one["payload"] == op["payload"]);
+            if found {
+                return Some(true);
+            }
+            from = to + 1;
+            let one = self.paid.get_mut(item)?;
+            one["from"] = json!(from);
+            if !blocks.is_empty() {
+                one["looked"] = json!(true);
+            }
+        }
+        None
+    }
+
     fn follow(&mut self, item: &str, tip: u64, last_final: u64) -> Option<Event> {
         let mut one = self.paid[item].clone();
         let tx: Value = serde_json::from_str(one["tx"].as_str()?).ok()?;
         let op = &tx["mantle_tx"]["ops"][0];
+        if one["from"].is_null() {
+            one["from"] = json!(tip.saturating_sub(BLIND_SLOTS));
+        }
+        let look = self.looks.remove(item);
         let taken = match self.channel(op)? {
-            Channel::Ours(slot) => {
+            Channel::Ours(slot, shared) => {
+                let first = look
+                    .filter(|_| shared)
+                    .filter(|look| tip.saturating_sub(look.tip) <= BLIND_SLOTS)
+                    .filter(|look| slot == look.last || slot > look.tip)
+                    .map_or(slot, |look| look.first.min(slot));
                 one["seen"] = json!(one["seen"].as_u64().unwrap_or(tip));
                 one["gone"] = json!(0);
-                let done = last_final >= slot;
+                one["missing"] = Value::Null;
+                one["taken"] = Value::Null;
+                let done = last_final >= first;
                 if done {
                     one["final"] = json!(true);
                     one["tx"] = Value::Null;
+                } else {
+                    let last = slot;
+                    self.looks
+                        .insert(item.to_owned(), Look { first, last, tip });
                 }
                 self.paid.insert(item.to_owned(), one);
                 return done.then(|| Event::Final {
                     item: item.to_owned(),
                 });
             }
-            Channel::Taken(slot) if last_final < slot => {
-                one["seen"] = Value::Null;
-                self.paid.insert(item.to_owned(), one);
-                return None;
+            Channel::Taken(slot) => {
+                let since = one["taken"].as_u64().unwrap_or(tip);
+                one["taken"] = json!(since);
+                if last_final < slot.min(since) {
+                    one["seen"] = Value::Null;
+                    one["gone"] = json!(0);
+                    one["missing"] = Value::Null;
+                    self.paid.insert(item.to_owned(), one);
+                    return None;
+                }
+                true
             }
-            Channel::Taken(_) => true,
-            Channel::Free => false,
+            Channel::Free => {
+                one["taken"] = Value::Null;
+                false
+            }
         };
         one["seen"] = Value::Null;
         let notes = self.notes(one["wallet"].as_str()?).ok()?;
@@ -246,8 +410,18 @@ impl Payer {
             one["gone"].as_u64().unwrap_or(0) + 1
         };
         one["gone"] = json!(gone);
+        let missing = (!payable).then(|| one["missing"].as_u64().unwrap_or(tip));
+        one["missing"] = json!(missing);
         self.paid.insert(item.to_owned(), one);
-        if gone >= u64::from(GONE) {
+        if gone >= u64::from(GONE) && missing.is_some_and(|since| last_final > since) {
+            if self.landed(item, op, last_final)? {
+                let one = self.paid.get_mut(item)?;
+                one["final"] = json!(true);
+                one["tx"] = Value::Null;
+                return Some(Event::Final {
+                    item: item.to_owned(),
+                });
+            }
             self.paid.remove(item);
             return Some(Event::Unsent {
                 item: item.to_owned(),
@@ -261,13 +435,14 @@ impl Payer {
                     item: item.to_owned(),
                     fee,
                 },
-                Err(why) => {
+                Err(Refused::Never(why)) => {
                     self.paid.remove(item);
                     Event::Unsent {
                         item: item.to_owned(),
                         why,
                     }
                 }
+                Err(Refused::Syncing(_) | Refused::Later(_)) => return None,
             });
         }
         if payable {
@@ -286,6 +461,7 @@ impl Payer {
             .collect();
         if !open.is_empty() {
             let Ok(info) = self.ready() else {
+                self.looks.clear();
                 return events;
             };
             let (Some(tip), Some(last_final)) = (number(&info["slot"]), number(&info["lib_slot"]))
@@ -310,10 +486,35 @@ impl Payer {
             return events;
         }
         if let Some((item, claim)) = self.queue.pop_front() {
-            events.push(match self.pay(&item, &claim) {
-                Ok(fee) => Event::Paid { item, fee },
-                Err(why) => Event::Unsent { item, why },
-            });
+            let (why, counts) = match self.pay(&item, &claim) {
+                Ok(fee) => {
+                    events.push(Event::Paid { item, fee });
+                    self.next();
+                    return events;
+                }
+                Err(Refused::Never(why)) => {
+                    events.push(Event::Unsent { item, why });
+                    self.next();
+                    return events;
+                }
+                Err(Refused::Syncing(why)) => (why, 0),
+                Err(Refused::Later(why)) => (why, 1),
+            };
+            self.tries += counts;
+            if self.tries >= TRIES {
+                events.push(Event::Unsent { item, why });
+                self.next();
+                return events;
+            }
+            let news = Some((item.clone(), why.clone()));
+            if self.said != news {
+                self.said = news;
+                events.push(Event::Waiting {
+                    item: item.clone(),
+                    why,
+                });
+            }
+            self.queue.push_front((item, claim));
         }
         events
     }
@@ -378,23 +579,25 @@ mod tests {
                 }
                 "submit_signed_transaction" => {
                     self.submitted += 1;
-                    self.pool.push(serde_json::from_str(args[0].as_str().unwrap()).unwrap());
+                    self.pool
+                        .push(serde_json::from_str(args[0].as_str().unwrap()).unwrap());
                     json!("hash")
                 }
                 "get_channel_state" => {
-                    let Some((message, slot)) = self.channels.get(args[0].as_str().unwrap())
-                    else {
+                    let Some((message, slot)) = self.channels.get(args[0].as_str().unwrap()) else {
                         return Err(format!("No channel found for id ChannelId({})", args[0]));
                     };
                     json!({"tip_message": message, "tip_slot": slot, "accredited_keys": []})
                 }
+                "get_blocks" if args[0].as_u64() <= Some(self.lib) => json!([{"transactions": []}]),
                 _ => return Err(format!("unknown method {method}")),
             })
         }
     }
 
     fn start(name: &str) -> (Arc<Mutex<Chain>>, PathBuf) {
-        let dir = std::env::temp_dir().join(format!("glassworks-pay-{}-{name}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("glassworks-pay-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let chain = Chain {
             notes: BTreeMap::from([("01".repeat(32), 50_000)]),
@@ -413,6 +616,84 @@ mod tests {
     }
 
     #[test]
+    fn a_claim_waits_for_a_starting_node_and_a_lost_reply_and_is_then_paid_once() {
+        let (chain, path) = start("waits");
+        let faults = Arc::new(Mutex::new(VecDeque::from([
+            ("get_cryptarchia_info", "timeout"),
+            ("wallet_fund_tx", "timeout"),
+            (
+                "wallet_fund_tx",
+                "Wallet does not have enough funds, available=0",
+            ),
+            (
+                "wallet_fund_tx",
+                "Wallet does not have enough funds, available=0",
+            ),
+            ("wallet_get_balance", "timeout"),
+        ])));
+        let (inner, left) = (Arc::clone(&chain), Arc::clone(&faults));
+        let call = move |method: &str, args: Value| {
+            let mut left = left.lock().unwrap();
+            if left.front().is_some_and(|(at, _)| *at == method) {
+                return Err(left.pop_front().unwrap().1.to_owned());
+            }
+            inner.lock().unwrap().answer(method, &args)
+        };
+        let mut payer = Payer::open(path, Box::new(call)).unwrap();
+        payer.order("a".into(), b"claim".to_vec());
+        let events: Vec<_> = (0..6).flat_map(|_| payer.step()).collect();
+        assert!(faults.lock().unwrap().is_empty());
+        assert_eq!(
+            events
+                .iter()
+                .filter(|event| matches!(event, Event::Waiting { .. }))
+                .count(),
+            events.len() - 1
+        );
+        assert!(matches!(events.last(), Some(Event::Paid { .. })));
+        assert_eq!(chain.lock().unwrap().submitted, 1);
+    }
+
+    #[test]
+    fn a_block_between_reading_the_money_and_paying_only_delays_the_claim() {
+        let (chain, path) = start("block");
+        let inner = Arc::clone(&chain);
+        let first = Mutex::new(true);
+        let call = move |method: &str, args: Value| {
+            let mut chain = inner.lock().unwrap();
+            if method == "wallet_fund_tx" && std::mem::take(&mut *first.lock().unwrap()) {
+                chain.notes = BTreeMap::from([("03".repeat(32), 40_000)]);
+            }
+            chain.answer(method, &args)
+        };
+        let mut payer = Payer::open(path, Box::new(call)).unwrap();
+        payer.order("a".into(), b"claim".to_vec());
+        assert!(matches!(&payer.step()[..], [Event::Waiting { .. }]));
+        assert!(matches!(&payer.step()[..], [Event::Paid { .. }]));
+        assert_eq!(chain.lock().unwrap().submitted, 1);
+    }
+
+    #[test]
+    fn a_claim_that_is_always_refused_comes_back_in_the_end() {
+        let (chain, path) = start("always");
+        let inner = Arc::clone(&chain);
+        let call = move |method: &str, args: Value| {
+            if method == "wallet_fund_tx" {
+                return Err("no".to_owned());
+            }
+            inner.lock().unwrap().answer(method, &args)
+        };
+        let mut payer = Payer::open(path, Box::new(call)).unwrap();
+        payer.order("a".into(), b"claim".to_vec());
+        let events: Vec<_> = (0..2 * TRIES).flat_map(|_| payer.step()).collect();
+        assert!(matches!(
+            &events[..],
+            [Event::Waiting { .. }, Event::Unsent { .. }]
+        ));
+        assert!(!payer.waits("a"));
+    }
+
+    #[test]
     fn a_claim_is_paid_once_and_reported_when_final() {
         let (chain, path) = start("once");
         let mut payer = payer(&chain, &path);
@@ -420,7 +701,13 @@ mod tests {
         assert_eq!(chain.lock().unwrap().funded, 0);
         payer.order("a".into(), b"claim".to_vec());
         payer.order("a".into(), b"claim".to_vec());
-        assert_eq!(payer.step(), [Event::Paid { item: "a".into(), fee: 1700 }]);
+        assert_eq!(
+            payer.step(),
+            [Event::Paid {
+                item: "a".into(),
+                fee: 1700
+            }]
+        );
         assert_eq!(payer.step(), []);
         chain.lock().unwrap().mine();
         assert_eq!(payer.step(), []);
@@ -458,7 +745,9 @@ mod tests {
         chain.pool.clear();
         chain.slot += 1;
         let slot = chain.slot;
-        chain.channels.insert(channel.clone(), ("66".repeat(32), slot));
+        chain
+            .channels
+            .insert(channel.clone(), ("66".repeat(32), slot));
         channel
     }
 
@@ -475,7 +764,13 @@ mod tests {
         assert_eq!(chain.lock().unwrap().funded, 1);
         chain.lock().unwrap().lib = 1;
         let mut second = payer(&chain, &path);
-        assert_eq!(second.step(), [Event::Paid { item: "a".into(), fee: 1700 }]);
+        assert_eq!(
+            second.step(),
+            [Event::Paid {
+                item: "a".into(),
+                fee: 1700
+            }]
+        );
         assert_eq!(second.step(), []);
         chain.lock().unwrap().mine();
         chain.lock().unwrap().lib = 2;
@@ -514,7 +809,11 @@ mod tests {
         chain.lock().unwrap().fee = MAX_FEE + 1;
         assert!(matches!(&payer.step()[..], [Event::Unsent { .. }]));
         assert!(!payer.knows("a"));
-        assert!(!super::Payer::open(path, Box::new(|_, _| Err(String::new()))).unwrap().knows("a"));
+        assert!(
+            !super::Payer::open(path, Box::new(|_, _| Err(String::new())))
+                .unwrap()
+                .knows("a")
+        );
     }
 
     #[test]
@@ -527,7 +826,13 @@ mod tests {
         payer.step();
         assert_eq!(chain.lock().unwrap().funded, 1);
         chain.lock().unwrap().mine();
-        assert_eq!(payer.step(), [Event::Paid { item: "b".into(), fee: 1700 }]);
+        assert_eq!(
+            payer.step(),
+            [Event::Paid {
+                item: "b".into(),
+                fee: 1700
+            }]
+        );
         chain.lock().unwrap().mine();
         assert_eq!(chain.lock().unwrap().channels.len(), 2);
     }
@@ -561,7 +866,14 @@ mod tests {
             chain.pool.clear();
             chain.notes = BTreeMap::from([("02".repeat(32), 9_000)]);
         }
-        let events: Vec<_> = (0..GONE).flat_map(|_| payer.step()).collect();
+        let mut events: Vec<_> = (0..2 * GONE).flat_map(|_| payer.step()).collect();
+        assert_eq!(events, []);
+        {
+            let mut chain = chain.lock().unwrap();
+            chain.slot = 1;
+            chain.lib = 1;
+        }
+        events.extend(payer.step());
         assert!(matches!(&events[..], [Event::Unsent { .. }]));
         payer.order("a".into(), b"claim".to_vec());
         assert!(matches!(&payer.step()[..], [Event::Paid { .. }]));

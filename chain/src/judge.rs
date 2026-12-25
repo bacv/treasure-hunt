@@ -1,5 +1,5 @@
 use crate::mail::{Delivery, Mail};
-use crate::{Failure, bytes32, finalized, funding, node, read_answer};
+use crate::{Failure, Range, bytes32, finalized, funding, node, read_answer, within};
 use glassworks_net::relay::{Heard, Limits, Post, Relay};
 use glassworks_net::session::{now_ms, open_hunt};
 use glassworks_net::wire;
@@ -18,6 +18,7 @@ use std::time::Duration;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc::{Sender, channel};
 use tokio::sync::watch::Receiver;
+use tokio::task::JoinSet;
 
 const PAUSE_MS: u64 = 5_000;
 const SENT_KEEP: usize = 1024;
@@ -79,6 +80,7 @@ struct Service {
     relay: Relay,
     node: NodeHttpClient,
     next_slot: u64,
+    reads: JoinSet<Result<Range, Failure>>,
     poster: Option<Poster>,
     store: Store,
     delivery: Delivery,
@@ -159,12 +161,28 @@ impl Service {
         }
     }
 
-    async fn scan(&mut self) -> bool {
-        let relay = &mut self.relay;
-        let mut found = false;
-        let scanned = finalized(&self.node, self.next_slot, |data| {
-            if let Some(entry) = relay.finalized(data) {
-                found = true;
+    fn scan(&mut self) {
+        if self.reads.is_empty() {
+            let (node, from) = (self.node.clone(), self.next_slot);
+            self.reads
+                .spawn(async move { finalized(&node, from).await });
+        }
+    }
+
+    fn on_read(&mut self, read: Result<Range, Failure>) {
+        let range = match read {
+            Ok(range) => range,
+            Err(error) => {
+                eprintln!("cannot read the chain, will retry: {error}");
+                if let Some(poster) = &mut self.poster {
+                    poster.settled = false;
+                }
+                return;
+            }
+        };
+        for data in &range.inscriptions {
+            if let Some(entry) = self.relay.finalized(data) {
+                self.dirty = true;
                 println!(
                     "finalized player={} found={} place={}",
                     short(&entry.claim.player),
@@ -172,23 +190,24 @@ impl Service {
                     entry.place
                 );
             }
-        })
-        .await;
-        self.dirty |= found;
-        match scanned {
-            Ok(next) => {
-                self.next_slot = next;
-                self.scanned = true;
-                true
-            }
-            Err(error) => {
-                eprintln!("cannot read the chain, will retry: {error}");
-                false
-            }
+        }
+        self.next_slot = range.next;
+        if !range.last {
+            self.scan();
+            return;
+        }
+        self.scanned = true;
+        if let Some(poster) = &mut self.poster
+            && poster.ready
+            && let Some(view) = poster.sequencer.channel_history()
+        {
+            let payloads = view.iter().filter_map(|tx| tx.inscription());
+            self.relay.view(payloads.map(|info| &info.payload[..]));
+            poster.settled = true;
         }
     }
 
-    async fn on_event(&mut self, event: Event) {
+    fn on_event(&mut self, event: Event) {
         match event {
             Event::Ready => {
                 println!("channel ready");
@@ -198,20 +217,10 @@ impl Service {
                 }
             }
             Event::BlocksProcessed { .. } => {
-                let scanned = self.scan().await;
-                let Some(poster) = &mut self.poster else {
-                    return;
-                };
-                poster.post_at = 0;
-                if !scanned {
-                    poster.settled = false;
-                } else if poster.ready
-                    && let Some(view) = poster.sequencer.channel_history()
-                {
-                    let payloads = view.iter().filter_map(|tx| tx.inscription());
-                    self.relay.view(payloads.map(|info| &info.payload[..]));
-                    poster.settled = true;
+                if let Some(poster) = &mut self.poster {
+                    poster.post_at = 0;
                 }
+                self.scan();
             }
             Event::TurnNotification { .. } => {}
         }
@@ -260,7 +269,8 @@ impl Service {
     }
 
     async fn post(&mut self) -> Result<(), Failure> {
-        while let Some(poster) = &mut self.poster
+        while self.reads.is_empty()
+            && let Some(poster) = &mut self.poster
             && poster.settled
             && poster.sequencer.is_connected()
             && now_ms() >= poster.post_at
@@ -272,7 +282,10 @@ impl Service {
                 self.dirty = false;
             }
             let data = Inscription::new_unchecked(post.bytes().to_vec());
-            match poster.sequencer.handle().publish(data).await {
+            let published = within(poster.sequencer.handle().publish(data))
+                .await
+                .unwrap_or_else(|why| Err(Error::Network(why)));
+            match published {
                 Ok((result, _)) => {
                     let id = hex::encode(result.tx.inscription().this_msg.as_ref());
                     match &post {
@@ -401,6 +414,7 @@ pub async fn run(file: &str) -> Result<(), Failure> {
         relay,
         node: node(&setup.node)?,
         next_slot: setup.from_slot,
+        reads: JoinSet::new(),
         poster,
         store,
         delivery,
@@ -419,11 +433,14 @@ pub async fn run(file: &str) -> Result<(), Failure> {
     let mut interrupt = signal(SignalKind::interrupt())?;
     loop {
         tokio::select! {
-            event = next_event(&mut service.poster) => service.on_event(event).await,
+            event = next_event(&mut service.poster), if service.reads.is_empty() => service.on_event(event),
+            Some(read) = service.reads.join_next() => {
+                service.on_read(read.unwrap_or_else(|error| Err(error.into())));
+            }
             Some(mail) = mail.recv() => service.on_mail(mail),
             _ = tick.tick() => {
                 if service.poster.is_none() && ticks % SCAN_EVERY_S == 0 {
-                    service.scan().await;
+                    service.scan();
                 }
                 ticks += 1;
                 service.save();
@@ -434,7 +451,11 @@ pub async fn run(file: &str) -> Result<(), Failure> {
         if let Some(signer) = service.barred() {
             return Err(format!("key {signer} may not post to this channel").into());
         }
-        service.post().await?;
+        tokio::select! {
+            posted = service.post() => posted?,
+            _ = stop.recv() => break,
+            _ = interrupt.recv() => break,
+        }
         service.tell();
     }
     service.save();

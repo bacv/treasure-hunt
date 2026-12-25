@@ -7,6 +7,7 @@ const KEYS := {
 
 const STATES := {"worked": "worked, not claimed", "sent": "claim sent", "empty": "not the treasure", "treasure": "the treasure"}
 
+var places: Array = []
 var purse := "Every claim costs gas."
 var look: Look
 var hunt: Hunt
@@ -38,6 +39,7 @@ func argument(key: String, fallback := "") -> String:
 
 
 func _ready() -> void:
+	places = JSON.parse_string(FileAccess.get_file_as_string("res://world/factory.json")).places
 	bind_keys()
 	DisplayServer.window_set_title("Glassworks")
 	settings = Settings.new(not argument("shots") and not argument("run"))
@@ -103,7 +105,9 @@ func _ready() -> void:
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts"]:
+		if DisplayServer.get_name() == "headless":
+			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
 		node.main = self
 		add_child(node)
@@ -189,7 +193,6 @@ func open_menu(on: bool) -> void:
 
 
 func on_focus(thing: Dictionary) -> void:
-	hud.prompt.text = "" if thing.is_empty() else "E   %s%s%s" % [thing.name, ", chalk %s" % thing.chalk if thing.has("chalk") else "", mark(thing)]
 	var item: bool = not thing.is_empty() and thing.type == "item"
 	RenderingServer.global_shader_parameter_set("focus_low", thing.low - Vector3.ONE * 0.03 if item else Vector3.ONE * 9999.0)
 	RenderingServer.global_shader_parameter_set("focus_high", thing.high + Vector3.ONE * 0.03 if item else Vector3.ONE * 9999.0)
@@ -300,13 +303,14 @@ func on_message(message: Dictionary) -> void:
 		"wallet":
 			purse = wallet_line(message)
 			hud.purse.text = purse
-		"paid", "final", "unsent":
+		"paid", "final", "unsent", "waiting":
 			hunt.hear(message)
 			if hunt.by_hash.has(message.item):
 				var what: String = hunt.by_hash[message.item].name
 				var news: String = {
 					"paid": "%s: claim posted, you paid %d." % [what, int(message.get("fee", 0))],
 					"final": "%s: your claim is final on the chain. The answer follows." % what,
+					"waiting": "%s: your claim waits and is tried again. %s" % [what, String(message.get("why", "")).left(120)],
 					"unsent": "%s: claim not sent. %s" % [what, String(message.get("why", "")).left(120)],
 				}[message.t]
 				hud.add_line("", news)
@@ -408,6 +412,8 @@ func _process(delta: float) -> void:
 	hud.corner.text += "\n%d stones" % stones.pocket
 	if player.target.is_empty():
 		hud.prompt.text = "Q   Pick up the stone" if not stones.near.is_empty() else ""
+	else:
+		hud.prompt.text = "E   %s%s%s" % [player.target.name, ", chalk %s" % player.target.chalk if player.target.has("chalk") else "", mark(player.target)]
 	if hunt.active:
 		hud.corner.text += "\n%s  %d %%" % [hunt.by_id[hunt.active].name, hunt.progress(hunt.active) * 100.0]
 	if player.inspecting and opened.type == "item":
@@ -424,6 +430,20 @@ func _process(delta: float) -> void:
 			}[hunt.results.get(opened.id, "worked")]
 
 
+func hush() -> void:
+	ears.set_process(false)
+	for sound: AudioStreamPlayer3D in find_children("*", "AudioStreamPlayer3D", true, false):
+		sound.stop()
+
+
+func halls() -> Array:
+	var out: Array = hunt.world.rooms.filter(func(room: Dictionary) -> bool: return not room.outdoor)
+	for place: Dictionary in places:
+		if not "oof" in place.name:
+			out.append({"name": place.name, "outdoor": false, "rect": [place.low[0] * 10, place.low[2] * 10, place.high[0] * 10, place.high[2] * 10]})
+	return out
+
+
 func place_at(p: Vector3) -> String:
 	var yard := "Yard"
 	for room: Dictionary in hunt.world.rooms:
@@ -431,6 +451,10 @@ func place_at(p: Vector3) -> String:
 		if p.x * 10 >= r[0] and p.x * 10 <= r[2] and p.z * 10 >= r[1] and p.z * 10 <= r[3]:
 			if not room.outdoor:
 				return room.name
+	for place: Dictionary in places:
+		var low := Vector3(place.low[0], place.low[1], place.low[2])
+		if AABB(low, Vector3(place.high[0], place.high[1], place.high[2]) - low).has_point(p):
+			return place.name
 	if look.deep(p) > 0.05:
 		return "forest"
 	if p.distance_to(Vector3(12, 0, 22)) < 7.0:

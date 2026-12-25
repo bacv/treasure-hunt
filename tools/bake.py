@@ -14,8 +14,9 @@ WORK, SIZE, SPP = Path(sys.argv[-3]), int(sys.argv[-2]), int(sys.argv[-1])
 SUN_DIR = Vector((0.36, 0.74, -0.52)).normalized()
 layout = json.loads((WORK / "layout.json").read_text())
 boxes = [q["room"] for q in layout if q["room"]]
+TALL = [b for b in boxes if b[4] > 12]
 LO = Vector((min(b[0] for b in boxes) - 6, min(b[1] for b in boxes) - 16, 0))
-DIM = tuple(math.ceil(v) for v in (max(b[2] for b in boxes) + 6 - LO.x, max(b[3] for b in boxes) + 4 - LO.y, 12))
+DIM = tuple(math.ceil(v) for v in (max(b[2] for b in boxes) + 6 - LO.x, max(b[3] for b in boxes) + 4 - LO.y, max(b[4] for b in boxes) + 4.5))
 FINE = 4
 
 bpy.ops.wm.open_mainfile(filepath=str(WORK / "world.blend"))
@@ -129,9 +130,9 @@ def lightmaps():
         name = part["group"]
         ob = bpy.data.objects[name]
         ob.data.uv_layers.active = ob.data.uv_layers["Lightmap"]
-        big = 2 if name == "ground" else 1
+        big = 2 if name in ("ground", "f3") else 1
         w, h = SIZE * big, SIZE * big // (2 if name == "floor" else 1)
-        a, b = (w // 2, h // 2) if name != "ground" else (SIZE // 2, SIZE // 2)
+        a, b = (w // 2, h // 2) if big == 1 else (SIZE // 2, SIZE // 2)
         portals(part)
         light(True, False)
         crown = bpy.data.objects.get("crown_leaf")
@@ -154,11 +155,15 @@ def probes():
     nx, ny, nz = DIM
     s = 0.012
     v, f = [], []
+    kept = np.zeros((nz, ny, nx), bool)
     cube = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
     for z in range(nz):
         for y in range(ny):
             for x in range(nx):
                 c = LO + Vector((x + .5, y + .5, z + .5))
+                if z > 12 and not any(b[0] - 4 < c.x < b[2] + 4 and b[1] - 4 < c.y < b[3] + 4 for b in TALL):
+                    continue
+                kept[z, y, x] = True
                 for d in cube:
                     n = Vector(d)
                     a = n.orthogonal().normalized() * s
@@ -193,7 +198,11 @@ def probes():
     out["bounce"] = bake(ob, "DIFFUSE", W, W, SPP * 2, 0, pass_filter={"INDIRECT"})
     light(False, True)
     out["sky"] = bake(ob, "DIFFUSE", W, W, SPP * 2, 0, pass_filter={"DIRECT", "INDIRECT"})
-    np.savez(WORK / "probes.npz", **{n: a[..., :3].reshape(-1, 3)[:len(f)].reshape(nz, ny, nx, 6, 3) for n, a in out.items()})
+    full = {}
+    for n, a in out.items():
+        full[n] = np.zeros((nz, ny, nx, 6, 3), "f4")
+        full[n][kept] = a[..., :3].reshape(-1, 3)[:len(f)].reshape(-1, 6, 3)
+    np.savez(WORK / "probes.npz", **full)
     bpy.data.objects.remove(ob)
 
 
@@ -228,11 +237,11 @@ def volume():
     nx, ny, nz = (d * FINE for d in DIM)
     out = np.zeros((nz, ny, nx), "f")
     inside = np.zeros((DIM[2], DIM[1], DIM[0]), bool)
-    rng = np.random.default_rng(3)
     t0 = time.time()
     SUB = 3
-    for z in range(nz):
-        J = rng.random((ny * nx, SUB, 3)).tolist()
+    def slab(z):
+        rows = np.zeros((ny, nx), "f")
+        J = np.random.default_rng(300 + z).random((ny * nx, SUB, 3)).tolist()
         n = 0
         for y in range(ny):
             for x in range(nx):
@@ -250,8 +259,29 @@ def volume():
                         t *= trans[h[2]]
                         p = h[0] + back * 0.004
                     acc += t
-                out[z, y, x] = acc / SUB
+                rows[y, x] = acc / SUB
                 n += 1
+        np.save(WORK / f"slab_{z}.npy", rows)
+
+    workers = os.cpu_count()
+    children = []
+    for w in range(workers):
+        pid = os.fork()
+        if pid == 0:
+            code = 1
+            try:
+                for z in range(w, nz, workers):
+                    slab(z)
+                code = 0
+            finally:
+                os._exit(code)
+        children.append(pid)
+    if any(os.waitpid(pid, 0)[1] for pid in children):
+        sys.exit("VOLUME a worker failed")
+    for z in range(nz):
+        part = WORK / f"slab_{z}.npy"
+        out[z] = np.load(part)
+        part.unlink()
     dirs = [Vector(d) for d in ((1, .1, .05), (-1, .1, .05), (.1, 1, .05), (.1, -1, .05), (.05, .1, 1), (.05, .1, -1))]
     for z in range(DIM[2]):
         for y in range(DIM[1]):

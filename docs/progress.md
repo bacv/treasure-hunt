@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-25 04:20 EST. Deadline 2026-12-25 05:58 EST.
+Updated 2026-12-25 09:20 EST. Second run until 13:16 EST.
 
 Work is on `master`. `world` is the same commit.
 
@@ -19,11 +19,13 @@ Work is on `master`. `world` is the same commit.
   a row of panes where the room is bright, not the real windows.
 
 ## Doing
-- Milestone 4: final packages and report. Frame times with the new trees on an Intel HD 4600.
-- A larger factory (two more halls, roofs, doorways) is being built on a branch.
+- Milestone 5 is done: great hall, sheet hall, kiln shed and rooftops, `reports/milestone-5.md`.
+- Milestone 6, polishing: `reports/milestone-6.md`. Frame rates on a graphics card are missing.
 
 ## Next
-- The game and the judge in one run with the newest claim format, on a local chain.
+- The game and the judge in one run with the newest claim format, on a local chain. The claim fixes were merged before
+  this, so use test money only.
+- A second review of how the judge counts sent verdicts (`8986e5b`).
 - Open findings in `docs/claim-review.md`, and the user's decision about a prize.
 
 ## Blockers and limits

@@ -6,17 +6,20 @@ const RUN := 4.8
 const JUMP := 5.4
 const GRAVITY := 14.0
 const REACH := 1.7
-const STEP := 0.34
+const AIMED := 0.9
+const STEP := 0.36
+const SOLE := 0.26
+const STEEP := 0.64
 const SHOULDER := 0.45
-const LADDER_TOP := AABB(Vector3(-18.4, 3.2, 5.6), Vector3(1.2, 0.7, 1.0))
 const BEHIND := 3.3
-const LADDER := AABB(Vector3(-17.75, -0.2, 5.75), Vector3(0.95, 4.2, 0.75))
+const Ladders := preload("res://scripts/ladders.gd")
 
 signal focused(item: Dictionary)
 
 var body: Body
 var pivot: Node3D
-var arm: SpringArm3D
+var arm: Node3D
+var reach := BEHIND
 var camera: Camera3D
 var lamp: SpotLight3D
 var state := "ground"
@@ -44,35 +47,35 @@ var descending := false
 var tried := {}
 var post := Vector3.ZERO
 var rescued := 0
+var climbing := {}
+var grounded := false
+var sole := SphereShape3D.new()
+var lens := SphereShape3D.new()
 
 
 func _ready() -> void:
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.28
-	capsule.height = 1.72
+	capsule.height = 1.72 - STEP
 	shape.shape = capsule
-	shape.position.y = 0.86
+	shape.position.y = STEP + capsule.height / 2.0
+	sole.radius = SOLE
 	add_child(shape)
-	floor_snap_length = 0.35
+	floor_snap_length = 0.0
 	floor_max_angle = deg_to_rad(50)
 	body = Body.new()
 	add_child(body)
 	pivot = Node3D.new()
 	pivot.top_level = true
 	add_child(pivot)
-	arm = SpringArm3D.new()
-	arm.spring_length = BEHIND
-	arm.margin = 0.15
+	arm = Node3D.new()
 	arm.position = Vector3(SHOULDER, 0, 0)
-	var probe := SphereShape3D.new()
-	probe.radius = 0.18
-	arm.shape = probe
-	arm.add_excluded_object(get_rid())
 	pivot.add_child(arm)
 	camera = Camera3D.new()
 	camera.fov = 62
 	camera.near = 0.08
+	camera.position.z = reach
 	camera.far = 260
 	arm.add_child(camera)
 	lamp = SpotLight3D.new()
@@ -128,7 +131,7 @@ func _physics_process(delta: float) -> void:
 		_:
 			walk(delta)
 	var speed := Vector2(velocity.x, velocity.z).length()
-	shown = "climb" if state in ["mantle", "ladder"] else ("air" if not is_on_floor() and coyote > 0.12 else "ground")
+	shown = "climb" if state in ["mantle", "ladder"] else ("air" if not grounded and coyote > 0.12 else "ground")
 	if inspecting:
 		shown = "inspect"
 	if state == "ladder":
@@ -146,7 +149,7 @@ func keep_safe(delta: float) -> void:
 	global_position.z = inside.y
 	if global_position.y < -8.0:
 		rescue()
-	if is_on_floor() and (trail.is_empty() or trail[-1].distance_to(global_position) > 1.2) and exits() > 5:
+	if grounded and (trail.is_empty() or trail[-1].distance_to(global_position) > 1.2) and exits() > 5:
 		trail.append(global_position)
 		if trail.size() > 12:
 			trail.pop_front()
@@ -165,9 +168,9 @@ func jammed() -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.278
-	capsule.height = 1.66
+	capsule.height = 1.70 - STEP
 	query.shape = capsule
-	query.transform = Transform3D(Basis(), global_position + Vector3(0, 0.88, 0))
+	query.transform = Transform3D(Basis(), global_position + Vector3(0, STEP + 0.01 + capsule.height / 2.0, 0))
 	query.exclude = [get_rid()]
 	return exits() < 3 or not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
@@ -208,15 +211,33 @@ func _process(delta: float) -> void:
 	var back := pivot.global_basis.z
 	var block := cast(start, start + back * (BEHIND + 0.25))
 	var free := BEHIND if block.is_empty() else clampf(start.distance_to(block.position) - 0.25, 0.05, BEHIND)
-	arm.spring_length = free if free < arm.spring_length else lerpf(arm.spring_length, free, 1.0 - exp(-delta * 8.0))
+	free = minf(free, sweep(start, back * BEHIND))
+	reach = free if free < reach else lerpf(reach, free, 1.0 - exp(-delta * 8.0))
+	camera.position.z = reach
+	body.visible = reach > (0.75 if body.visible else 0.95)
+
+
+func sweep(from: Vector3, motion: Vector3) -> float:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = lens
+	query.exclude = [get_rid()]
+	query.transform = Transform3D(Basis(), from)
+	var state_now := get_world_3d().direct_space_state
+	for radius: float in [0.18, 0.12, 0.08]:
+		lens.radius = radius
+		query.motion = Vector3.ZERO
+		if state_now.intersect_shape(query, 1).is_empty():
+			query.motion = motion
+			return maxf(0.05, motion.length() * state_now.cast_motion(query)[0])
+	return 0.05
 
 
 func walk(delta: float) -> void:
-	coyote = 0.0 if is_on_floor() else coyote + delta
+	coyote = 0.0 if grounded else coyote + delta
 	var direction := (Basis(Vector3.UP, yaw) * Vector3(wish.x, 0, wish.y)).limit_length(1.0)
 	var speed := RUN if want_run else WALK
 	var goal := direction * speed
-	var grip := 11.0 if is_on_floor() else 3.0
+	var grip := 11.0 if grounded else 3.0
 	velocity.x = lerpf(velocity.x, goal.x, 1.0 - exp(-delta * grip))
 	velocity.z = lerpf(velocity.z, goal.z, 1.0 - exp(-delta * grip))
 	velocity.y -= GRAVITY * delta
@@ -228,21 +249,60 @@ func walk(delta: float) -> void:
 		if coyote < 0.12:
 			velocity.y = JUMP
 			coyote = 1.0
-	elif not is_on_floor() and velocity.y < 1.0 and direction.length() > 0.5 and try_mantle():
+	elif not grounded and velocity.y < 1.0 and direction.length() > 0.5 and try_mantle():
 		return
-	if LADDER.has_point(global_position + Vector3(0, 0.2, 0)) and direction.length() > 0.5 and direction.x < -0.3 and global_position.y < 3.2:
+	climbing = Ladders.grab(self, direction)
+	if climbing:
 		state = "ladder"
 		velocity = Vector3.ZERO
 		return
-	if LADDER_TOP.has_point(global_position) and is_on_floor() and direction.x > 0.6:
-		state = "ladder"
-		descending = true
-		velocity = Vector3.ZERO
-		return
-	if is_on_floor():
-		step_up(delta)
+	if grounded and velocity.y <= 0.0:
 		slip_past(direction, delta)
+		velocity.y = 0.0
 	move_and_slide()
+	stand(delta)
+
+
+func ground_below(from: float, to: float) -> float:
+	var state_now := get_world_3d().direct_space_state
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = sole
+	query.exclude = [get_rid()]
+	query.transform = Transform3D(Basis(), global_position + Vector3(0, from + SOLE, 0))
+	query.motion = Vector3(0, to - from, 0)
+	var free := state_now.cast_motion(query)
+	if free[0] >= 1.0:
+		return -INF
+	if free[0] <= 0.0:
+		return global_position.y
+	return global_position.y + from + (to - from) * free[0]
+
+
+func too_steep(height: float) -> bool:
+	var above := Vector3(global_position.x, height + 0.3, global_position.z)
+	var flat := 0
+	for off: Vector3 in [Vector3.ZERO, Vector3(0.2, 0, 0), Vector3(-0.2, 0, 0), Vector3(0, 0, 0.2), Vector3(0, 0, -0.2)]:
+		var hit := cast(above + off, above + off - Vector3(0, 0.7, 0))
+		if not hit.is_empty() and hit.normal.y > STEEP:
+			flat += 1
+	return flat == 0
+
+
+func stand(delta: float) -> void:
+	if velocity.y > 0.1:
+		grounded = false
+		return
+	var reach := -0.35 if grounded else -0.02
+	var height := ground_below(STEP + 0.12, reach)
+	if height == -INF or too_steep(height) and not is_on_floor():
+		grounded = false
+		return
+	grounded = true
+	velocity.y = 0.0
+	var pace := 2.4 + Vector2(velocity.x, velocity.z).length()
+	var next := move_toward(global_position.y, height, pace * delta)
+	next = maxf(next, height - STEP * 0.8)
+	move_and_collide(Vector3(0, next - global_position.y, 0))
 
 
 func slip_past(direction: Vector3, delta: float) -> void:
@@ -252,27 +312,14 @@ func slip_past(direction: Vector3, delta: float) -> void:
 	if not test_move(global_transform, ahead * 0.1):
 		return
 	var side := ahead.cross(Vector3.UP)
-	var here := global_transform.translated(-ahead * 0.06 + Vector3(0, 0.03, 0))
-	for off: float in [0.1, 0.2, 0.3, 0.4]:
+	var here := global_transform.translated(-ahead * 0.06)
+	for off: float in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]:
 		for way: Vector3 in [side * off, -side * off]:
 			if not test_move(here, way) and not test_move(here.translated(way), ahead * 0.46):
 				var push := way.normalized() * WALK * 0.6
 				velocity.x = push.x + ahead.x * 0.2
 				velocity.z = push.z + ahead.z * 0.2
 				return
-
-
-func step_up(delta: float) -> void:
-	var motion := Vector3(velocity.x, 0, velocity.z) * delta
-	if motion.length() < 0.005 or not test_move(global_transform, motion):
-		return
-	var ahead := motion.normalized() * maxf(motion.length(), 0.12)
-	var raised := global_transform.translated(Vector3(0, STEP, 0))
-	if test_move(global_transform, Vector3(0, STEP, 0)) or test_move(raised, ahead):
-		return
-	var landing := KinematicCollision3D.new()
-	if test_move(raised.translated(ahead), Vector3(0, -STEP - 0.05, 0), landing) and landing.get_normal().y > 0.7:
-		global_position.y += STEP + landing.get_travel().y + 0.01
 
 
 func cast(a: Vector3, b: Vector3) -> Dictionary:
@@ -319,27 +366,7 @@ func mantle(delta: float) -> void:
 
 
 func ladder() -> void:
-	body.rotation.y = lerp_angle(body.rotation.y, -PI / 2.0, 0.2)
-	global_position.x = lerpf(global_position.x, -17.02, 0.2)
-	global_position.z = lerpf(global_position.z, 6.1, 0.2)
-	var climb := 1.0 if want_climb and wish.y <= 0.0 else -wish.y
-	if wish.length() < 0.1:
-		descending = false
-	if descending:
-		climb = -absf(climb)
-	velocity = Vector3(0, climb * 1.9, 0)
-	move_and_slide()
-	if want_jump and wish.y > 0.0:
-		state = "ground"
-		velocity = Vector3(2.5, 2.0, 0)
-	elif global_position.y > 3.0 and climb > 0.0:
-		state = "mantle"
-		from = global_position
-		to = Vector3(-17.85, 3.5, 6.1)
-		progress = 0.0
-	elif is_on_floor() and climb < 0.0 and global_position.y < 1.0:
-		state = "ground"
-		descending = false
+	Ladders.climb(self, climbing)
 
 
 func look_for_items() -> void:
@@ -349,6 +376,8 @@ func look_for_items() -> void:
 	var score := 0.45
 	var eye := global_position + Vector3(0, 1.2, 0)
 	var ahead := -Basis(Vector3.UP, yaw).z
+	var from := camera.global_position
+	var aim := -camera.global_basis.z
 	for item in items:
 		var near: Vector3 = eye.clamp(item.low, item.high)
 		var d := near - eye
@@ -359,6 +388,13 @@ func look_for_items() -> void:
 		var flat := Vector3(d.x, 0, d.z)
 		var facing := 0.7 if flat.length() < 0.15 else ahead.dot(flat.normalized())
 		var s := facing + 0.6 * (1.0 - d.length() / reach) + (0.25 if hint else 0.0)
+		if s + AIMED <= score:
+			continue
+		var box := AABB(item.low, item.high - item.low).grow(0.04)
+		var middle := box.get_center()
+		var hit: Variant = box.intersects_ray(from, aim)
+		if hit != null:
+			s += AIMED * (1.0 - 0.5 * clampf(aim.cross(middle - from).length() / (box.size.length() * 0.5), 0.0, 1.0))
 		if s > score and seen(eye, item):
 			score = s
 			best = item

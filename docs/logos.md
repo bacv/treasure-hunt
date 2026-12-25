@@ -138,7 +138,7 @@ at the organiser's cost. That was for games that could not post.
 - Start a daemon with `delivery_module` installed first (`logosctl --config-dir <dir> daemon start --detach`).
 - `answer`, `organiser_key` and `channel_key` must not be readable by other users. `tools/publish.sh` writes the first two.
 - `from_slot` must lie before the hunt started and must not change between restarts.
-- A restart reads the chain again, so places come out the same. The state folder holds the claims waiting to be posted (interim) and how many verdicts were sent without a gap. New winning verdicts are sent ahead of the others, so after a restart one past that count is sent once more.
+- A restart reads the chain again, so places come out the same. The state folder holds the claims waiting to be posted (interim) and how many verdicts were sent without a gap. After a restart the judge sends every winning verdict and the last 1024 others once more, in case they were lost. The game ignores a verdict it already has.
 - `glassworks-chain read <node> <hunt.json> <answer-file> <from-slot>` prints the finalized claims and their places.
 - Interim posting keeps one post unmined at a time per wallet note (`unmined`), takes one claim per player in turn, and lets treasure claims go first. Limits on wrong claims are set in `limits`.
 

@@ -31,7 +31,7 @@ func at(p: Vector3, yaw: float) -> void:
 func run() -> void:
 	var player: Player = main.player
 	await at(Vector3(17, 0.3, 0), PI / 2.0)
-	check("stands on the hall floor", player.is_on_floor(), player.global_position)
+	check("stands on the hall floor", player.grounded, player.global_position)
 
 	var start := player.global_position
 	player.wish = Vector2(0, -1)
@@ -57,7 +57,7 @@ func run() -> void:
 	for i in 60:
 		await ticks(1)
 		top = maxf(top, player.global_position.y)
-	check("jumps", top > 0.8 and top < 1.4 and player.is_on_floor(), "%.2f m high" % top)
+	check("jumps", top > 0.8 and top < 1.4 and player.grounded, "%.2f m high" % top)
 
 	var crate := {}
 	for item: Dictionary in main.hunt.world.items:
@@ -84,7 +84,7 @@ func run() -> void:
 	await at(Vector3(-16.6, 0.3, 6.1), PI / 2.0)
 	player.wish = Vector2(0, -1)
 	await ticks(260)
-	check("climbs the ladder to the mezzanine", player.global_position.y > 3.3 and player.is_on_floor(), player.global_position)
+	check("climbs the ladder to the mezzanine", player.global_position.y > 3.3 and player.grounded, player.global_position)
 
 	var hint := {}
 	for spot: Dictionary in main.hunt.world.spots:
@@ -108,7 +108,7 @@ func run() -> void:
 	await at(Vector3(19, 0.3, -0.5), -PI / 2.0)
 	player.wish = Vector2(0, -1)
 	await ticks(200)
-	check("walks from the hall into the next room", player.global_position.x > 23.0 and player.is_on_floor(), player.global_position)
+	check("walks from the hall into the next room", player.global_position.x > 23.0 and player.grounded, player.global_position)
 
 	var lost := []
 	for room: Dictionary in main.hunt.world.rooms:
@@ -116,7 +116,7 @@ func run() -> void:
 		centre.y = 3.6 if room.outdoor else minf(3.6, room.height / 10.0 - 2.6)
 		await at(centre, 0.0)
 		await ticks(50)
-		if player.global_position.y < -0.3 or not player.is_on_floor():
+		if player.global_position.y < -0.3 or not player.grounded:
 			lost.append(room.name)
 	check("every room has a floor", lost.is_empty(), lost)
 	var blocked := []
