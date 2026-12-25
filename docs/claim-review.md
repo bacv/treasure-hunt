@@ -9,7 +9,7 @@ No way was found to win without the item's key, to forge a winning verdict, or t
 
 ## State
 
-Findings 1, 3, 4 and 7 are fixed here, and 10 by 7a1260c on `master`. The others are open.
+Findings 1, 3, 4, 7 and 9 are fixed here, and 10 by 7a1260c on `master`. The others are open.
 
 - `module/`, `tools/claim.py` and `tools/publish.sh` changed. `game/hunt.json` needs no new signature, but claims and
   verdicts have a new form: the old and new game and judge do not understand each other. Ship them together **with a new
@@ -111,9 +111,9 @@ the winner waited for N verdicts. The cost to the attacker is only the fee of ea
   - The judge handles messages in the order they arrive, so up to 1,024 waiting claim messages, junk too, are checked
     before it sees that a send has ended.
 - Still possible, before that: every inscription up to the last final block is read and checked before any verdict is
-  sent, without a limit on their number. A restart reads again from `from_slot`, and so does a failed read of the first
-  scan. Junk on the chain makes this longer, by a check for each and not by a send. With `interim`, a winning claim
-  from messaging also waits for the posts not yet mined (one by default).
+  sent, without a limit on their number. A restart reads again from `from_slot`. Junk on the chain makes this longer,
+  by a check for each and not by a send. With `interim`, a winning claim from messaging also waits for the posts not yet
+  mined (one by default).
 - Junk still delays the verdicts of honest wrong claims, one send each. Their repeats also wait behind repeats of
   junk, which anyone can ask for without a fee: 2 s for each junk entry, as before this change.
 - Not built, for the user to decide: the organiser works all 217 items once (about 40 minutes) and the judge drops
@@ -149,14 +149,23 @@ The judge rejected a padded claim and `read` accepted it, so the public check co
 `finalized` in `chain/src/main.rs` does not check parent links or that the range ends at the last final block, and the
 next slot only moves forward.
 
-### 9. Medium: a node that stops answering hangs the judge (read)
+### 9. Fixed, was medium: a node that stopped answering hung the judge
 
-The HTTP client has no timeout, and the chain read is awaited inside the only loop, so verdicts, saving and SIGTERM wait.
-Fix: a timeout around the read.
+The HTTP client has no timeout, and the chain read was awaited inside the only loop, so verdicts, saving and SIGTERM
+waited.
 
-For 8 and 9, `docs/claim-review/chain-review.rs` holds two tests with a stand-in node. **They have never run:** the
-chain crate compiled here but its test program dies with SIGILL on this CPU, which has no ADX. To run them on a machine
-with ADX, copy the file to `chain/src/review.rs`, add `#[cfg(test)] mod review;` to `main.rs`, and run
+- Test: `a_node_that_stops_answering_does_not_hang_the_read_of_the_chain` in `chain/src/main.rs`
+- Fixed: each request for the chain read, and the funding of a post, fails after 30 s and is tried again. The read runs
+  beside the loop, at most 1,000 slots at a time, so verdicts, messages, saving and SIGTERM go on.
+- With `interim`, no post is made and the channel is not followed while a read runs, as before. While the node does not
+  answer a funding request, the loop still waits for it, up to 30 s each time, but SIGTERM stops the judge at once.
+- Run only with a stand-in for the Logos SDK and the node: there, the old judge did not stop on SIGTERM and sent 7 of 16
+  verdicts, and the new one stopped at once, sent all 16 and went on when the node answered again. **Never run with the
+  real SDK**, with which it only passed `cargo check`.
+
+The chain crate's test program dies with SIGILL on this CPU, which has no ADX, so the test above and the one for 8 in
+`docs/claim-review/chain-review.rs` need a machine with ADX. For 9, run `cargo test` in `chain/`. For 8, which **has
+never run**, copy the file to `chain/src/review.rs`, add `#[cfg(test)] mod review;` to `main.rs`, and run
 `cargo test review`. The stand-in's answers may need correcting first.
 
 ### 10. Fixed in 7a1260c, was medium: a player who pays could not ask again for a lost verdict (read)
@@ -193,7 +202,7 @@ A file cut short by a crash stops the game at every start, and removing it by ha
   again.
 - Fixed: a signature in upper case passed, so a claim had two spellings: `f7_a_claim_has_exactly_one_spelling`. Now
   `wire.rs` refuses upper case in every signature, as it did in keys.
-- A failed chain read starts again from `from_slot` (read).
+- Fixed with 9: a failed chain read started again from `from_slot`. Now it goes on from the last 1,000 slots it read.
 
 ## Commit, then reveal (finding 2)
 

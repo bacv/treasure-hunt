@@ -15,9 +15,10 @@ use lb_zone_sdk::{CommonHttpClient, Slot};
 use std::collections::VecDeque;
 use std::time::Duration;
 
-type Failure = Box<dyn std::error::Error>;
+type Failure = Box<dyn std::error::Error + Send + Sync>;
 
 const TIME_LIMIT: Duration = Duration::from_secs(600);
+const NODE_LIMIT: Duration = Duration::from_secs(30);
 
 const USAGE: &str = "usage:
   glassworks-chain post <node-url> <channel-hex> <signing-seed-hex> <funding-pk-hex> <file>...
@@ -115,35 +116,43 @@ async fn post(
     Ok(())
 }
 
-async fn finalized(
-    node: &NodeHttpClient,
-    from: u64,
-    mut each: impl FnMut(&[u8]),
-) -> Result<u64, Failure> {
-    let lib_slot = node
-        .consensus_info()
-        .await?
+async fn within<T>(work: impl Future<Output = T>) -> Result<T, String> {
+    tokio::time::timeout(NODE_LIMIT, work)
+        .await
+        .map_err(|_| format!("the node gave no answer in {} s", NODE_LIMIT.as_secs()))
+}
+
+struct Range {
+    next: u64,
+    last: bool,
+    inscriptions: Vec<Vec<u8>>,
+}
+
+async fn finalized(node: &NodeHttpClient, start: u64) -> Result<Range, Failure> {
+    let lib_slot = within(node.consensus_info())
+        .await??
         .cryptarchia_info
         .lib_slot
         .into_inner();
-    let mut start = from;
-    while start <= lib_slot {
-        let end = lib_slot.min(start.saturating_add(999));
-        let blocks = node
-            .immutable_blocks(Slot::new(start), Slot::new(end))
-            .await?;
-        for block in blocks {
-            for tx in &block.transactions {
-                for op in tx.op_refs() {
-                    if let OpRef::ChannelInscribe(inscribe) = op {
-                        each(&inscribe.inscription);
-                    }
+    let end = lib_slot.min(start.saturating_add(999));
+    let mut range = Range {
+        next: start.max(end + 1),
+        last: end == lib_slot,
+        inscriptions: Vec::new(),
+    };
+    if start > end {
+        return Ok(range);
+    }
+    for block in within(node.immutable_blocks(Slot::new(start), Slot::new(end))).await?? {
+        for tx in &block.transactions {
+            for op in tx.op_refs() {
+                if let OpRef::ChannelInscribe(inscribe) = op {
+                    range.inscriptions.push(inscribe.inscription.to_vec());
                 }
             }
         }
-        start = end + 1;
     }
-    Ok(start)
+    Ok(range)
 }
 
 fn read_answer(path: &str, hunt: &Hunt) -> Result<Answer, Failure> {
@@ -154,27 +163,34 @@ fn read_answer(path: &str, hunt: &Hunt) -> Result<Answer, Failure> {
     Ok(answer)
 }
 
-async fn read(url: &str, hunt: &str, answer: &str, from: u64) -> Result<(), Failure> {
+async fn read(url: &str, hunt: &str, answer: &str, mut from: u64) -> Result<(), Failure> {
     let (hunt, _) = open_hunt(&std::fs::read_to_string(hunt)?)
         .ok_or("the hunt is not signed by its organiser")?;
     let answer = read_answer(answer, &hunt)?;
     let mut board = Board::default();
-    finalized(&node(url)?, from, |data| {
-        let Some(claim) = hunt.judge(data) else {
-            return;
-        };
-        let found = answer.wins(&claim);
-        if let Some(entry) = board.add(claim, found) {
-            let verdict = if entry.found {
-                format!("FOUND place={}", entry.place)
-            } else {
-                format!("not-the-treasure no={}", entry.place)
-            };
-            println!("claim player={} {verdict}", entry.claim.player);
+    let node = node(url)?;
+    loop {
+        let range = finalized(&node, from).await?;
+        for claim in range
+            .inscriptions
+            .iter()
+            .filter_map(|data| hunt.judge(data))
+        {
+            let found = answer.wins(&claim);
+            if let Some(entry) = board.add(claim, found) {
+                let verdict = if entry.found {
+                    format!("FOUND place={}", entry.place)
+                } else {
+                    format!("not-the-treasure no={}", entry.place)
+                };
+                println!("claim player={} {verdict}", entry.claim.player);
+            }
         }
-    })
-    .await?;
-    Ok(())
+        if range.last {
+            return Ok(());
+        }
+        from = range.next;
+    }
 }
 
 #[tokio::main]
@@ -204,4 +220,18 @@ async fn main() -> Result<(), Failure> {
         _ => return Err(USAGE.into()),
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_node_that_stops_answering_does_not_hang_the_read_of_the_chain() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let node = node(&url).unwrap();
+        let read = tokio::time::timeout(NODE_LIMIT * 2, finalized(&node, 0)).await;
+        assert!(read.expect("the read never ended").is_err());
+    }
 }
