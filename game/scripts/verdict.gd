@@ -37,6 +37,8 @@ func card(thing: Dictionary, text: String, called: String) -> void:
 	if not await reach(thing, AROUND):
 		check("reaches %s" % thing.id, false, main.player.global_position)
 		return
+	var state := "(%s)" % main.STATES[main.hunt.results.get(thing.id, "worked")]
+	check("the prompt of %s tells the answer" % thing.id, await until(func() -> bool: return state in main.hud.prompt.text, 10.0), main.hud.prompt.text)
 	main.inspect(true)
 	check("the card of %s tells the answer" % thing.id, await until(func() -> bool: return main.hud.verdict.text == text, 10.0), main.hud.verdict.text)
 	await shot(called)
