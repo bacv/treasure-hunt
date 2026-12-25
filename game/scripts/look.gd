@@ -18,7 +18,7 @@ static var known := {}
 var slots: Dictionary
 var rooms: Array = []
 var materials := {}
-var solids: Array[MeshInstance3D] = []
+var faces := {}
 var sun: DirectionalLight3D
 var environment: Environment
 var exposure := INSIDE
@@ -93,7 +93,12 @@ func dress(node: MeshInstance3D) -> void:
 		var kind: String = slots[part].materials[i]
 		node.set_surface_override_material(i, realtime_material(kind) if mode == "realtime" else baked_material(part, kind))
 	if solid:
-		solids.append(node)
+		var ends: PackedInt32Array = []
+		var total := 0
+		for i in node.mesh.get_surface_count():
+			total += node.mesh.surface_get_array_index_len(i) / 3
+			ends.append(total)
+		faces[part] = ends
 		node.create_trimesh_collision()
 
 
@@ -213,6 +218,14 @@ func add_air() -> void:
 	material.set_shader_parameter("blue_noise", load("res://textures/bluenoise.png"))
 	quad.material_override = material
 	add_child(quad)
+
+
+func surface_kind(part: String, face: int) -> String:
+	var ends: PackedInt32Array = faces.get(part, PackedInt32Array())
+	for i in ends.size():
+		if face < ends[i]:
+			return slots[part].materials[i]
+	return ""
 
 
 func indoors(p: Vector3) -> bool:

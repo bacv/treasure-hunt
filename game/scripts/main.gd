@@ -59,6 +59,9 @@ func _ready() -> void:
 		link.closed.connect(get_tree().quit)
 		link.received.connect(on_message)
 		add_child(link)
+	var ears := Ears.new()
+	ears.main = self
+	add_child(ears)
 	var helper := "studio" if argument("shots") else argument("run")
 	if helper in ["studio", "drill", "meet", "work"]:
 		var node: Node = load("res://scripts/%s.gd" % helper).new()

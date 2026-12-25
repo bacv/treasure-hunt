@@ -37,9 +37,11 @@ func run() -> void:
 	player.wish = Vector2(0, -1)
 	await ticks(60)
 	var walked := start.distance_to(player.global_position)
+	var ears: Ears = main.get_children().filter(func(n: Node) -> bool: return n is Ears)[0]
 	check("walks", walked > 1.8 and walked < 3.0, "%.2f m in 1 s" % walked)
 	await at(Vector3(20.5, 0.3, 0), PI / 2.0)
 	player.wish = Vector2(0, -1)
+	check("hears stone underfoot", ears.surface() == "stone", ears.surface())
 	player.want_run = true
 	start = player.global_position
 	await ticks(60)
@@ -76,6 +78,7 @@ func run() -> void:
 	await ticks(1)
 	player.want_jump = false
 	await ticks(90)
+	check("hears wood on the crate", ears.surface() == "wood", ears.surface())
 	check("climbs onto the crate", absf(player.global_position.y - crate.high.y) < 0.12, player.global_position)
 
 	await at(Vector3(-16.6, 0.3, 6.1), PI / 2.0)
