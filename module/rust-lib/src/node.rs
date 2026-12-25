@@ -54,6 +54,15 @@ pub fn connect(session: &Arc<Session>, packets: Receiver<Packet>) -> Result<(), 
     let messages = delivery.on_message_received().map_err(|e| e.to_string())?;
     let started = delivery.on_node_started().map_err(|e| e.to_string())?;
     let changes = delivery.on_connection_state_changed().map_err(|e| e.to_string())?;
+    let errors = delivery.on_message_error().map_err(|e| e.to_string())?;
+    let loser = Arc::clone(session);
+    std::thread::spawn(move || {
+        for event in errors {
+            if let Some(e) = DeliveryModuleClient::decode_message_error(&event) {
+                loser.lost(&e.message_hash);
+            }
+        }
+    });
     let watcher = Arc::clone(session);
     std::thread::spawn(move || {
         for event in changes {
@@ -87,8 +96,9 @@ pub fn connect(session: &Arc<Session>, packets: Receiver<Packet>) -> Result<(), 
             let (topic, bytes) = (packet.topic.clone(), packet.bytes.clone());
             crate::modules()
                 .delivery_module
-                .send_async(&topic, &bytes, move |result| {
-                    if let Err(error) = outcome(result) {
+                .send_async(&topic, &bytes, move |result| match outcome(result) {
+                    Ok(hash) => sender.sent_as(packet, hash.as_str().unwrap_or_default()),
+                    Err(error) => {
                         eprintln!("treasure_hunt: send: {error}");
                         sender.refused(&packet);
                     }

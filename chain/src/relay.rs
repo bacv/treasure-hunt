@@ -238,6 +238,7 @@ impl Service {
             && self.unmined() < self.max_unmined
             && let Some(post) = self.relay.next(now_ms())
         {
+            self.save();
             let data = Inscription::new_unchecked(post.bytes().to_vec());
             match self.sequencer.handle().publish(data).await {
                 Ok((result, _)) => {
@@ -249,6 +250,7 @@ impl Service {
                         }
                     }
                     self.relay.sent(post);
+                    self.dirty = true;
                 }
                 Err(error @ (Error::Network(_) | Error::Unavailable { .. })) => {
                     println!("post held back: {error}");

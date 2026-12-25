@@ -10,6 +10,7 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+const HASHES_KEEP: usize = 1024;
 const NOTICES: usize = 256;
 const RESEND_MS: u64 = 20 * 60_000;
 const RESEND_MAX_MS: u64 = 16 * RESEND_MS;
@@ -44,6 +45,7 @@ struct Inner {
     known: BTreeSet<String>,
     post_all: bool,
     posted: BTreeMap<String, Posted>,
+    hashes: VecDeque<(String, Packet)>,
     resend_at: u64,
     verdicts: BTreeMap<String, Value>,
     link: String,
@@ -160,6 +162,7 @@ impl Session {
                 known: BTreeSet::new(),
                 post_all: saved["post_all"].as_bool().unwrap_or(false),
                 posted: BTreeMap::new(),
+                hashes: VecDeque::new(),
                 resend_at: 0,
                 verdicts: BTreeMap::new(),
                 link: "offline".to_owned(),
@@ -176,6 +179,20 @@ impl Session {
         std::thread::Builder::new()
             .name("item-work".into())
             .spawn(move || worker.run_work())?;
+        let clock = Arc::downgrade(&session);
+        std::thread::Builder::new()
+            .name("claim-resend".into())
+            .spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                let Some(session) = clock.upgrade() else {
+                    return;
+                };
+                if lock(&session.work).closed {
+                    return;
+                }
+                session.resend(now_ms());
+            })?;
+        session.post();
         Ok(session)
     }
 
@@ -203,7 +220,9 @@ impl Session {
             "t": "welcome", "me": inner.room.me(), "name": inner.room.name, "world": inner.hunt.world,
             "hints": inner.hunt.hints, "done": done, "post_all": inner.post_all, "link": inner.link,
         }));
-        for verdict in inner.verdicts.values() {
+        let mut verdicts: Vec<&Value> = inner.verdicts.values().collect();
+        verdicts.sort_by_key(|verdict| verdict["place"].as_u64());
+        for verdict in verdicts {
             inner.tell(verdict.clone());
         }
         for line in inner.room.chat() {
@@ -361,6 +380,27 @@ impl Session {
         }
     }
 
+    pub fn sent_as(&self, packet: Packet, hash: &str) {
+        let mut inner = lock(&self.inner);
+        if inner.hunt.judge(&packet.bytes).is_some() {
+            inner.hashes.push_back((hash.to_owned(), packet));
+            if inner.hashes.len() > HASHES_KEEP {
+                inner.hashes.pop_front();
+            }
+        }
+    }
+
+    pub fn lost(&self, hash: &str) {
+        let packet = {
+            let mut inner = lock(&self.inner);
+            let at = inner.hashes.iter().position(|(sent, _)| sent == hash);
+            at.and_then(|at| inner.hashes.remove(at))
+        };
+        if let Some((_, packet)) = packet {
+            self.refused(&packet);
+        }
+    }
+
     pub fn refused(&self, packet: &Packet) {
         let mut inner = lock(&self.inner);
         if let Some(claim) = inner.hunt.judge(&packet.bytes) {
@@ -472,11 +512,15 @@ impl Inner {
         let me = self.room.me();
         let mut due = Vec::new();
         for (item, posted) in &mut self.posted {
-            if now >= posted.next && !self.verdicts.contains_key(&format!("{me}{}", posted.key)) {
+            if self.verdicts.contains_key(&format!("{me}{}", posted.key)) {
+                continue;
+            }
+            if now >= posted.next {
                 posted.pause = (posted.pause * 2).min(RESEND_MAX_MS);
                 posted.next = now + posted.pause;
                 due.push(item.clone());
             }
+            self.resend_at = self.resend_at.min(posted.next);
         }
         due
     }
@@ -488,6 +532,20 @@ impl Inner {
             self.known.remove(&id);
             self.tell(json!({"t": "left", "id": id}));
         }
+    }
+
+    fn room_for_finder(&mut self, id: &str, place: u32) -> bool {
+        if self.verdicts.contains_key(id) || self.verdicts.len() < 2 * NOTICES {
+            return true;
+        }
+        let last = self
+            .verdicts
+            .iter()
+            .filter(|(_, verdict)| verdict["mine"] == false)
+            .max_by_key(|(_, verdict)| verdict["place"].as_u64())
+            .filter(|(_, verdict)| verdict["place"].as_u64() > Some(u64::from(place)))
+            .map(|(id, _)| id.clone());
+        last.is_some_and(|last| self.verdicts.remove(&last).is_some())
     }
 
     fn judge(&mut self, bytes: &[u8]) {
@@ -508,7 +566,7 @@ impl Inner {
         let found = found && key == self.hunt.treasure;
         if signer != self.organiser
             || world != self.hunt.world
-            || !(mine || found && self.verdicts.len() < 2 * NOTICES)
+            || !(mine || found && self.room_for_finder(&format!("{player}{key}"), place))
         {
             return;
         }
@@ -751,6 +809,66 @@ mod tests {
         assert_eq!(a.network.try_recv().unwrap().bytes, first.bytes);
         a.session.resend(now + RESEND_MS / 2);
         assert!(a.network.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_restart_posts_the_claims_again() {
+        let dir = folder("restart-post");
+        let a = join("Ada", &dir);
+        a.session.from_game(&json!({"t": "post_all", "on": true}));
+        a.session
+            .from_game(&json!({"t": "inspect", "item": item(7)}));
+        wait(&a.game, "done");
+        a.network.recv_timeout(Duration::from_secs(5)).unwrap();
+        a.session.from_game(&json!({"t": "post_all", "on": true}));
+        a.session.close();
+        let again = join("Ada", &dir);
+        let packet = again.network.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(hunt().judge(&packet.bytes).unwrap().found);
+    }
+
+    #[test]
+    fn a_lost_claim_is_sent_again_without_the_game() {
+        let a = join("Ada", &folder("lost"));
+        a.session.from_game(&json!({"t": "post_all", "on": true}));
+        a.session
+            .from_game(&json!({"t": "inspect", "item": item(7)}));
+        let packet = a.network.recv_timeout(Duration::from_secs(5)).unwrap();
+        a.session.detach();
+        a.session.sent_as(packet, "0x1");
+        a.session.lost("0x1");
+        let again = loop {
+            let packet = a.network.recv_timeout(Duration::from_secs(15)).unwrap();
+            if let Some(claim) = hunt().judge(&packet.bytes) {
+                break claim;
+            }
+        };
+        assert!(again.found);
+    }
+
+    #[test]
+    fn an_early_finder_is_kept_when_verdicts_are_full() {
+        let a = join("Ada", &folder("full"));
+        let topic = wire::topic("w", "board");
+        let verdict = |n: u32| {
+            let body = Body::Verdict {
+                world: "w".into(),
+                player: format!("player{n}"),
+                key: hunt().treasure,
+                found: true,
+                place: n,
+            };
+            wire::seal(&organiser(), &body)
+        };
+        for n in 2..2 + 2 * NOTICES as u32 {
+            a.session.from_network(&topic, &verdict(n), true);
+        }
+        a.session.from_network(&topic, &verdict(5000), true);
+        a.session.from_network(&topic, &verdict(1), true);
+        let (game, heard) = channel();
+        a.session.attach(game);
+        assert_eq!(wait(&heard, "verdict")["place"], 1);
+        assert_eq!(lock(&a.session.inner).verdicts.len(), 2 * NOTICES);
     }
 
     #[test]

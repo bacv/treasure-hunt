@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::ops::Bound::{Excluded, Unbounded};
 
 const REPEAT_MS: u64 = 2_000;
+const RECHECK: usize = 1024;
 
 type Id = (String, String);
 
@@ -117,6 +118,7 @@ pub struct Relay {
     budget: Budget,
     paid: bool,
     told: usize,
+    recheck: usize,
     again: VecDeque<usize>,
     again_set: BTreeSet<usize>,
     again_at: u64,
@@ -143,6 +145,7 @@ impl Relay {
             ahead: BTreeMap::new(),
             paid: false,
             told: 0,
+            recheck: 0,
             again: VecDeque::new(),
             again_set: BTreeSet::new(),
             again_at: 0,
@@ -307,7 +310,14 @@ impl Relay {
             return Ok(None);
         };
         self.forget(&id(&claim));
-        Ok(self.board.add(claim))
+        if self.board.add(claim).is_none() {
+            return Ok(None);
+        }
+        let n = self.board.entries.len() - 1;
+        if n < self.recheck && n + RECHECK >= self.recheck {
+            self.retell(n);
+        }
+        Ok(self.board.entries.last())
     }
 
     pub fn view<'a>(&mut self, unfinalized: impl IntoIterator<Item = &'a [u8]>) {
@@ -387,7 +397,7 @@ impl Relay {
             .chain(lines)
             .map(|bytes| String::from_utf8_lossy(bytes))
             .collect();
-        json!({"treasure": self.hunt.treasure, "told": self.told, "waiting": waiting})
+        json!({"treasure": self.hunt.treasure, "told": self.told, "budget": self.budget.state(), "waiting": waiting})
     }
 
     pub fn restore(&mut self, saved: &Value) -> Result<(), &'static str> {
@@ -396,9 +406,15 @@ impl Relay {
         }
         let told = saved["told"].as_u64().ok_or("the saved state is damaged")?;
         self.told = usize::try_from(told).map_err(|_| "the saved state is damaged")?;
+        self.recheck = self.told;
+        if let Ok((tokens, at_ms)) = serde_json::from_value(saved["budget"].clone()) {
+            self.budget.resume(tokens, at_ms);
+        }
+        let waiting = std::mem::replace(&mut self.limits.waiting, usize::MAX);
         for claim in saved["waiting"].as_array().into_iter().flatten() {
             self.hear(claim.as_str().unwrap_or_default().as_bytes());
         }
+        self.limits.waiting = waiting;
         Ok(())
     }
 }
@@ -663,7 +679,7 @@ mod tests {
     }
 
     #[test]
-    fn a_restart_keeps_the_queue_and_neither_reposts_nor_retells() {
+    fn a_restart_keeps_the_queue_repeats_verdicts_and_does_not_repost() {
         let mut old = relay(Limits::default());
         for bytes in [wrong(1, 1), wrong(1, 2), right(2), wrong(3, 3), wrong(4, 4)] {
             old.hear(&bytes);
@@ -682,7 +698,7 @@ mod tests {
             new.finalized(bytes).unwrap();
         }
         new.view([sent[3].as_slice()]);
-        assert_eq!(verdicts(&mut new, 0).len(), 2);
+        assert_eq!(verdicts(&mut new, 0).len(), 3);
         let rest = BTreeSet::from([sent[4].clone(), wrong(5, 5)]);
         assert_eq!(BTreeSet::from_iter(drain(&mut new, 0)), rest);
     }
@@ -713,5 +729,33 @@ mod tests {
         relay.view([]);
         relay.finalized(&right(1)).unwrap();
         assert_eq!(verdicts(&mut relay, 0), [(name(1), true, 1)]);
+    }
+
+    #[test]
+    fn a_restart_keeps_the_queue_the_budget_and_repeats_verdicts() {
+        let limits = Limits {
+            waiting: 4,
+            ahead: 2,
+            burst: 2,
+            posts_per_hour: 1,
+            ..Limits::default()
+        };
+        let mut first = relay(limits.clone());
+        for n in 1..=4 {
+            first.hear(&wrong(n, n));
+        }
+        let posted = drain(&mut first, 1_000_000_000);
+        assert_eq!(posted.len(), 2);
+        for n in 5..=6 {
+            assert_eq!(first.hear(&wrong(n, n)), Heard::Queued);
+        }
+        first.finalized(&posted[0]).unwrap();
+        first.told(0, 1_000_000_000);
+        let mut again = relay(limits);
+        again.restore(&first.save()).unwrap();
+        assert_eq!(again.waiting(), 5);
+        again.finalized(&posted[0]).unwrap();
+        assert_eq!(again.verdict(1_000_000_000).unwrap().0, 0);
+        assert_eq!(drain(&mut again, 1_000_000_001).len(), 0);
     }
 }
