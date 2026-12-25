@@ -265,6 +265,14 @@ func surface_kind(part: String, face: int) -> String:
 	return ""
 
 
+func edge() -> Rect2:
+	for node in solids:
+		if node.name == "ground":
+			var box: AABB = node.global_transform * node.get_aabb()
+			return Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(-6.0)
+	return Rect2(-1000, -1000, 2000, 2000)
+
+
 func indoors(p: Vector3) -> bool:
 	for r: Array in rooms:
 		if p.x > r[0] and p.x < r[2] and -p.z > r[1] and -p.z < r[3] and p.y < r[4]:

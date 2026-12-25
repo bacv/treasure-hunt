@@ -33,6 +33,11 @@ var wish := Vector2.ZERO
 var want_jump := false
 var want_run := false
 var turning := 1.0
+var edge := Rect2(-1000, -1000, 2000, 2000)
+var trail: Array[Vector3] = []
+var wedged := 0.0
+var post := Vector3.ZERO
+var rescued := 0
 
 
 func _ready() -> void:
@@ -122,6 +127,62 @@ func _physics_process(delta: float) -> void:
 		speed = absf(velocity.y) * 2.0
 	body.animate(shown, speed, delta)
 	look_for_items()
+	keep_safe(delta)
+
+
+func keep_safe(delta: float) -> void:
+	if state != "ground":
+		return
+	var inside := Vector2(global_position.x, global_position.z).clamp(edge.position, edge.end)
+	global_position.x = inside.x
+	global_position.z = inside.y
+	if global_position.y < -8.0:
+		rescue()
+	if is_on_floor() and (trail.is_empty() or trail[-1].distance_to(global_position) > 1.2) and exits() > 5:
+		trail.append(global_position)
+		if trail.size() > 12:
+			trail.pop_front()
+	if wish.length() < 0.3 or post.distance_to(global_position) > 0.3:
+		post = global_position
+		wedged = 0.0
+	wedged += delta
+	if wedged > 3.0 and jammed() or wedged > 7.0:
+		wedged = 0.0
+		rescue()
+
+
+func jammed() -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.278
+	capsule.height = 1.66
+	query.shape = capsule
+	query.transform = Transform3D(Basis(), global_position + Vector3(0, 0.88, 0))
+	query.exclude = [get_rid()]
+	return exits() < 3 or not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+func exits() -> int:
+	var free := 0
+	var raised := global_transform.translated(Vector3(0, STEP, 0))
+	for i in 8:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8.0) * 0.45
+		if not test_move(global_transform, way) or not test_move(raised, way):
+			free += 1
+	return free
+
+
+func rescue() -> void:
+	rescued += 1
+	var here := global_position
+	while not trail.is_empty():
+		var spot: Vector3 = trail.pop_back()
+		if spot.distance_to(here) > 1.0:
+			velocity = Vector3.ZERO
+			place(spot + Vector3(0, 0.05, 0), yaw)
+			return
+	velocity = Vector3.ZERO
+	place(Vector3(7.5, 0.1, 0.4), yaw)
 
 
 func _process(delta: float) -> void:
@@ -156,8 +217,6 @@ func walk(delta: float) -> void:
 	if is_on_floor():
 		step_up(delta)
 	move_and_slide()
-	if global_position.y < -8.0:
-		place(Vector3(0, 0.2, 0), yaw)
 
 
 func step_up(delta: float) -> void:
@@ -190,11 +249,11 @@ func try_mantle() -> bool:
 		if not cast(global_position + Vector3(0, 1.0, 0), Vector3(global_position.x, spot.y + 0.4, global_position.z)).is_empty():
 			continue
 		var capsule := CapsuleShape3D.new()
-		capsule.radius = 0.24
-		capsule.height = 1.5
+		capsule.radius = 0.30
+		capsule.height = 1.72
 		var room := PhysicsShapeQueryParameters3D.new()
 		room.shape = capsule
-		room.transform = Transform3D(Basis(), spot + Vector3(0, 0.85, 0))
+		room.transform = Transform3D(Basis(), spot + Vector3(0, 0.89, 0))
 		room.exclude = [get_rid()]
 		if not get_world_3d().direct_space_state.intersect_shape(room, 1).is_empty():
 			continue

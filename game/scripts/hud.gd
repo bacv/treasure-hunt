@@ -6,6 +6,7 @@ const INK := Color(0.13, 0.10, 0.08)
 const PALE := Color(0.93, 0.91, 0.84)
 
 signal resumed
+signal freed
 signal posting_chosen(all: bool)
 signal said(text: String)
 signal name_chosen(called: String)
@@ -17,6 +18,8 @@ var writing: Label
 var bar: ProgressBar
 var verdict: Label
 var banner: VBoxContainer
+var agent_row: HBoxContainer
+var agent_text: LineEdit
 var corner: Label
 var toast: Label
 var notebook: PanelContainer
@@ -160,10 +163,24 @@ func build_menu() -> void:
 	setting(grid, "mouse", "Mouse speed", slider("mouse", 0.3, 2.5))
 	setting(grid, "fullscreen", "Full screen (F11)", switch("fullscreen"))
 	setting(grid, "ps1", "Old console look", switch("ps1"))
+	setting(grid, "agent", "Let my AI agent join me (MCP)", switch("agent"))
 	settings.changed.connect(show_setting)
+	agent_row = HBoxContainer.new()
+	agent_row.visible = false
+	inside.add_child(agent_row)
+	agent_text = LineEdit.new()
+	agent_text.editable = false
+	agent_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	agent_row.add_child(agent_text)
+	var copy := Button.new()
+	copy.text = "Copy command"
+	copy.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(agent_text.text)
+		copy.text = "Copied")
+	agent_row.add_child(copy)
 	var keys := label(15, Color(PALE, 0.75), inside)
-	keys.text = "WASD move     Shift run     Space jump and climb\nE inspect     Tab notebook     F lamp     T talk     Esc menu"
-	for pair: Array in [["Play", func() -> void: resumed.emit()], ["Leave", func() -> void: get_tree().quit()]]:
+	keys.text = "WASD move     Shift run     Space jump and climb\nE inspect     Q pick up a stone     Left click throw     Tab notebook     F lamp     T talk     Esc menu"
+	for pair: Array in [["Play", func() -> void: resumed.emit()], ["I am stuck", func() -> void: freed.emit()], ["Leave", func() -> void: get_tree().quit()]]:
 		var button := Button.new()
 		button.text = pair[0]
 		button.custom_minimum_size = Vector2(0, 44)

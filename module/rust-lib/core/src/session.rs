@@ -1,5 +1,5 @@
 use crate::hunt::{self, Hunt};
-use crate::room::{Budget, Heard, Room, Sample};
+use crate::room::{Budget, Heard, Room, Sample, EXTRA_MAX};
 use crate::wire::{self, Body};
 use ed25519_dalek::SigningKey;
 use serde_json::{json, Value};
@@ -29,6 +29,7 @@ struct Inner {
     organiser: String,
     game: Option<Sender<Value>>,
     pending: Vec<Sample>,
+    extra: Vec<Value>,
     known: BTreeSet<String>,
     post_all: bool,
     posted: BTreeSet<String>,
@@ -90,6 +91,27 @@ pub fn player_key(dir: &Path) -> std::io::Result<SigningKey> {
     Ok(SigningKey::from_bytes(&seed))
 }
 
+fn pack(extra: &[Value]) -> (String, usize) {
+    let mut out = String::new();
+    let mut used = 0;
+    for one in extra {
+        let text = one.to_string();
+        if out.len() + text.len() + 3 > EXTRA_MAX {
+            if used == 0 {
+                used = 1;
+            }
+            break;
+        }
+        out.push(if used == 0 { '[' } else { ',' });
+        out.push_str(&text);
+        used += 1;
+    }
+    if !out.is_empty() {
+        out.push(']');
+    }
+    (out, used)
+}
+
 impl Session {
     pub fn start(
         hunt: Hunt,
@@ -122,6 +144,7 @@ impl Session {
                 organiser,
                 game: None,
                 pending: Vec::new(),
+                extra: Vec::new(),
                 known: BTreeSet::new(),
                 post_all: saved["post_all"].as_bool().unwrap_or(false),
                 posted: BTreeSet::new(),
@@ -216,8 +239,15 @@ impl Session {
                     let mut inner = lock(&self.inner);
                     inner.pending.push(sample);
                     let path = std::mem::take(&mut inner.pending);
-                    match inner.room.movement(path, now) {
-                        Ok(Some(bytes)) => self.send(&inner, "move", bytes),
+                    if let Some(more) = message["extra"].as_array() {
+                        inner.extra.extend(more.iter().cloned());
+                    }
+                    let (extra, used) = pack(&inner.extra);
+                    match inner.room.movement_with(path, extra, now) {
+                        Ok(Some(bytes)) => {
+                            inner.extra.drain(..used);
+                            self.send(&inner, "move", bytes);
+                        }
                         Ok(None) => {}
                         Err(path) => inner.pending = path,
                     }
@@ -227,7 +257,9 @@ impl Session {
             Some("chat") => {
                 let mut inner = lock(&self.inner);
                 let text = message["text"].as_str().unwrap_or_default();
-                match inner.room.say(text, now) {
+                let name = inner.room.name.clone();
+                let name = message["as"].as_str().unwrap_or(&name);
+                match inner.room.say_as(name, text, now) {
                     Some(bytes) => self.send(&inner, "chat", bytes),
                     None => inner.tell(
                         json!({"t": "notice", "text": "That was too fast. Try again in a moment."}),
@@ -277,9 +309,15 @@ impl Session {
             Heard::Chat(line) => {
                 inner.tell(json!({"t": "chat", "id": line.from, "who": line.name, "text": line.text, "old": !live}));
             }
-            Heard::Move { id, name, path } => {
+            Heard::Move {
+                id,
+                name,
+                path,
+                extra,
+            } => {
                 inner.known.insert(id.clone());
-                inner.tell(json!({"t": "peer", "id": id, "name": name, "path": path}));
+                inner.tell(json!({"t": "peer", "id": id, "name": name, "path": path,
+                    "extra": serde_json::from_str::<Vec<Value>>(&extra).unwrap_or_default()}));
             }
             Heard::Left(id) => {
                 inner.known.remove(&id);

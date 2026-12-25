@@ -8,6 +8,7 @@ const INKS := [Color(0.50, 0.05, 0.13), Color(0.06, 0.07, 0.09), Color(0.86, 0.8
 const PATCHES := [Color(0.72, 0.68, 0.58), Color(0.70, 0.52, 0.16), Color(0.09, 0.13, 0.12), Color(0.66, 0.72, 0.66)]
 
 signal asked(item: Dictionary)
+signal told(thing: Dictionary)
 signal worked(item: Dictionary, treasure: bool)
 signal learned(text: String)
 
@@ -137,6 +138,7 @@ func inspect(thing: Dictionary) -> void:
 		if not read.has(thing.id):
 			read[thing.id] = true
 			learned.emit(thing.text)
+			told.emit(thing)
 	elif not results.has(thing.id):
 		asked.emit(thing)
 
