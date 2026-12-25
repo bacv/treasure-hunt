@@ -44,7 +44,7 @@ What one note gives away on the default world (217 items, each taken once as the
 
 Test: `timeout 400 godot --headless --path game --script res://tests/test_odds.gd` (about 80 s on a busy machine, exit code 1 on failure). `game/tests/solver.gd` looks each note text up in the source tables and lists the items that still fit. With all 30 notes it finds exactly the treasure in all 2502 hunts tried: every default item six times, and 100 other seeds with 12 secrets each. At every step on the way the treasure is among the items left. For the published `game/hunt.json` it checks that one item is left and never says which.
 
-Assumptions: the player knows every item and its place, every item is equally likely to be the treasure, notes are read in random order, nobody else claims. Costs are in g, the gas of one claim. No figure for g is known.
+Assumptions: the player knows every item and its place, every item is equally likely to be the treasure, notes are read in random order, nobody else claims. Costs are in g, the gas of one claim. `docs/design.md` reports a fee of 1708 units for a claim on a local chain; no price on a public network is known.
 
 - **Reader** uses only the clue texts seen (and, for a counting clue, the rule that a count is only written when the look-alikes can be told apart). **Sharp** also uses what the code gives away, listed below.
 - With N items left, one claim on any of them wins with chance 1/N. Claiming until it wins takes (N+1)/2 claims on average. That is also the break-even prize in g for someone who keeps claiming.
