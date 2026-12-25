@@ -17,6 +17,7 @@ var opened := {}
 var crew: Crew
 var reveal: Reveal
 var crowned := ""
+var first_place := 1 << 30
 var settings: Settings
 var quality: Quality
 var ears: Ears
@@ -286,11 +287,12 @@ func on_message(message: Dictionary) -> void:
 			hunt.hear(message)
 		"verdict":
 			hunt.hear(message)
-			if message.found:
+			if message.found and (message.mine or int(message.place) < first_place):
+				first_place = mini(first_place, int(message.place))
 				var who: String = "You" if message.mine else String(message.who).left(24)
 				crowned = "%s found the treasure%s" % [who, " first" if message.place == 1 else ", as number %d" % message.place]
 				hud.crown("The heart of the glassworks", crowned + ".")
-			elif message.mine:
+			elif message.mine and not message.found:
 				hud.add_line("", "Your claim is on the channel. It is not the treasure.")
 		"chat":
 			if message.get("old", false):

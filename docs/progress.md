@@ -8,6 +8,10 @@ Work is on `master`. `world` is the same commit.
 - Milestones 1 and 2: `reports/milestone-1.md`, `reports/milestone-2.md`.
 - Milestone 3 in part: two players over the released `delivery_module` 0.4.2 (`tools/net.sh`), and the app in the portable
   Basecamp build (`tools/basecamp.sh test`).
+- After report 2: a palette for every room, an eye that adapts to the light, a hand lamp, settings that are kept, quality
+  levels, notes moved to clear wall, stuck games are closed, a test with real key presses and mouse moves.
+- One module for work, claims, chat and presence: `module/rust-lib/core`, with the relay rules.
+- Organiser relay from the claims topic to the channel and back as signed verdicts: `chain/`, `docs/logos.md`.
 - Requests from the user during the evening: `reports/playtest.md`. Stones and breaking windows, an AI agent as a player and
   guide over MCP, an old forest with a creek and two camps. The user wants features first and polish later.
 
