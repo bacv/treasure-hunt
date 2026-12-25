@@ -10,6 +10,7 @@ const WET := {"floor": 1.0, "cement": 0.8, "checker": 0.7, "tiles": 0.5, "concre
 const DAMP_GROUPS := ["floor", "outside"]
 
 const INSIDE := 2.1
+const USUAL := 0.075
 const OUTSIDE := 0.8
 
 static var mode := "baked"
@@ -28,7 +29,8 @@ var air: ShaderMaterial
 var sun: DirectionalLight3D
 var environment: Environment
 var exposure := INSIDE
-var ambient: PackedFloat32Array
+var ambient: PackedByteArray
+var ambient_origin: Vector3
 var ambient_dims: Vector3i
 
 
@@ -88,6 +90,8 @@ func _ready() -> void:
 		add_air()
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://light/volume.json"))
 	ambient_dims = Vector3i(info.amb[0], info.amb[1], info.amb[2])
+	ambient_origin = Vector3(info.origin[0], info.origin[1], info.origin[2])
+	ambient = FileAccess.get_file_as_bytes("res://light/amb.bin")
 
 
 func dress(node: MeshInstance3D) -> void:
@@ -244,8 +248,23 @@ func indoors(p: Vector3) -> bool:
 	return false
 
 
-func adapt(eye: Vector3, delta: float) -> void:
-	var target := INSIDE if indoors(eye) else OUTSIDE
+func brightness(p: Vector3) -> float:
+	var q := Vector3i((Vector3(p.x, -p.z, p.y) - ambient_origin).floor())
+	if q.x < 0 or q.y < 0 or q.z < 0 or q.x >= ambient_dims.x or q.y >= ambient_dims.y or q.z >= ambient_dims.z:
+		return 0.4
+	var at := (q.x + ambient_dims.x * (q.y + ambient_dims.y * q.z)) * 8
+	return ambient.decode_half(at) * 0.3 + ambient.decode_half(at + 2) * 0.59 + ambient.decode_half(at + 4) * 0.11
+
+
+func eyes(eye: Vector3, ahead: Vector3) -> float:
+	var sum := 0.0
+	for reach: float in [0.0, 1.5, 3.5, 6.0]:
+		sum += log(maxf(brightness(eye + ahead * reach), 0.003))
+	return clampf(pow(USUAL / exp(sum / 4.0), 0.38), 0.9, 2.1)
+
+
+func adapt(eye: Vector3, ahead: Vector3, delta: float) -> void:
+	var target := INSIDE * eyes(eye, ahead) if indoors(eye) else OUTSIDE
 	exposure = lerpf(exposure, target, 1.0 - exp(-delta * 1.6))
 	if world and grade:
 		mood = Moods.blend(mood, Moods.at(world, eye), 1.0 - exp(-delta * 2.2))

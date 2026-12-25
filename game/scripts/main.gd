@@ -254,7 +254,7 @@ func _process(delta: float) -> void:
 	tell(delta)
 	var camera := get_viewport().get_camera_3d()
 	if camera:
-		look.adapt(camera.global_position, delta)
+		look.adapt(camera.global_position, -camera.global_basis.z, delta)
 	player.held = hud.busy()
 	hud.corner.text = "%d of %d things worked\n%d of %d notes read" % [hunt.results.size(), hunt.world.items.size(), hunt.read.size(), hunt.world.spots.size()]
 	if hunt.active:
