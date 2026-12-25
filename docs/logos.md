@@ -184,9 +184,14 @@ On 2026-12-25, one x86_64 machine without ADX, so node, chain client and the blo
 | Chain inside the released `blockchain_module` 0.4.4. Claims posted by `glassworks-chain post`-style helpers from separate wallets, judge without `interim`, `kill -9` of the judge in between | verdicts to a second `delivery_module` host in chain order, two finders placed 1 and 2, salt only in their verdicts |
 | Claims paid and posted by `tools/claim.py` (`post.rs`, `wallet_fund_tx`, `submit_signed_transaction`) on a chain inside `blockchain_module` 0.4.4: one wrong, two right | the judge read all three, verdicts over messaging in chain order, places 1 and 2 for the finders, salt only for them |
 | Two `treasure_hunt` hosts with the real game, judge with `interim` on a 0.4.0 chain | both claims posted and judged; both HUDs showed the result, also after a restart of the game |
+| The full hunt paid by the game (master `5b94ee6`): real game with `--run=pay`, `pay.rs`, `blockchain_module` 0.4.4, judge without `interim`; then a stand-in for the game for a second claim of the same item, a wrong claim, `kill -9` of the module with a claim in flight, a stopped node, and a node whose wallet is empty | the winner paid 1708 and was judged found, place 1; claiming it again cost nothing; wrong claims cost one fee each and were judged not the treasure; after the kill no second payment; three claims on the chain; without a node or money nothing was sent |
 | The interim poster before the merge of the sealed answer: 37 claims in 3 s on a 0.4.0 node, one script alone | all final and announced after 1976 s, each once on the channel, the other host got all 37 verdicts, the treasure claim second |
 
 Run by hand on a node inside `blockchain_module`: add `qemu-x86_64 -cpu max` around `usr/bin/logos_host` of an extracted logosctl AppImage if the CPU has no ADX.
+
+Found in the full run, not fixed:
+- `game/scripts/pay.gd` waits 150 s for finality, which the loaded test machine exceeded once (the claim became final later).
+- A player with an empty wallet is told "Unknown wallet address." `Payer::pay` could say that the wallet has no money when the best balance is 0.
 
 Not run: `logos.dev`, `logos.test` or RLN; two machines; Basecamp; a chain with a fork; a wallet with several notes; history from a Store node.
 
