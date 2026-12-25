@@ -31,7 +31,10 @@ The look depends on light, so light is computed offline by a path tracer and onl
   its direction every metre. This gives light shafts that match the windows, backlit leaves, and characters that darken
   when they walk out of the sun.
 - **Shadows:** the only real-time shadow map holds moving things. It is cheap, and lands only where the sun reaches.
-- **Exposure** adapts when walking between the hall and the yard.
+- **Exposure** adapts when walking between the hall, the yard and the forest. There is one soft colour grade for all rooms:
+  the user preferred it to a stronger one per room.
+- **Leaf shadows** under trees are a trick: a map says where the crowns stand along the sun, and there a tiling pattern of
+  leaf shapes is laid over the baked sun in two layers that drift against each other.
 
 ## Procedural and baked
 
