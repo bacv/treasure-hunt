@@ -26,6 +26,7 @@ var ears: Ears
 var glass: Glass
 var stones: Stones
 var mcp: Mcp
+var me := "me"
 var mate: Mate
 var lessons: Lessons
 var since_told := 0.0
@@ -105,7 +106,7 @@ func _ready() -> void:
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak", "prompts", "climb", "ticks", "chatter"]:
 		if DisplayServer.get_name() == "headless":
 			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
@@ -149,6 +150,8 @@ func on_setting(key: String, value: Variant) -> void:
 			player.turning = value
 		"volume":
 			AudioServer.set_bus_volume_db(0, linear_to_db(maxf(value, 0.0001)))
+		"speech":
+			Voice.on = value
 		"fullscreen":
 			if DisplayServer.get_name() != "headless" and not argument("shots") and not argument("run"):
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if value else DisplayServer.WINDOW_MODE_WINDOWED)
@@ -280,6 +283,7 @@ func show_treasure(thing: Dictionary, fresh: bool) -> void:
 
 func on_said(text: String) -> void:
 	hud.add_line("You", text)
+	Speech.of(player.body, me).say(text)
 	lessons.did("talk")
 	remember("Your teammate says: %s" % text)
 	if link:
@@ -290,6 +294,7 @@ func on_message(message: Dictionary) -> void:
 	match message.get("t"):
 		"welcome":
 			hunt.hear(message)
+			me = String(message.get("me", me))
 			for id: String in hunt.results:
 				if hunt.results[id] == "treasure":
 					show_treasure(hunt.by_id[id], false)
@@ -329,6 +334,9 @@ func on_message(message: Dictionary) -> void:
 			if message.get("old", false):
 				return
 			hud.add_line(String(message.get("who", "?")).left(24), String(message.get("text", "")).left(240))
+			var one := crew.speaker(String(message.get("id", "")), String(message.get("who", "")))
+			if not one.is_empty():
+				Speech.of(one.body, String(message.id) + ("+" if one.name.ends_with("(agent)") else "")).say(String(message.get("text", "")))
 			remember("%s, another player, says: %s" % [String(message.get("who", "?")).left(24), String(message.get("text", "")).left(240)])
 		"peer":
 			crew.hear(message)

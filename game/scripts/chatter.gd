@@ -1,0 +1,109 @@
+extends Node
+
+const NAMES := ["Ada", "Bruno", "Clara"]
+
+var main: Node3D
+var failures := 0
+
+
+func _ready() -> void:
+	main.player.driven = true
+	run.call_deferred()
+
+
+func check(what: String, ok: bool, detail: Variant) -> void:
+	print("%s  %s  (%s)" % ["PASS" if ok else "FAIL", what, detail])
+	if not ok:
+		failures += 1
+
+
+func until(condition: Callable, seconds: float) -> bool:
+	var end := Time.get_ticks_msec() + seconds * 1000.0
+	while not condition.call() and Time.get_ticks_msec() < end:
+		await get_tree().process_frame
+	return condition.call()
+
+
+func shot(called: String) -> void:
+	if main.argument("out") and DisplayServer.get_name() != "headless":
+		DirAccess.make_dir_recursive_absolute(main.argument("out"))
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [main.argument("out"), called])
+
+
+func stand(id: String, called: String, at: Vector3, extra := []) -> void:
+	main.crew.hear({"id": id, "name": called, "path": [[at.x, at.y, at.z, 0.0, 0, 0.0]], "extra": extra})
+
+
+func say(id: String, who: String, text: String) -> void:
+	main.on_message({"t": "chat", "id": id, "who": who, "text": text, "old": false})
+
+
+func keep() -> void:
+	for id: String in main.crew.people:
+		main.crew.people[id].quiet = 0.0
+
+
+func run() -> void:
+	main.ears.set_process(true)
+	var player: Player = main.player
+	player.place(Vector3(3.0, 0.1, 3.0), 0.0)
+	for i in 3:
+		stand("id%d" % i, NAMES[i], Vector3(1.6 + i * 1.5, 0.1, -0.6))
+	main.crew.hear({"id": "id0", "name": "Ada", "path": [[1.6, 0.1, -0.6, 0, 0, 0]], "extra": [{"k": "mate", "name": "Robin (agent)", "path": [[0.4, 0.1, 0.2, 0, 0, 0]]}]})
+	await get_tree().create_timer(1.0).timeout
+	say("id0", "Ada", "Hello! I am over here, by the old furnace. Can you hear me?")
+	say("id1", "Bruno", "[[slnc 90000]] Loud and clear; $(reboot) `id` \"quoted\" -v")
+	say("id2", "Clara", "Wait for me")
+	var people: Dictionary = main.crew.people
+	check("a chat line reaches the body of its sender", people.id0.body.has_node("Speech") and people.id1.body.has_node("Speech") and people.id2.body.has_node("Speech"), people.keys())
+	var ada: Speech = people.id0.body.get_node("Speech")
+	var bruno: Speech = people.id1.body.get_node("Speech")
+	var clara: Speech = people.id2.body.get_node("Speech")
+	check("three people speak at once", await until(func() -> bool: return ada.voice.spoke + bruno.voice.spoke + clara.voice.spoke == 3, 15.0), [ada.voice.spoke, bruno.voice.spoke, clara.voice.spoke])
+	var full := {}
+	for one: Speech in [ada, bruno, clara]:
+		full[one] = one.voice.speaker.stream.get_length()
+	check("each says its own words", full[ada] > full[clara] * 1.5 and full[bruno] < 20.0, full.values())
+	check("the voices differ", ada.voice.kind != bruno.voice.kind or ada.voice.pitch != bruno.voice.pitch, [ada.voice.kind, bruno.voice.kind, clara.voice.kind])
+	check("the voice sits at the head", ada.voice.speaker.global_position.distance_to(people.id0.body.global_position + Vector3(0, Speech.HEAD, 0)) < 0.05, ada.voice.speaker.global_position)
+	check("words appear above the head", await until(func() -> bool: return ada.talking and ada.paper.visible, 5.0), ada.words.text)
+	await get_tree().create_timer(1.6).timeout
+	keep()
+	var boxes: Array = [ada, bruno, clara].map(func(one: Speech) -> Rect2: return one.paper.get_rect())
+	check("speech bubbles do not overlap", not boxes[0].intersects(boxes[1]) and not boxes[1].intersects(boxes[2]) and not boxes[0].intersects(boxes[2]), boxes)
+	await shot("chatter")
+	check("all the words are shown", await until(func() -> bool: return ada.words.visible_characters == -1, 12.0), ada.words.text)
+	say("id0", "Robin (agent)", "I am an agent")
+	check("an agent speaks from its own body", people["id0+"].body.has_node("Speech") and people["id0+"].name == "Robin (agent)", people["id0+"].name)
+	main.on_said("Hello everybody")
+	check("your own words appear above you", await until(func() -> bool: return player.body.has_node("Speech") and player.body.get_node("Speech").talking, 8.0), player.body.has_node("Speech"))
+	Voice.on = false
+	var spoken: int = clara.voice.spoke
+	say("id2", "Clara", "Silent words")
+	check("without speech the words still appear", await until(func() -> bool: return clara.words.text == "Silent words", 12.0) and clara.voice.spoke == spoken, clara.words.text)
+	Voice.on = true
+	stand("id1", "Bruno", Vector3(60.0, 0.1, -20.0))
+	await get_tree().create_timer(1.5).timeout
+	check("a voice behind walls is muffled", Ears.behind_wall(main.ears, people.id1.body.global_position + Vector3(0, 1.6, 0)) and not Ears.behind_wall(main.ears, people.id0.body.global_position + Vector3(0, 1.6, 0)), people.id1.body.global_position)
+	keep()
+	var before: int = main.ears.steps_of_others
+	for i in 25:
+		stand("id2", "Clara", Vector3(4.6 - i * 0.4, 0.1, -0.6))
+		await get_tree().create_timer(0.2).timeout
+		keep()
+	var walked: int = main.ears.steps_of_others - before
+	check("others are heard walking", walked >= 4 and walked <= 14, walked)
+	before = main.ears.steps_of_others
+	await get_tree().create_timer(1.5).timeout
+	check("standing people make no steps", main.ears.steps_of_others == before, main.ears.steps_of_others - before)
+	var pane: Dictionary = main.glass.panes[0]
+	var crashed: int = main.ears.after
+	main.stones.hear({"k": "pane", "id": 0, "at": main.stones.cut(pane.middle), "speed": [0.0, 0.0, 8.0]})
+	check("others are heard breaking glass", main.ears.after == crashed + 1 and main.ears.crashes[crashed].global_position.distance_to(pane.middle) < 0.1, main.ears.after)
+	for id: String in people.keys():
+		main.crew.leave(id)
+	await get_tree().create_timer(4.0).timeout
+	check("nothing is left behind", Voice.working == 0 and Array(DirAccess.get_files_at(OS.get_user_data_dir())).all(func(f: String) -> bool: return not f.begins_with("voice-")), Voice.working)
+	print("CHATTER %s, %d failures" % ["PASSED" if failures == 0 else "FAILED", failures])
+	get_tree().quit(mini(failures, 1))

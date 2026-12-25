@@ -139,7 +139,7 @@ func smash(id: int, at: Vector3, push: Vector3, loud := true) -> void:
 		return
 	var pane: Dictionary = panes[id]
 	var big: bool = pane.size > 1.0
-	main.ears.at("%s%d" % ["pane_big" if big else "pane_small", random.randi_range(0, 3)], at, 2.0 if big else 0.0)
+	main.ears.crash("%s%d" % ["pane_big" if big else "pane_small", random.randi_range(0, 3)], at, 6.0 if big else 3.0)
 	var corners: Array = pane.corners.map(func(i: int) -> Vector3: return parts[pane.part].node.global_transform * parts[pane.part].arrays[Mesh.ARRAY_VERTEX][i])
 	for i in int(clampf(14 + pane.size * 26, 16, 70)):
 		var p: Vector3 = corners[random.randi() % corners.size()].lerp(corners[random.randi() % corners.size()], random.randf()).lerp(pane.middle, random.randf())
@@ -272,7 +272,7 @@ func _physics_process(delta: float) -> void:
 		one.at = hit.position + hit.normal * 0.008
 		if one.speed.length() > 2.2 and tinkles < 2 and random.randf() < 0.3:
 			tinkles += 1
-			main.ears.at("shard%d" % random.randi_range(0, 3), one.at, -9.0)
+			main.ears.at("shard%d" % random.randi_range(0, 3), one.at, -3.0)
 		one.speed = one.speed.bounce(hit.normal) * 0.28
 		one.spin *= 0.4
 		if hit.normal.y > 0.6 and one.speed.length() < 0.7:

@@ -4,6 +4,7 @@ extends Node3D
 const METAL := ["steel", "rust", "teal", "yellow", "blue", "dark", "corrugated", "paint"]
 const WOOD := ["wood", "board", "crate", "timber", "parquet", "burlap"]
 const SOFT := ["ground", "dirt", "moss", "sand"]
+const CLEAR := 14000.0
 
 var main: Node3D
 var beds := {}
@@ -13,6 +14,10 @@ var stride := 0.0
 var was_down := true
 var drip_in := 3.0
 var sounds := {}
+var crashes: Array[AudioStreamPlayer3D] = []
+var after := 0
+var walkers := {}
+var steps_of_others := 0
 
 
 func _ready() -> void:
@@ -25,15 +30,49 @@ func _ready() -> void:
 		add_child(player)
 		player.play()
 		beds[kind] = player
-	for i in 20:
-		var player := AudioStreamPlayer3D.new()
-		player.unit_size = 5.0
-		player.max_distance = 40.0
-		add_child(player)
-		steps.append(player)
+	for i in 28:
+		steps.append(mouth(5.0, 40.0, 3.0))
+	for i in 8:
+		crashes.append(mouth(18.0, 140.0, 9.0))
+	if AudioServer.get_bus_effect_count(0) == 0:
+		var limit := AudioEffectHardLimiter.new()
+		limit.ceiling_db = -0.5
+		AudioServer.add_bus_effect(0, limit)
 	main.hunt.worked.connect(func(_item: Dictionary) -> void: once("empty", -6.0))
 	main.hunt.judged.connect(func(_item: Dictionary, treasure: bool) -> void: once("found" if treasure else "empty", -6.0))
 	main.hunt.learned.connect(func(_text: String) -> void: once("paper", -8.0))
+
+
+func mouth(size: float, far: float, loudest: float) -> AudioStreamPlayer3D:
+	var player := AudioStreamPlayer3D.new()
+	player.unit_size = size
+	player.max_distance = far
+	player.max_db = loudest
+	player.attenuation_filter_db = -36.0
+	player.attenuation_filter_cutoff_hz = CLEAR
+	add_child(player)
+	return player
+
+
+static func behind_wall(node: Node3D, place: Vector3) -> bool:
+	var camera := node.get_viewport().get_camera_3d()
+	if camera == null:
+		return false
+	var back := (camera.global_position - place).normalized() * 0.35
+	var ray := PhysicsRayQueryParameters3D.create(camera.global_position, place + back, 1)
+	return not node.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func crash(called: String, place: Vector3, db: float) -> void:
+	var player := crashes[after]
+	after = (after + 1) % crashes.size()
+	var behind := behind_wall(self, place)
+	player.global_position = place
+	player.stream = sound(called)
+	player.volume_db = db - (6.0 if behind else 0.0)
+	player.attenuation_filter_cutoff_hz = 2200.0 if behind else CLEAR
+	player.pitch_scale = randf_range(0.92, 1.06)
+	player.play()
 
 
 func sound(called: String) -> AudioStream:
@@ -61,9 +100,8 @@ func at(called: String, place: Vector3, db: float) -> void:
 	player.play()
 
 
-func surface() -> String:
-	var player: Player = main.player
-	var hit := player.cast(player.global_position + Vector3(0, 0.3, 0), player.global_position - Vector3(0, 0.4, 0))
+func surface(place: Vector3) -> String:
+	var hit: Dictionary = main.player.cast(place + Vector3(0, 0.3, 0), place - Vector3(0, 0.4, 0))
 	if hit.is_empty():
 		return "stone"
 	var part: String = hit.collider.get_parent().name
@@ -100,12 +138,53 @@ func _process(delta: float) -> void:
 		stride += delta * speed
 		if stride > lerpf(1.15, 1.75, clampf((speed - 2.4) / 2.4, 0.0, 1.0)):
 			stride = 0.0
-			at("%s%d" % [surface(), randi_range(0, 3)], player.global_position, -13.0 if speed < 3.5 else -8.0)
+			at("%s%d" % [surface(player.global_position), randi_range(0, 3)], player.global_position, -13.0 if speed < 3.5 else -8.0)
 	elif player.state == "ladder" and absf(player.velocity.y) > 0.5:
 		stride += delta
 		if stride > 0.42:
 			stride = 0.0
 			at("metal%d" % randi_range(0, 3), player.global_position + Vector3(0, 1, 0), -14.0)
 	if down and not was_down:
-		at("%s%d" % [surface(), randi_range(0, 3)], player.global_position, -5.0)
+		at("%s%d" % [surface(player.global_position), randi_range(0, 3)], player.global_position, -5.0)
 	was_down = down
+	others(delta)
+
+
+func others(delta: float) -> void:
+	var bodies: Array[Node3D] = []
+	for id: String in main.crew.people:
+		bodies.append(main.crew.people[id].body)
+	if main.mate:
+		bodies.append(main.mate)
+	for id: int in walkers.keys():
+		if not is_instance_id_valid(id):
+			walkers.erase(id)
+	for body in bodies:
+		walk(body, delta)
+
+
+func walk(body: Node3D, delta: float) -> void:
+	var place := body.global_position
+	var one: Dictionary = walkers.get_or_add(body.get_instance_id(), {"at": place, "stride": 0.0, "pace": 0.0})
+	var way: Vector3 = place - one.at
+	one.at = place
+	if way.length() > 1.5 or delta <= 0.0:
+		return
+	var along := Vector2(way.x, way.z).length()
+	one.pace = lerpf(one.pace, along / delta, 1.0 - exp(-delta * 8.0))
+	if place.distance_to(get_viewport().get_camera_3d().global_position) > 40.0:
+		return
+	if absf(way.y) > along * 1.5 and absf(way.y) / delta > 0.5:
+		one.stride += absf(way.y) * 1.9
+		if one.stride > 1.0 and surface(place) == "metal" or one.stride > 1.6:
+			step(one, "metal", place + Vector3(0, 1, 0), -10.0)
+		return
+	one.stride += along
+	if one.stride > lerpf(1.15, 1.75, clampf((one.pace - 2.4) / 2.4, 0.0, 1.0)):
+		step(one, surface(place), place, -9.0 if one.pace < 3.5 else -4.0)
+
+
+func step(one: Dictionary, kind: String, place: Vector3, db: float) -> void:
+	one.stride = 0.0
+	steps_of_others += 1
+	at("%s%d" % [kind, randi_range(0, 3)], place, db - (8.0 if behind_wall(self, place + Vector3(0, 0.4, 0)) else 0.0))

@@ -258,7 +258,7 @@ func run(called: String, a: Dictionary) -> Dictionary:
 		"throw_stone":
 			return throw(String(a.get("target", "window")))
 		"set_name":
-			var wanted := String(a.get("name", "")).strip_edges().left(16)
+			var wanted := String(a.get("name", "")).strip_edges().trim_suffix("(agent)").strip_edges().left(16)
 			if wanted:
 				mate.called = wanted
 				mate.tag.text = wanted

@@ -44,8 +44,14 @@ hear it speak, its words are in the chat, and you answer with T. Other players s
 The game tells your agent everything it needs: what the hunt is, how the work, the claims and Logos fit together, and how to
 guide you. It sees what you have not tried yet, teaches it when it fits, and can put a marker over things for you.
 
-The server listens on this computer only and needs the key. The voice is `say` on macOS and `espeak-ng` on Linux, if it is
-installed. Without it the agent mumbles, and you read its words in the chat.
+The server listens on this computer only and needs the key.
+
+## Talking
+
+Press T, type and press Enter. Your words appear above your head, and people near you hear them from where you stand:
+quieter with distance, muffled behind walls. Every player and agent has their own voice. The speech is made on the
+listener's own computer, with `say` on macOS and `espeak-ng` on Linux if it is installed. Without it people mumble. "Read
+chat aloud" in the menu switches it off; the words stay visible.
 
 ## Build
 

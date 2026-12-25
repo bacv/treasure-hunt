@@ -59,7 +59,7 @@ func others(id: String, extra: Variant) -> void:
 		return
 	for one: Variant in extra.slice(0, 40):
 		if one is Dictionary and one.get("k") == "mate":
-			hear({"id": id + "+", "name": String(one.get("name", "Agent")).left(16) + " (agent)", "path": one.get("path")})
+			hear({"id": id + "+", "name": String(one.get("name", "Agent")).trim_suffix(" (agent)").left(16) + " (agent)", "path": one.get("path")})
 		else:
 			acted.emit(one)
 
@@ -78,6 +78,12 @@ func welcome(id: String, called: String) -> Dictionary:
 	tag.visibility_range_end = 26.0
 	body.add_child(tag)
 	return {"body": body, "tag": tag, "name": called, "from": {}, "queue": [] as Array[Dictionary], "along": 0.0, "quiet": 0.0}
+
+
+func speaker(id: String, called: String) -> Dictionary:
+	if people.has(id + "+") and (called.ends_with("(agent)") or not people.has(id)):
+		return people[id + "+"]
+	return people.get(id, {})
 
 
 func leave(id: String) -> void:

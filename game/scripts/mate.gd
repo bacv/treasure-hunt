@@ -16,6 +16,7 @@ var called := "Robin"
 var body: Body
 var tag: Label3D
 var voice: Voice
+var speech: Speech
 var view: SubViewport
 var eye: Camera3D
 var path := PackedVector3Array()
@@ -48,8 +49,8 @@ func _ready() -> void:
 	tag.outline_size = 10
 	tag.modulate = Color(0.62, 0.92, 1.0)
 	add_child(tag)
-	voice = Voice.new()
-	add_child(voice)
+	speech = Speech.of(body, main.me + "+")
+	voice = speech.voice
 	map = NavigationServer3D.map_create()
 	NavigationServer3D.map_set_cell_size(map, 0.15)
 	NavigationServer3D.map_set_cell_height(map, 0.05)
@@ -224,7 +225,7 @@ func stop() -> void:
 
 func say(text: String) -> void:
 	main.hud.add_line(called, text)
-	voice.say(text)
+	speech.say(text)
 	if main.link:
 		main.link.send({"t": "chat", "text": text, "as": called + " (agent)"})
 
