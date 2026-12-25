@@ -43,10 +43,14 @@ fn wait(from: &Receiver<Value>, kind: &str, seconds: u64) -> Option<Value> {
 }
 
 fn start(dir: &Path, chain: &Arc<Mutex<Chain>>) -> Player {
+    start_with(dir, call(chain))
+}
+
+fn start_with(dir: &Path, node: glassworks_net::pay::Call) -> Player {
     let organiser = wire::public_hex(&SigningKey::from_bytes(&[9; 32]));
     let (network, sent) = channel();
     let session = Session::start(the_hunt(), organiser, "Ada", dir, network).unwrap();
-    session.pay_with(call(chain)).unwrap();
+    session.pay_with(node).unwrap();
     let (game, heard) = channel();
     session.attach(game);
     Player { session, game: heard, _network: sent }
@@ -88,4 +92,89 @@ fn a_claim_that_waits_for_an_earlier_payment_is_still_paid_after_a_restart() {
          (payments made: {funded}) nor reported as not sent. welcome: {}, heard since: {heard:?}",
         welcome["done"]
     );
+}
+
+#[test]
+fn a_claim_ordered_while_an_earlier_one_is_being_paid_survives_closing_the_game() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let dir = folder("ordered-during-payment");
+    let chain = chain();
+    let answered = Arc::new(AtomicBool::new(false));
+    let (node, gate) = (call(&chain), Arc::clone(&answered));
+    let slow_node = Box::new(move |method: &str, args: Value| {
+        while method == "wallet_fund_tx" && !gate.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        node(method, args)
+    });
+    let first = start_with(&dir, slow_node);
+    for n in [7, 8] {
+        first.session.from_game(&json!({"t": "inspect", "item": item(n)}));
+        wait(&first.game, "done", 30).unwrap();
+    }
+    first.session.from_game(&json!({"t": "claim", "items": [item(7), item(8)]}));
+    assert!(wait(&first.game, "sent", 5).is_some() && wait(&first.game, "sent", 5).is_some());
+    std::thread::sleep(Duration::from_secs(1));
+    let saved = std::fs::read_dir(&dir).unwrap().flatten().map(|f| f.path()).find(|p| p.extension().is_some_and(|e| e == "queue"));
+    first.session.close();
+    drop(first);
+    answered.store(true, Ordering::SeqCst);
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!(chain.lock().unwrap().funded, 1, "the first claim was paid as the game closed");
+
+    let second = start(&dir, &chain);
+    let welcome = wait(&second.game, "welcome", 5).unwrap();
+    let mut heard = Vec::new();
+    for _ in 0..4 {
+        {
+            let mut chain = chain.lock().unwrap();
+            chain.mine();
+            chain.lib = chain.slot;
+        }
+        std::thread::sleep(Duration::from_secs(4));
+        heard.extend(second.game.try_iter().filter(|m| m["t"] != "work"));
+    }
+    let funded = chain.lock().unwrap().funded;
+    let said = heard.iter().any(|m| (m["t"] == "paid" || m["t"] == "unsent") && m["item"] == item(8));
+    assert!(
+        funded == 2 || said,
+        "the player ordered two claims and saw both as sent; the game was closed while the node funded the first; \
+         after a restart the second was neither paid (payments made: {funded}) nor reported as not sent. \
+         waiting file when the game closed: {saved:?}, welcome: {}, heard since: {heard:?}",
+        welcome["done"]
+    );
+}
+
+#[test]
+fn a_claim_without_a_payment_record_is_reported_once_and_never_paid_by_itself() {
+    let dir = folder("no-record");
+    let chain = chain();
+    let first = start(&dir, &chain);
+    first.session.from_game(&json!({"t": "inspect", "item": item(7)}));
+    wait(&first.game, "done", 30).unwrap();
+    first.session.from_game(&json!({"t": "claim", "items": [item(7)]}));
+    assert!(wait(&first.game, "paid", 30).is_some());
+    first.session.close();
+    drop(first);
+    std::thread::sleep(Duration::from_secs(4));
+    for file in std::fs::read_dir(&dir).unwrap().flatten().map(|file| file.path()) {
+        if file.to_string_lossy().contains(".paid.") {
+            std::fs::remove_file(file).unwrap();
+        }
+    }
+
+    let organiser = wire::public_hex(&SigningKey::from_bytes(&[9; 32]));
+    let unseen = Session::start(the_hunt(), organiser, "Ada", &dir, channel().0).unwrap();
+    unseen.pay_with(call(&chain)).unwrap();
+    unseen.close();
+    drop(unseen);
+
+    let second = start(&dir, &chain);
+    assert_eq!(wait(&second.game, "welcome", 5).unwrap()["done"][0]["state"], "worked");
+    assert_eq!(wait(&second.game, "unsent", 5).unwrap()["item"], item(7));
+    std::thread::sleep(Duration::from_secs(4));
+    second.session.close();
+    let third = start(&dir, &chain);
+    assert!(wait(&third.game, "unsent", 4).is_none());
+    assert_eq!(chain.lock().unwrap().funded, 1);
 }

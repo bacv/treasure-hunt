@@ -18,6 +18,7 @@ const RESEND_MAX_MS: u64 = 16 * RESEND_MS;
 const RESEND_CHECK_MS: u64 = 60_000;
 const REFUSED_MS: u64 = 5_000;
 const ANSWER_MS: u64 = 60_000;
+const NO_RECORD: &str = "This game has no record of paying for it.";
 const PAY_EVERY: std::time::Duration = std::time::Duration::from_secs(3);
 
 enum Order {
@@ -59,6 +60,7 @@ struct Inner {
     link: String,
     payer: Option<Sender<Order>>,
     settled: BTreeSet<String>,
+    unsent: BTreeSet<String>,
 }
 
 pub struct Session {
@@ -203,6 +205,7 @@ impl Session {
                 link: "offline".to_owned(),
                 payer: None,
                 settled: BTreeSet::new(),
+                unsent: BTreeSet::new(),
             }),
             work: Mutex::new(Work {
                 done,
@@ -252,7 +255,7 @@ impl Session {
                 .map(|item| json!({"item": item, "state": inner.state(item)}))
                 .collect()
         };
-        let inner = lock(&self.inner);
+        let mut inner = lock(&self.inner);
         inner.tell(json!({
             "t": "welcome", "me": inner.room.me(), "name": inner.room.name, "world": inner.hunt.world,
             "hints": inner.hunt.hints, "done": done, "link": inner.link,
@@ -264,6 +267,14 @@ impl Session {
         }
         for line in inner.room.chat() {
             inner.tell(json!({"t": "chat", "id": line.from, "who": line.name, "text": line.text, "old": true}));
+        }
+        let unsent = std::mem::take(&mut inner.unsent);
+        for item in unsent.iter().filter(|item| inner.state(item) == "worked") {
+            inner.tell(json!({"t": "unsent", "item": item, "why": NO_RECORD}));
+        }
+        drop(inner);
+        if !unsent.is_empty() {
+            self.save();
         }
     }
 
@@ -436,9 +447,18 @@ impl Session {
         let (orders, queue) = std::sync::mpsc::channel();
         {
             let mut inner = lock(&self.inner);
-            let Inner { posted, judged, .. } = &mut *inner;
+            let Inner {
+                posted,
+                judged,
+                unsent,
+                ..
+            } = &mut *inner;
             posted.retain(|item, _| {
-                judged.contains_key(item) || payer.knows(item) || payer.waits(item)
+                let kept = judged.contains_key(item) || payer.knows(item) || payer.waits(item);
+                if !kept {
+                    unsent.insert(item.clone());
+                }
+                kept
             });
             inner.payer = Some(orders);
             inner.settled = payer.settled().into_iter().collect();
@@ -559,8 +579,9 @@ impl Session {
             .collect();
         let state = {
             let inner = lock(&self.inner);
+            let sent: BTreeSet<&String> = inner.posted.keys().chain(&inner.unsent).collect();
             json!({"treasure": inner.hunt.treasure, "name": inner.room.name, "done": done,
-                "sent": inner.posted.keys().collect::<Vec<_>>(), "judged": inner.judged})
+                "sent": sent, "judged": inner.judged})
         };
         if let Err(error) = write_private(&self.store, state.to_string().as_bytes()) {
             eprintln!("cannot save progress: {error}");
