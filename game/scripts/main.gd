@@ -105,7 +105,9 @@ func _ready() -> void:
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots", "hands", "solve", "roam", "nav", "smash", "backs", "pay", "witness", "verdict", "tour", "edges", "terrain", "tight", "soak"]:
+		if DisplayServer.get_name() == "headless":
+			hush.call_deferred()
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
 		node.main = self
 		add_child(node)
@@ -426,6 +428,12 @@ func _process(delta: float) -> void:
 				"empty": "Claimed. It is not the treasure.",
 				"treasure": "This is the treasure.",
 			}[hunt.results.get(opened.id, "worked")]
+
+
+func hush() -> void:
+	ears.set_process(false)
+	for sound: AudioStreamPlayer3D in find_children("*", "AudioStreamPlayer3D", true, false):
+		sound.stop()
 
 
 func halls() -> Array:
