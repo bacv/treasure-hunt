@@ -28,17 +28,21 @@ because its money is spent. Nothing is paid again by itself, but a player who cl
 
 ## Unrun, check before merging
 
-State at d5e430b on 2026-12-25. The core tests pass on this machine. Not run:
+State on 2026-12-25 with the fixes of a third review. The core tests (92, with 6
+ignored), the Godot generation and solvability tests and the walk check pass on this machine. Not run:
 
-- Anything on a chain with the six fixes after a385685, including `tests/live_chain.rs`, which is ignored without a
-  local chain.
+- Anything on a chain with the fixes after a385685, including `tests/live_chain.rs`, which is ignored without a local
+  chain. Test 270bda7 rather than d5e430b.
 - A channel created with the keys `[theirs, ours]`: that the node then refuses our inscription, and the form in which
-  `get_channel_state` gives `accredited_keys` through `blockchain_module`. The payer now needs exactly `[our signer]`.
-- A channel reconfigured after it was taken: that `tip_slot` moves and `tip_message` stays.
+  `get_channel_state` gives `accredited_keys` through `blockchain_module`. The payer needs exactly `[our signer]` for a
+  free channel, and takes any other form as a second key when it decides which block must be final.
+- A channel reconfigured after it was taken, or while it holds our claim: that `tip_slot` moves and `tip_message` stays.
+- A fork that removes a claim or moves it to another block. These cases ran with the stand-in chain only.
 - The chain crate tests, on any machine with the real SDK (they die with SIGILL without ADX), and a full build of the
   chain crate. `cargo check` passed with an empty RocksDB archive, so linking is unproven. The new timeout test ran only
   with a stand-in SDK. `docs/claim-review/chain-review.rs` has never been compiled.
-- The Godot tests and the walk check on this head.
+- The new "no record of paying" message in the running game. The game already shows other "not sent" messages.
+- The last fix (270bda7) came after the third review and has only its test.
 
 ## Running the tests
 
@@ -48,8 +52,8 @@ Each test asserts the safe behaviour. Those of open findings are marked ignored 
     cargo test --offline --no-fail-fast
     cargo test --offline --no-fail-fast -- --ignored
 
-On 2026-12-25 the normal run passed, with the eleven tests of findings 1, 3, 4 and 7, of the saved count and of the
-upper-case signature. The seven others are ignored. A fix should remove the `ignore` line of its test.
+On 2026-12-25 the normal run passed: 92 tests, and 6 ignored. Five of those are open findings, and
+`tests/live_chain.rs` needs a local chain. A fix should remove the `ignore` line of its test.
 
 ## Findings, worst first
 
@@ -68,8 +72,11 @@ who inscribes to it first owns the channel, and the victim's transaction becomes
   If the new payment cannot be made, the claim goes back to "worked".
 - Fixed: a channel made in front of ours with the keys `[theirs, ours]` counted as free, so the
   refused transaction was sent for ever and every later claim waited behind it. A channel without an inscription is now
-  free only when our key is its only key. Tests: `tests/review_channel.rs`. The node's rule that only the first key may
-  inscribe is read from source 445493b and not run.
+  free only when our key is its only key. Tests: `tests/review_channel.rs`. The node lets only the key whose turn it
+  is inscribe (`inscribe.rs`, `round_robin`). The first key has the first turn, and turns pass on only if the channel's
+  config sets a `posting_timeframe` or `posting_timeout`. Read from source 445493b and not run.
+- Left over: with `[theirs, ours]` and such a time set, our first transaction can become valid again when our turn comes.
+  If the claim was paid again with other money by then, both can be mined, which costs a second fee.
 - Fixed: an owner who reconfigured the channel moved `tip_slot` each time, so it was never
   final and the claim was never paid again. The payer now saves the chain slot where it first saw the channel taken and
   waits for that or for `tip_slot`, whichever is earlier. Left over: if a fork removes the take and it is mined again
@@ -117,6 +124,44 @@ and `publish.sh` keeps the organiser key.
 A claim waiting for the change of an earlier payment was only in memory. After a restart it was back to "worked", with no
 payment and no message. Waiting claims are now saved beside the payments file and paid after a restart. Test:
 `tests/review_queue.rs`.
+
+### Found by the third review, fixed
+
+Each was proven by a test that failed before its fix, with a stand-in chain only. Nothing was run on a real chain. Tests:
+`tests/review_second.rs`, and `tests/review_queue.rs` for the first.
+
+- A claim ordered while an earlier one was being paid was saved as "sent" but not in the waiting list. Closing the game
+  then dropped it without a message. Now the game says at its next start that it has no record of paying for the claim,
+  and the player can claim again. It is not paid by itself: a claim sent by messaging, one handed back just before a
+  crash and one whose payments file was removed look the same. In the last case, claiming again pays twice.
+- A second key that reconfigured our channel in every finality moved `tip_slot`, so the claim was never final. Now,
+  while the channel has other keys than only ours, the first slot counts in which the claim was seen, as long as the
+  game keeps looking. It starts again from `tip_slot` after a restart, a failed look, 120 slots without a look, or a
+  fork the game can see. So such a player must keep the game open for one finality. With only our key on the channel
+  `tip_slot` counts as before. Left over: on a channel with a second key, a fork that moves the claim to a later block
+  between two looks can look like a reconfiguration, and the claim is then called final too early by the slots between
+  the two blocks.
+- Money missed before the claim, or a taker of its channel, was seen on the chain still counted after a fork, so the
+  claim was handed back too early and could be paid twice. Now the count starts again.
+- A claim already paid could stay in the saved waiting list after a crash. Once handed back, it was paid by itself at the
+  next start. Now the list is saved again without it when the game starts.
+
+### Found by a review of those fixes
+
+Stand-in chain only. Tests: `tests/review_third.rs`.
+
+- Fixed: the fix for the second key read `accredited_keys` before it looked for our claim, so an answer without that
+  list, or with it in another form than a list, left a claim that was on the chain "sent" for ever, and every later
+  claim waited behind it. Before that fix such a claim became final. Now only a channel without our claim needs the
+  list, and any other form counts as a second key, as written above.
+- Open, and older than the third review: on a channel made in front of ours with the keys `[ours, theirs]`, the second
+  key can inscribe after our claim, by a turn that passes on or by setting the keys to `[theirs]`. The claim is then no
+  longer the channel's last message. Once that is final the game misses the money, which our own transaction spent, and
+  after twelve looks and one more finality says "not sent". The claim is on the chain and is judged, but a player who
+  claims again pays a second fee. It costs the other side two or three fees. Read from node source 445493b: a config
+  operation on a missing channel needs no signature. Test, ignored:
+  `a_claim_on_the_chain_is_not_handed_back_when_a_second_key_inscribes_after_it`. A fix needs a way to tell a claim
+  that was mined and then covered from one that a fork removed, such as asking the node for the transaction.
 
 ### 4. Fixed, was high: claims that took no work delayed the winner's verdict
 

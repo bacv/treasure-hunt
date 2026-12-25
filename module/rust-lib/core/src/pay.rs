@@ -8,6 +8,7 @@ use std::path::PathBuf;
 pub const MAX_FEE: u64 = 10_000;
 const GONE: u32 = 12;
 const TRIES: u32 = 100;
+const BLIND_SLOTS: u64 = 120;
 
 pub type Call = Box<dyn Fn(&str, Value) -> Result<Value, String> + Send>;
 
@@ -49,8 +50,14 @@ impl From<String> for Refused {
 
 enum Channel {
     Free,
-    Ours(u64),
+    Ours(u64, bool),
     Taken(u64, bool),
+}
+
+struct Look {
+    first: u64,
+    last: u64,
+    tip: u64,
 }
 
 pub struct Payer {
@@ -60,6 +67,7 @@ pub struct Payer {
     queue: VecDeque<(String, Vec<u8>)>,
     tries: u32,
     said: Option<(String, String)>,
+    looks: BTreeMap<String, Look>,
 }
 
 fn decoded(value: Value) -> Value {
@@ -88,19 +96,26 @@ impl Payer {
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
-        let queue = queue
+        let saved = queue.len();
+        let queue: VecDeque<_> = queue
             .into_iter()
             .filter(|(item, _)| !paid.contains_key(item))
             .filter_map(|(item, claim)| Some((item, hex::decode(claim).ok()?)))
             .collect();
-        Ok(Self {
+        let stale = queue.len() < saved;
+        let payer = Self {
             call,
             path,
             paid,
             queue,
             tries: 0,
             said: None,
-        })
+            looks: BTreeMap::new(),
+        };
+        if stale {
+            payer.save_queue();
+        }
+        Ok(payer)
     }
 
     pub fn knows(&self, item: &str) -> bool {
@@ -277,12 +292,13 @@ impl Payer {
         };
         let tip = state["tip_message"].as_str()?;
         let slot = number(&state["tip_slot"])?;
+        let keys = state["accredited_keys"].as_array();
+        let allowed = keys.is_some_and(|keys| keys.as_slice() == [payload["signer"].clone()]);
         if tip.eq_ignore_ascii_case(&ours) {
-            return Some(Channel::Ours(slot));
+            return Some(Channel::Ours(slot, !allowed));
         }
+        let keys = keys?;
         let unused = tip.bytes().all(|c| c == b'0');
-        let keys = state["accredited_keys"].as_array()?;
-        let allowed = keys.as_slice() == [payload["signer"].clone()];
         let shared = !unused && keys.contains(&payload["signer"]);
         Some(if unused && allowed {
             Channel::Free
@@ -296,15 +312,26 @@ impl Payer {
         let tx: Value = serde_json::from_str(one["tx"].as_str()?).ok()?;
         let op = &tx["mantle_tx"]["ops"][0];
         let mut landed = false;
+        let look = self.looks.remove(item);
         let taken = match self.channel(op)? {
-            Channel::Ours(slot) => {
+            Channel::Ours(slot, shared) => {
+                let first = look
+                    .filter(|_| shared)
+                    .filter(|look| tip.saturating_sub(look.tip) <= BLIND_SLOTS)
+                    .filter(|look| slot == look.last || slot > look.tip)
+                    .map_or(slot, |look| look.first.min(slot));
                 one["seen"] = json!(one["seen"].as_u64().unwrap_or(tip));
                 one["gone"] = json!(0);
+                one["missing"] = Value::Null;
                 one["taken"] = Value::Null;
-                let done = last_final >= slot;
+                let done = last_final >= first;
                 if done {
                     one["final"] = json!(true);
                     one["tx"] = Value::Null;
+                } else {
+                    let last = slot;
+                    self.looks
+                        .insert(item.to_owned(), Look { first, last, tip });
                 }
                 self.paid.insert(item.to_owned(), one);
                 return done.then(|| Event::Final {
@@ -317,6 +344,8 @@ impl Payer {
                 one["taken"] = json!(since);
                 if last_final < slot.min(since) {
                     one["seen"] = Value::Null;
+                    one["gone"] = json!(0);
+                    one["missing"] = Value::Null;
                     self.paid.insert(item.to_owned(), one);
                     return None;
                 }
@@ -390,6 +419,7 @@ impl Payer {
             .collect();
         if !open.is_empty() {
             let Ok(info) = self.ready() else {
+                self.looks.clear();
                 return events;
             };
             let (Some(tip), Some(last_final)) = (number(&info["slot"]), number(&info["lib_slot"]))
