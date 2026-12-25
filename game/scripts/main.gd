@@ -283,7 +283,7 @@ func on_message(message: Dictionary) -> void:
 			hud.network.text = network(message.link)
 		"link":
 			hud.network.text = network(message.state)
-		"work", "done", "sent":
+		"work", "done", "sent", "unsent":
 			hunt.hear(message)
 		"verdict":
 			hunt.hear(message)

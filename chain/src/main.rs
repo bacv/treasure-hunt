@@ -1,3 +1,4 @@
+mod claim;
 mod judge;
 mod mail;
 
@@ -22,7 +23,8 @@ const TIME_LIMIT: Duration = Duration::from_secs(600);
 const USAGE: &str = "usage:
   glassworks-chain post <node-url> <channel-hex> <signing-seed-hex> <funding-pk-hex> <file>...
   glassworks-chain read <node-url> <hunt.json> <answer-file> <from-slot>
-  glassworks-chain judge <config.json>";
+  glassworks-chain judge <config.json>
+  glassworks-chain claim <node-url> <player-dir> <wallet-pk-hex> [--again]   (claim on stdin; exit 0 final, 2 nothing spent, 3 sent but not final)";
 
 fn bytes32(text: &str) -> Result<[u8; 32], Failure> {
     Ok(hex::decode(text)?
@@ -201,6 +203,19 @@ async fn main() -> Result<(), Failure> {
                 .map_err(|_| format!("gave up after {} s", TIME_LIMIT.as_secs()))??;
         }
         ["judge", config] => judge::run(config).await?,
+        ["claim", url, dir, wallet, rest @ ..] if rest.is_empty() || rest == ["--again"] => {
+            let mut bytes = Vec::new();
+            std::io::Read::read_to_end(&mut std::io::stdin(), &mut bytes)?;
+            let bytes = bytes.trim_ascii().to_vec();
+            if let Err(failed) = claim::run(url, dir, wallet, !rest.is_empty(), bytes).await {
+                let (code, why) = match failed {
+                    claim::Failed::Unspent(why) => (2, why),
+                    claim::Failed::Unconfirmed(why) => (3, why),
+                };
+                eprintln!("{why}");
+                std::process::exit(code);
+            }
+        }
         _ => return Err(USAGE.into()),
     }
     Ok(())
