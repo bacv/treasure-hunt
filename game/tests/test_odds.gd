@@ -12,9 +12,7 @@ const SECRETS := 12
 const NOTES := [0, 1, 2, 3, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30]
 const READER := "reader"
 const SHARP := "sharp reader"
-const NO_PLACE := "sharp reader without the placement leak"
 const ALONE := {
-	"+place": [Solver.PLACE],
 	"+half": [Solver.HALF],
 	"+way": [Solver.WAY],
 	"+unread": [Solver.UNREAD]
@@ -26,6 +24,8 @@ var finished := 0
 var begun := 0
 var ended := 0
 var skipped := 0
+var at_home := 0
+var at_home_due := 0.0
 var stats := {}
 
 func check(ok: bool, what: String) -> void:
@@ -67,15 +67,10 @@ func test_published() -> void:
 	var world := WorldGen.generate(body.world)
 	var solver := Solver.new(world)
 	check(body.hints.size() == world.spots.size(), "published hunt: a text for every spot")
-	var barred := {}
 	for i in world.spots.size():
 		check(not Solver.read(body.hints[i]).is_empty(), "published hunt: a text is not in the tables")
-		if Solver.is_clue(body.hints[i]):
-			barred[world.spots[i].room] = true
 	var left := solver.reader(body.hints)
 	check(left.size() == 1, "published hunt: not exactly one item left")
-	if left.size() == 1:
-		check(not barred.has(solver.items[left[0]].room), "published hunt: the placement leak does not hold")
 	print("published hunt: checked")
 	finished += 1
 
@@ -135,7 +130,8 @@ func check_leaks(solver: Solver, target: Dictionary, texts: Dictionary, tag: Str
 		check(not Solver.read(texts[id]).is_empty(), tag + "a text is not in the tables")
 		if Solver.is_clue(texts[id]):
 			said.append(texts[id])
-			check(solver.spots[id].room != target.room, tag + "a clue hangs in the room of the treasure")
+			at_home += int(solver.spots[id].room == target.room)
+	at_home_due += float(said.size() * solver.world.spots.filter(func(spot): return spot.room == target.room).size()) / solver.spots.size()
 	var counting := said.filter(func(text): return Solver.read(text).on == "count")
 	check(counting.size() == int(not solver.twins(target).is_empty()), tag + "a counting clue without a look-alike, or none with one")
 	for axis in 2:
@@ -173,10 +169,6 @@ func measure(solver: Solver, treasure: String, notes: Dictionary, group: String,
 	if by == "clues":
 		ended += 1
 		return
-	var others := Solver.LEAKS.filter(func(leak): return leak != Solver.PLACE)
-	var unplaced := solver.sharpen(left, notes, others)
-	check(treasure in unplaced, tag + "the treasure is lost without the placement leak")
-	note(group, by, NO_PLACE, at, unplaced.size())
 	for leak in ALONE:
 		var some := solver.sharpen(left, notes, ALONE[leak])
 		check(treasure in some, tag + "%s loses the treasure" % leak)
@@ -221,11 +213,11 @@ func table(group: String, by: String, model: String) -> void:
 
 func leaks(group: String) -> void:
 	print("")
-	print("%s, mean items left with each leak alone, all leaks, and all but placement" % group)
-	print("%5s %8s %8s %8s %8s %8s %8s %8s" % ["notes", "reader", "+place", "+half", "+way", "+unread", "all", "no place"])
+	print("%s, mean items left with each leak alone, and all leaks" % group)
+	print("%5s %8s %8s %8s %8s %8s" % ["notes", "reader", "+half", "+way", "+unread", "all"])
 	for at in NOTES:
 		var line := "%5d" % at
-		for model in [READER] + ALONE.keys() + [SHARP, NO_PLACE]:
+		for model in [READER] + ALONE.keys() + [SHARP]:
 			line += " %8.2f" % mean(stats[[group, "notes", model]][at])
 		print(line)
 
@@ -244,6 +236,8 @@ func check_odds(group: String) -> void:
 
 func report() -> void:
 	print("")
+	print("clues hung in the room of the treasure: %d, %.0f expected from uniform placement" % [at_home, at_home_due])
+	check(at_home > 0 and absf(at_home - at_home_due) < 0.1 * at_home_due, "the room of the treasure gets its share of clues")
 	print("win: chance that one claim on a random item left is right, mean of 1/N")
 	print("claims: claims until the win, mean of (N+1)/2, also the break-even prize in units of g")
 	print("win*, claims*: the same when claiming the likeliest item first")

@@ -3,11 +3,10 @@ extends RefCounted
 const Catalog := preload("../scripts/gen/catalog.gd")
 const Hints := preload("../scripts/gen/hints.gd")
 
-const PLACE := "place"
 const HALF := "half"
 const WAY := "way"
 const UNREAD := "unread"
-const LEAKS := [PLACE, HALF, WAY, UNREAD]
+const LEAKS := [HALF, WAY, UNREAD]
 const MOST_ALIKE := 30
 const MOST_CLUES := 7
 const FIRST_HALVES := {
@@ -26,7 +25,6 @@ var _groups := {}
 var _fitting := {}
 var _expected := {}
 var _astride := {}
-var _room_spots := {}
 
 func _init(for_world: Dictionary) -> void:
 	world = for_world
@@ -38,7 +36,6 @@ func _init(for_world: Dictionary) -> void:
 		_groups[key].append(item)
 	for spot in world.spots:
 		spots[spot.id] = spot
-		_room_spots[spot.room] = _room_spots.get(spot.room, 0) + 1
 
 static func lines() -> Dictionary:
 	if not _lines.is_empty():
@@ -100,40 +97,30 @@ func sharp(notes: Dictionary, leaks: Array = LEAKS) -> Array:
 
 func sharpen(left: Array, notes: Dictionary, leaks: Array) -> Array:
 	var seen := {}
-	var barred := {}
-	var been := {}
 	var halves := []
 	var count := ""
 	for id in notes:
-		var room: int = spots[id].room
-		been[room] = been.get(room, 0) + 1
 		if not is_clue(notes[id]):
 			continue
 		seen[notes[id]] = true
-		barred[room] = true
 		match read(notes[id]).on:
 			"east": halves.append(0)
 			"south": halves.append(1)
 			"count": count = notes[id]
-	var placed := PLACE in leaks
 	var halved := HALF in leaks and not halves.is_empty()
 	var counted := WAY in leaks and count != ""
-	var tight: bool = UNREAD in leaks and spots.size() - notes.size() - _room_spots.values().max() < MOST_CLUES
-	if not (placed and not barred.is_empty() or halved or counted or tight):
+	var tight: bool = UNREAD in leaks and spots.size() - notes.size() < MOST_CLUES
+	if not (halved or counted or tight):
 		return left
 	var out := []
 	for id in left:
 		var item: Dictionary = items[id]
-		if placed and barred.has(item.room):
-			continue
 		if halved and _is_astride(item, halves):
 			continue
 		if counted and not count in expected(id):
 			continue
 		if tight:
 			var unread := spots.size() - notes.size()
-			if placed:
-				unread -= _room_spots.get(item.room, 0) - been.get(item.room, 0)
 			if unread < expected(id).size():
 				var missing := 0
 				for text in expected(id):
@@ -144,23 +131,17 @@ func sharpen(left: Array, notes: Dictionary, leaks: Array) -> Array:
 	return out
 
 func odds(notes: Dictionary, left: Array) -> Dictionary:
-	var been := {}
 	var seen := 0
 	for id in notes:
-		been[spots[id].room] = been.get(spots[id].room, 0) + 1
 		seen += int(is_clue(notes[id]))
 	var out := {}
 	var known := {}
 	var total := 0.0
 	for id in left:
-		var room: int = items[id].room
 		var clues: int = expected(id).size()
-		var key := room * 10 + clues
-		if not known.has(key):
-			var elsewhere: int = spots.size() - _room_spots.get(room, 0)
-			var unread: int = elsewhere - (notes.size() - been.get(room, 0))
-			known[key] = _ways(unread, clues - seen) / _ways(elsewhere, clues)
-		out[id] = known[key]
+		if not known.has(clues):
+			known[clues] = _ways(spots.size() - notes.size(), clues - seen) / _ways(spots.size(), clues)
+		out[id] = known[clues]
 		total += out[id]
 	for id in out:
 		out[id] /= total

@@ -211,11 +211,7 @@ static func build(world: Dictionary, treasure_id: String, secret: String) -> Dic
 		var last := ordinal(target, twins)
 		assert(not last.is_empty())
 		clues.append(last)
-	var near := []
-	var far := []
-	for spot in world.spots:
-		(near if spot.room == target.room else far).append(spot)
-	var order := rng.shuffled(far) + rng.shuffled(near)
+	var order := rng.shuffled(world.spots)
 	assert(order.size() >= clues.size())
 	var texts := {}
 	var shuffled := rng.shuffled(clues)

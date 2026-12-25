@@ -55,19 +55,19 @@ Default world, 1302 hunts, by notes read:
 | Notes | Items left, mean / median | One left | Three or fewer | One claim wins | Claims to win | Sharp: items left | Sharp: one left | Sharp: three or fewer | Sharp: one claim wins | Sharp: claims to win |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 0 | 217.0 / 217.0 | 0.0 % | 0.0 % | 0.5 % | 109.00 | 217.0 / 217.0 | 0.0 % | 0.0 % | 0.5 % (0.5 %) | 109.00 (109.00) |
-| 1 | 183.7 / 217.0 | 0.0 % | 0.2 % | 1.2 % | 92.34 | 182.1 / 217.0 | 0.0 % | 0.4 % | 1.3 % (1.4 %) | 91.55 (89.28) |
-| 2 | 154.7 / 217.0 | 0.3 % | 1.2 % | 2.5 % | 77.84 | 151.8 / 217.0 | 0.3 % | 1.4 % | 2.7 % (2.9 %) | 76.42 (72.96) |
-| 3 | 131.3 / 119.0 | 0.3 % | 2.8 % | 3.8 % | 66.16 | 127.7 / 100.0 | 0.5 % | 3.2 % | 4.3 % (4.7 %) | 64.34 (60.31) |
-| 4 | 110.5 / 114.0 | 1.0 % | 5.3 % | 5.9 % | 55.77 | 106.7 / 89.0 | 1.2 % | 5.8 % | 6.4 % (7.1 %) | 53.84 (49.63) |
-| 6 | 77.2 / 32.0 | 3.2 % | 12.1 % | 11.2 % | 39.10 | 73.1 / 29.0 | 4.0 % | 14.0 % | 12.6 % (13.7 %) | 37.07 (33.18) |
-| 8 | 54.6 / 19.0 | 6.8 % | 20.7 % | 17.4 % | 27.80 | 50.8 / 15.0 | 8.2 % | 22.7 % | 19.4 % (21.2 %) | 25.90 (22.46) |
-| 10 | 36.6 / 10.0 | 13.4 % | 31.3 % | 26.2 % | 18.80 | 33.4 / 8.0 | 16.1 % | 34.3 % | 29.0 % (31.4 %) | 17.20 (14.48) |
-| 12 | 23.7 / 5.0 | 20.8 % | 43.4 % | 35.7 % | 12.36 | 21.1 / 4.0 | 24.2 % | 47.0 % | 38.8 % (41.8 %) | 11.07 (9.09) |
-| 15 | 10.7 / 2.0 | 34.5 % | 60.8 % | 50.4 % | 5.83 | 9.1 / 2.0 | 38.6 % | 64.8 % | 54.1 % (57.6 %) | 5.04 (4.09) |
-| 18 | 5.1 / 1.0 | 51.5 % | 76.3 % | 65.7 % | 3.03 | 4.3 / 1.0 | 56.1 % | 79.0 % | 69.2 % (72.6 %) | 2.63 (2.18) |
-| 21 | 2.4 / 1.0 | 67.1 % | 88.0 % | 78.3 % | 1.72 | 2.1 / 1.0 | 71.0 % | 90.2 % | 81.3 % (84.2 %) | 1.55 (1.39) |
-| 24 | 1.4 / 1.0 | 82.2 % | 95.9 % | 89.2 % | 1.22 | 1.3 / 1.0 | 85.3 % | 97.2 % | 91.3 % (93.0 %) | 1.16 (1.12) |
-| 27 | 1.1 / 1.0 | 93.3 % | 99.4 % | 96.3 % | 1.05 | 1.1 / 1.0 | 94.9 % | 99.5 % | 97.2 % (97.9 %) | 1.04 (1.03) |
+| 1 | 182.9 / 217.0 | 0.0 % | 0.2 % | 1.2 % | 91.95 | 182.0 / 217.0 | 0.0 % | 0.3 % | 1.3 % (1.3 %) | 91.50 (90.76) |
+| 2 | 155.5 / 217.0 | 0.2 % | 1.1 % | 2.4 % | 78.26 | 154.0 / 217.0 | 0.3 % | 1.3 % | 2.5 % (2.6 %) | 77.50 (76.22) |
+| 3 | 130.8 / 119.0 | 0.6 % | 2.8 % | 4.0 % | 65.89 | 128.7 / 103.0 | 0.7 % | 3.1 % | 4.1 % (4.3 %) | 64.86 (63.25) |
+| 4 | 106.7 / 114.0 | 1.3 % | 5.4 % | 6.2 % | 53.86 | 104.3 / 98.0 | 1.5 % | 5.7 % | 6.5 % (6.9 %) | 52.64 (50.90) |
+| 6 | 76.6 / 32.0 | 3.5 % | 12.2 % | 11.2 % | 38.80 | 74.0 / 32.0 | 3.8 % | 12.7 % | 11.7 % (12.5 %) | 37.51 (35.61) |
+| 8 | 52.5 / 17.0 | 7.0 % | 20.2 % | 17.5 % | 26.74 | 50.0 / 16.5 | 7.8 % | 21.0 % | 18.5 % (19.7 %) | 25.52 (23.77) |
+| 10 | 36.0 / 11.0 | 14.2 % | 31.6 % | 26.5 % | 18.51 | 33.9 / 10.0 | 15.4 % | 32.6 % | 27.8 % (29.5 %) | 17.47 (15.96) |
+| 12 | 23.2 / 6.0 | 22.9 % | 43.5 % | 36.3 % | 12.09 | 21.6 / 5.0 | 24.7 % | 44.8 % | 38.1 % (40.2 %) | 11.32 (10.15) |
+| 15 | 11.1 / 2.0 | 35.2 % | 60.1 % | 50.2 % | 6.05 | 10.2 / 2.0 | 37.6 % | 61.8 % | 52.4 % (55.1 %) | 5.59 (4.92) |
+| 18 | 5.1 / 1.0 | 50.7 % | 75.1 % | 64.8 % | 3.07 | 4.7 / 1.0 | 53.6 % | 77.0 % | 67.0 % (69.9 %) | 2.84 (2.50) |
+| 21 | 2.7 / 1.0 | 66.3 % | 87.6 % | 77.9 % | 1.85 | 2.5 / 1.0 | 69.2 % | 88.9 % | 79.9 % (82.4 %) | 1.75 (1.56) |
+| 24 | 1.5 / 1.0 | 81.3 % | 95.0 % | 88.5 % | 1.27 | 1.5 / 1.0 | 83.4 % | 95.5 % | 89.8 % (91.5 %) | 1.23 (1.17) |
+| 27 | 1.1 / 1.0 | 92.2 % | 99.4 % | 95.8 % | 1.07 | 1.1 / 1.0 | 93.5 % | 99.6 % | 96.6 % (97.1 %) | 1.04 (1.03) |
 | 30 | 1.0 / 1.0 | 100.0 % | 100.0 % | 100.0 % | 1.00 | 1.0 / 1.0 | 100.0 % | 100.0 % | 100.0 % (100.0 %) | 1.00 (1.00) |
 
 The same by clue notes read, taken at the moment the clue is found. Hunts have four to seven clues, so the last rows cover fewer hunts (1296, 1122 and 120):
@@ -75,15 +75,15 @@ The same by clue notes read, taken at the moment the clue is found. Hunts have f
 | Clues | Items left, mean / median | One left | Three or fewer | One claim wins | Claims to win | Sharp: items left | Sharp: one left | Sharp: three or fewer | Sharp: one claim wins | Sharp: claims to win |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 0 | 217.0 / 217.0 | 0.0 % | 0.0 % | 0.5 % | 109.00 | 217.0 / 217.0 | 0.0 % | 0.0 % | 0.5 % (0.5 %) | 109.00 (109.00) |
-| 1 | 53.9 / 35.0 | 0.0 % | 1.6 % | 4.2 % | 27.46 | 45.9 / 32.0 | 0.2 % | 2.1 % | 4.7 % (5.7 %) | 23.43 (22.02) |
-| 2 | 12.5 / 8.0 | 3.9 % | 24.1 % | 20.3 % | 6.77 | 9.7 / 7.0 | 4.8 % | 26.9 % | 22.6 % (26.1 %) | 5.34 (4.93) |
-| 3 | 3.4 / 2.0 | 31.6 % | 70.0 % | 53.4 % | 2.21 | 2.7 / 2.0 | 37.2 % | 77.2 % | 58.9 % (62.3 %) | 1.85 (1.76) |
-| 4 | 1.5 / 1.0 | 69.3 % | 96.6 % | 82.6 % | 1.23 | 1.3 / 1.0 | 75.8 % | 97.9 % | 86.8 % (88.2 %) | 1.16 (1.14) |
-| 5 | 1.1 / 1.0 | 91.7 % | 99.9 % | 95.8 % | 1.04 | 1.1 / 1.0 | 94.4 % | 100.0 % | 97.2 % (97.2 %) | 1.03 (1.03) |
-| 6 | 1.0 / 1.0 | 99.8 % | 100.0 % | 99.9 % | 1.00 | 1.0 / 1.0 | 99.8 % | 100.0 % | 99.9 % (99.9 %) | 1.00 (1.00) |
+| 1 | 52.5 / 34.0 | 0.0 % | 1.5 % | 4.3 % | 26.73 | 47.9 / 34.0 | 0.0 % | 1.9 % | 4.5 % (5.3 %) | 24.44 (23.75) |
+| 2 | 12.8 / 8.0 | 4.3 % | 23.3 % | 20.4 % | 6.89 | 11.0 / 8.0 | 5.1 % | 24.5 % | 21.6 % (24.2 %) | 6.01 (5.75) |
+| 3 | 3.3 / 2.0 | 31.6 % | 70.0 % | 53.4 % | 2.16 | 2.9 / 2.0 | 35.4 % | 74.1 % | 56.9 % (59.5 %) | 1.95 (1.88) |
+| 4 | 1.4 / 1.0 | 70.1 % | 96.3 % | 83.3 % | 1.22 | 1.4 / 1.0 | 74.3 % | 97.2 % | 85.9 % (86.9 %) | 1.18 (1.16) |
+| 5 | 1.1 / 1.0 | 91.9 % | 99.8 % | 95.9 % | 1.04 | 1.1 / 1.0 | 94.0 % | 100.0 % | 97.0 % (97.1 %) | 1.03 (1.03) |
+| 6 | 1.0 / 1.0 | 99.7 % | 100.0 % | 99.9 % | 1.00 | 1.0 / 1.0 | 99.7 % | 100.0 % | 99.9 % (99.9 %) | 1.00 (1.00) |
 | 7 | 1.0 / 1.0 | 100.0 % | 100.0 % | 100.0 % | 1.00 | 1.0 / 1.0 | 100.0 % | 100.0 % | 100.0 % (100.0 %) | 1.00 (1.00) |
 
-The 100 other seeds (195 to 255 items) agree: 50.2 % and 54.2 % for one claim after 15 notes, against 50.4 % and 54.1 % here.
+The 100 other seeds (195 to 255 items) agree: 51.3 % and 53.1 % for one claim after 15 notes, against 50.2 % and 52.4 % here.
 
 | Who | One claim wins | Claims to win |
 |---|---|---|
@@ -94,37 +94,39 @@ The 100 other seeds (195 to 255 items) agree: 50.2 % and 54.2 % for one claim af
 
 Each is checked in every hunt. Mean items left on the default world:
 
-| Notes read | Reader | Placement only | Half clue only | Way of counting only | Unread notes only | All four | All but placement |
-|---|---|---|---|---|---|---|---|
-| 4 | 110.55 | 108.85 | 108.23 | 110.53 | 110.55 | 106.68 | 108.21 |
-| 8 | 54.60 | 52.84 | 52.40 | 54.59 | 54.60 | 50.80 | 52.38 |
-| 12 | 23.71 | 22.49 | 22.23 | 23.70 | 23.71 | 21.14 | 22.22 |
-| 15 | 10.66 | 9.89 | 9.75 | 10.66 | 10.66 | 9.07 | 9.75 |
-| 18 | 5.06 | 4.65 | 4.62 | 5.05 | 5.06 | 4.26 | 4.61 |
-| 24 | 1.45 | 1.38 | 1.37 | 1.45 | 1.45 | 1.31 | 1.37 |
-| 27 | 1.10 | 1.09 | 1.08 | 1.10 | 1.10 | 1.07 | 1.08 |
-| 30 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| Notes read | Reader | Half clue only | Way of counting only | Unread notes only | All three |
+|---|---|---|---|---|---|
+| 4 | 106.71 | 104.31 | 106.69 | 106.71 | 104.29 |
+| 8 | 52.47 | 50.07 | 52.44 | 52.47 | 50.04 |
+| 12 | 23.19 | 21.67 | 23.17 | 23.19 | 21.65 |
+| 15 | 11.11 | 10.20 | 11.10 | 11.11 | 10.19 |
+| 18 | 5.14 | 4.69 | 5.14 | 5.14 | 4.69 |
+| 24 | 1.54 | 1.46 | 1.54 | 1.54 | 1.46 |
+| 27 | 1.13 | 1.11 | 1.13 | 1.10 | 1.08 |
+| 30 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 
-- **Placement.** `Hints.build` hangs clues outside the room of the treasure. A room with a clue in it is ruled out.
-- **Half clue.** It is only written when the treasure is clear of the middle line, so items near that line are ruled out. `Hints.matches` lets them pass.
+- **Half clue.** It is only written when the treasure is clear of the middle line, so items near that line are ruled out. `Hints.matches` lets them pass. Writing it for them too would be unfair to players.
 - **Way of counting.** The counting clue uses the clearest direction for the treasure, which rarely rules out more.
-- **Unread notes.** The item fixes which clues exist. An item is ruled out when more of its clues are missing than notes are unread. This includes "no counting clue, so no look-alike", but after all 30 notes that adds nothing: room, kind, colour and mark are then known and leave one item.
-- **Idle notes** in a room make that room a little likelier, because clues never hang in the room of the treasure. This rules nothing out. Together with how many clues each item would have, it gives the better numbers in brackets.
+- **Unread notes.** The item fixes which clues exist. An item is ruled out when more of its clues are missing than notes are unread.
+- **Placement, closed.** Clues are shuffled over all spots, the treasure's room included, so neither a clue nor an idle note says anything about the room. Before, clues went to other rooms first, which ruled rooms out.
 
 ### What it means for the prize
 
-- Reading pays: one claim wins half the time after 15 notes and nearly nine times in ten after 24. A reader who waits until one item is left pays 1 g.
+- Reading pays: one claim wins 50.2 % of the time after 15 notes and 88.5 % after 24. A reader who waits until one item is left pays 1 g.
 - Claiming everything blindly breaks even at a prize of 109 g. A prize well below that stops blind claiming only.
-- The script pays 1 g and always wins, so any prize above 1 g rewards it. No prize fixes that.
-- The means are pulled up by a few unlucky hunts. After 12 notes the reader has 23.7 items left on average, but half the hunts have 5 or fewer.
+- The means are pulled up by a few unlucky hunts. After 12 notes the reader has 23.2 items left on average, but half the hunts have 6 or fewer.
 
-### Proposed, not done
+### Public note texts
 
-- **Shuffle the clues over all spots** instead of the other rooms first. This removes the placement leak and the hint from idle notes. The gain is small: at 15 notes sharp keeps 9.75 items instead of 9.07. Worth doing with the next reissue, not on its own.
-- Leave the half clue as it is. Writing it for items near the middle line would close that leak but be unfair to players.
-- For a prize above a few g, the tables are the real problem. Handwritten notes stop the lookup, but a person or a language model can still solve them from `hunt.json` without playing. Only notes that are not in a public file would stop that.
+All 30 texts are in `game/hunt.json`, and the source says what each means. A script solves the hunt without playing, pays 1 g and always wins, so any prize above 1 g rewards it. No choice of hints changes that. Options for a real hunt, none built, the user decides:
 
-Any change to the placement or the text of notes needs a new `game/hunt.json` from `tools/publish.sh`.
+| Option | Stops | Does not stop |
+|---|---|---|
+| Keep as is, with no prize worth more than one claim | the reason to cheat | the script itself |
+| Handwritten notes, still in `hunt.json` | the table lookup | a person or a language model reading the file |
+| Handwritten notes kept out of every public file, shown only in the game | reading the file | copying the notes from the game, or one player publishing them; something has to hand them out, such as a server |
+
+A new layout or text needs a new `game/hunt.json` from `tools/publish.sh`. The published one predates both the wording and the shuffle.
 
 ## What a cheater can still do
 
