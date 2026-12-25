@@ -2,7 +2,7 @@ extends Node3D
 
 const KEYS := {
 	"forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
-	"jump": [KEY_SPACE], "run": [KEY_SHIFT], "inspect": [KEY_E], "notebook": [KEY_TAB], "talk": [KEY_T, KEY_ENTER],
+	"jump": [KEY_SPACE], "run": [KEY_SHIFT], "inspect": [KEY_E], "notebook": [KEY_TAB], "talk": [KEY_T, KEY_ENTER], "lamp": [KEY_F],
 }
 
 var look: Look
@@ -74,7 +74,7 @@ func _ready() -> void:
 	settings.values.ps1 = settings.values.ps1 or Look.mode == "ps1"
 	settings.announce()
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "work", "walk"]:
+	if helper in ["studio", "drill", "meet", "walk", "spots"]:
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
 		node.main = self
 		add_child(node)
@@ -217,6 +217,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			inspect(false)
 		elif not player.target.is_empty():
 			inspect(true)
+	elif event.is_action_pressed("lamp"):
+		player.lamp.visible = not player.lamp.visible
 	elif event.is_action_pressed("notebook"):
 		hud.notebook.visible = not hud.notebook.visible
 		if hud.notebook.visible:

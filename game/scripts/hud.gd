@@ -159,7 +159,7 @@ func build_menu() -> void:
 	setting(grid, "ps1", "Old console look", switch("ps1"))
 	settings.changed.connect(show_setting)
 	var keys := label(15, Color(PALE, 0.75), inside)
-	keys.text = "WASD move     Shift run     Space jump and climb\nE inspect     Tab notebook     T talk     Esc menu"
+	keys.text = "WASD move     Shift run     Space jump and climb\nE inspect     Tab notebook     F lamp     T talk     Esc menu"
 	for pair: Array in [["Play", func() -> void: resumed.emit()], ["Leave", func() -> void: get_tree().quit()]]:
 		var button := Button.new()
 		button.text = pair[0]

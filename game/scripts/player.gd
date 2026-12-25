@@ -15,6 +15,7 @@ var body: Body
 var pivot: Node3D
 var arm: SpringArm3D
 var camera: Camera3D
+var lamp: SpotLight3D
 var state := "ground"
 var shown := "ground"
 var yaw := 0.0
@@ -63,6 +64,18 @@ func _ready() -> void:
 	camera.near = 0.08
 	camera.far = 260
 	arm.add_child(camera)
+	lamp = SpotLight3D.new()
+	lamp.position = Vector3(0.35, -0.25, -0.35)
+	lamp.light_color = Color(1.0, 0.86, 0.62)
+	lamp.light_energy = 4.5
+	lamp.spot_range = 17.0
+	lamp.spot_angle = 34.0
+	lamp.spot_angle_attenuation = 3.0
+	lamp.spot_attenuation = 1.1
+	lamp.shadow_enabled = true
+	lamp.shadow_bias = 0.05
+	lamp.visible = false
+	pivot.add_child(lamp)
 	place(global_position, yaw)
 
 

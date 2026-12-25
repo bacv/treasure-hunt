@@ -20,6 +20,9 @@ func _ready() -> void:
 	camera.far = 260
 	add_child(camera)
 	camera.make_current()
+	if main.argument("lamp"):
+		main.player.lamp.reparent(camera, false)
+		main.player.lamp.visible = true
 	main.player.driven = true
 	run.call_deferred()
 
@@ -56,8 +59,16 @@ func run() -> void:
 		main.hud.menu.visible = true
 		await frames(10)
 		get_viewport().get_texture().get_image().save_png("%s/menu.png" % dir)
+	for thing: Dictionary in main.hunt.things:
+		if thing.type == "hint":
+			var middle: Vector3 = (thing.low + thing.high) / 2.0
+			var turn: float = main.hunt.spots.get(thing.id, [0, 0, 0, 0])[3] * PI / 2.0
+			var out := Vector3(sin(turn), 0, cos(turn))
+			views["note_" + thing.id] = [middle + out * (1.0 if thing.name == "Pinned note" else 2.0), middle, middle + out * 6.0 - Vector3(0, middle.y, 0), 0.0]
 	for view: String in views:
-		if only and not view in only.split(","):
+		if view.begins_with("note_") and not only.begins_with("note_"):
+			continue
+		if only and not view in only.split(",") and not (only == "note_all" and view.begins_with("note_")):
 			continue
 		var v: Array = views[view]
 		camera.look_at_from_position(v[0], v[1])

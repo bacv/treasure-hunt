@@ -65,8 +65,12 @@ void fragment() {
 }
 
 void light() {
+	if (!LIGHT_IS_DIRECTIONAL) {
+		DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATTENUATION * max(dot(NORMAL, LIGHT), 0.0);
+	} else {
 	float s = baked_sun * ATTENUATION;
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * s;
 	vec3 h = normalize(LIGHT + VIEW);
 	SPECULAR_LIGHT += LIGHT_COLOR / PI * s * shine * pow(max(dot(NORMAL, h), 0.0), 90.0);
+	}
 }
