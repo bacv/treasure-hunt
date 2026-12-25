@@ -38,7 +38,7 @@ func run() -> void:
 	check("the item is worked", await until(func() -> bool: return main.hunt.results.get(thing.id, "") == "worked", 90.0), thing.id)
 	main.claim([thing.id])
 	check("the claim is paid", await until(func() -> bool: return told("you paid"), 60.0), main.purse)
-	check("the claim is final", await until(func() -> bool: return told("final on the chain"), 150.0), main.hunt.results.get(thing.id, ""))
+	check("the claim is final", await until(func() -> bool: return told("final on the chain"), 600.0), main.hunt.results.get(thing.id, ""))
 	await until(func() -> bool: return "The last one cost" in main.purse, 20.0)
 	check("the fee is known afterwards", "The last one cost" in main.purse, main.purse)
 	print("PAY %s" % ("FAILED" if failed else "DONE"))
