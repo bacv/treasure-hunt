@@ -136,6 +136,10 @@ the winner waited for N verdicts. The cost to the attacker is only the fee of ea
 
 ### 5. Medium: a short fork or a slow wallet makes the game forget a claim that can still be mined, then pay again
 
+Fixed on `k-op1/claim-forget`: a claim is now handed back only when its money has been missing for 12 steps and a block
+later than the first miss is final. So "not sent" comes about one finality later than before, and claims queued behind it
+wait as long. Still possible: a wallet that leaves the money out of its list for longer than that.
+
 After 12 steps without the input note, `pay.rs` deletes the record. The player claims again, and both transactions can
 be mined. The steps are not time: every queued claim adds one, so 36 s can shrink to nothing.
 

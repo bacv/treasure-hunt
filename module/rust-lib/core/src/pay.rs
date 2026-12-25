@@ -278,8 +278,10 @@ impl Payer {
             one["gone"].as_u64().unwrap_or(0) + 1
         };
         one["gone"] = json!(gone);
+        let missing = (!payable).then(|| one["missing"].as_u64().unwrap_or(tip));
+        one["missing"] = json!(missing);
         self.paid.insert(item.to_owned(), one);
-        if gone >= u64::from(GONE) {
+        if gone >= u64::from(GONE) && missing.is_some_and(|since| last_final > since) {
             self.paid.remove(item);
             return Some(Event::Unsent {
                 item: item.to_owned(),
@@ -594,7 +596,14 @@ mod tests {
             chain.pool.clear();
             chain.notes = BTreeMap::from([("02".repeat(32), 9_000)]);
         }
-        let events: Vec<_> = (0..GONE).flat_map(|_| payer.step()).collect();
+        let mut events: Vec<_> = (0..2 * GONE).flat_map(|_| payer.step()).collect();
+        assert_eq!(events, []);
+        {
+            let mut chain = chain.lock().unwrap();
+            chain.slot = 1;
+            chain.lib = 1;
+        }
+        events.extend(payer.step());
         assert!(matches!(&events[..], [Event::Unsent { .. }]));
         payer.order("a".into(), b"claim".to_vec());
         assert!(matches!(&payer.step()[..], [Event::Paid { .. }]));

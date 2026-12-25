@@ -50,7 +50,6 @@ fn a_claim_is_not_final_when_someone_else_took_its_channel_first() {
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn a_claim_that_can_still_be_mined_is_not_forgotten_and_paid_twice() {
     let chain = chain();
     let path = folder("twice").join("paid.json");
@@ -81,7 +80,6 @@ fn a_claim_that_can_still_be_mined_is_not_forgotten_and_paid_twice() {
 }
 
 #[test]
-#[ignore = "open review finding"]
 fn a_short_fork_does_not_make_the_next_claim_forgotten_and_paid_twice() {
     let chain = chain();
     let path = folder("fork").join("paid.json");
