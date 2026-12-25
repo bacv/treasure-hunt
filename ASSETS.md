@@ -10,4 +10,4 @@
 | Lettering in the graffiti and notes | DejaVu Sans Bold, drawn into the textures | Bitstream Vera licence, free to use and embed |
 | Godot 4.8 | https://godotengine.org | MIT |
 
-`refs/` holds the user's reference photos. They guide the look and are not used in the game.
+Reference photos guided the look. They are not used in the game and are not in the public repository.
