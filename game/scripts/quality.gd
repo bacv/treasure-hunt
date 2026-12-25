@@ -3,8 +3,8 @@ extends Node
 
 const LEVELS := [
 	{"name": "Low", "steps": 7, "scale": 0.6, "shadow": 1024, "glow": false},
-	{"name": "Medium", "steps": 12, "scale": 0.77, "shadow": 2048, "glow": true},
-	{"name": "High", "steps": 28, "scale": 1.0, "shadow": 4096, "glow": true},
+	{"name": "Medium", "steps": 10, "scale": 0.77, "shadow": 2048, "glow": true},
+	{"name": "High", "steps": 16, "scale": 1.0, "shadow": 4096, "glow": true},
 ]
 const SLOW := 1.0 / 27.0
 const FAST := 1.0 / 52.0

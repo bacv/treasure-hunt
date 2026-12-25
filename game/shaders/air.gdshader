@@ -28,7 +28,13 @@ void fragment() {
 	float len = min(far, reach);
 	int count = min(steps, 5 + int(len * float(steps) * 0.05));
 	float dt = len / float(count);
-	float t = dt * texelFetch(blue_noise, ivec2(FRAGCOORD.xy) % ivec2(64), 0).r;
+	ivec2 pixel = ivec2(FRAGCOORD.xy);
+	ivec2 corner = pixel % 2;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	float t = dt * texelFetch(blue_noise, pixel % ivec2(64), 0).r;
+#else
+	float t = dt * (float((corner.x ^ corner.y) * 2 + corner.y) + texelFetch(blue_noise, (pixel / 2) % ivec2(64), 0).r) * 0.25;
+#endif
 	float c = dot(ray, -sun_direction);
 	float forward = 0.32 / pow(1.36 - 1.2 * c, 1.5);
 	float phase = 0.30 + 1.05 * forward;
@@ -49,6 +55,17 @@ void fragment() {
 		through *= absorb;
 		t += dt;
 	}
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	vec4 air = vec4(light, through);
+	vec2 side = vec2(1.0) - 2.0 * vec2(corner);
+	float gap = abs(dFdxFine(len)) + abs(dFdyFine(len));
+	float share = 1.0 - smoothstep(0.04, 0.12, gap / max(len, 0.5));
+	vec4 row = air + 0.5 * side.x * dFdxFine(air);
+	vec4 quad = row + 0.5 * side.y * dFdyFine(row);
+	air = mix(air, quad, share);
+	light = air.rgb;
+	through = air.a;
+#endif
 	float beyond = depth > 0.0 ? max(far - reach, 0.0) : 60.0;
 	float haze = 1.0 - exp(-min(beyond, 400.0) * 0.0024);
 	float shade = max(canopy(eye), depth > 0.0 ? canopy(hit) * smoothstep(9.0, 24.0, far) * (1.0 - smoothstep(10.0, 26.0, hit.y)) : 0.0);
