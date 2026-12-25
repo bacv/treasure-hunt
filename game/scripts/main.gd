@@ -60,7 +60,7 @@ func _ready() -> void:
 		link.received.connect(on_message)
 		add_child(link)
 	var helper := "studio" if argument("shots") else argument("run")
-	if helper in ["studio", "drill", "meet", "work"]:
+	if helper in ["studio", "drill", "meet", "work", "walk"]:
 		var node: Node = load("res://scripts/%s.gd" % helper).new()
 		node.main = self
 		add_child(node)
