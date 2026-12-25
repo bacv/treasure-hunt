@@ -162,8 +162,9 @@ func _physics_process(delta: float) -> void:
 				one.node.queue_free()
 				flying.erase(one)
 			continue
-		if one.speed.length() > 1.5:
-			main.ears.at("%s%d" % [kind(wall), randi_range(0, 3)], wall.position, clampf(one.speed.length() - 12.0, -14.0, 2.0))
+		var push := absf(one.speed.dot(wall.normal))
+		if push > 0.7:
+			main.ears.knock(kind(wall), wall.position + wall.normal * 0.1, push)
 		one.at = wall.position + wall.normal * 0.03
 		one.speed = one.speed.bounce(wall.normal) * 0.42
 		one.node.position = one.at
