@@ -20,6 +20,11 @@ const HALL_RESERVED := [
 	[-58, 14, 98, 30],
 	[104, -54, 172, 30]
 ]
+const MOVED := {"glassworks-1": {
+	"r00.i07": [212, 63], "r00.i12": [-52, 88], "r00.i13": [93, -96], "r00.i15": [57, 87], "r00.i18": [119, 95], "r00.i19": [211, -57],
+	"r04.i08": [719, -325], "r07.i13": [486, -658], "r10.i07": [809, -383],
+	"r13.i03": [-116, 172], "r13.i04": [-73, 172], "r13.i07": [212, 154]
+}}
 
 static func generate(seed_text: String, iterations: int = DEFAULT_ITERATIONS) -> Dictionary:
 	var world := {"version": VERSION, "seed": seed_text, "pow_iterations": iterations,
@@ -30,6 +35,11 @@ static func generate(seed_text: String, iterations: int = DEFAULT_ITERATIONS) ->
 	for room in world.rooms:
 		_spots(world, room)
 		_greenery(world, room)
+	var moved: Dictionary = MOVED.get(seed_text, {})
+	for item in world.items:
+		if moved.has(item.id):
+			item.pos = [moved[item.id][0], item.pos[1], moved[item.id][1]]
+			item.hash = item_hash(world, item)
 	return world
 
 static func digest(world: Dictionary) -> String:
