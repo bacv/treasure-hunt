@@ -105,6 +105,9 @@ Design, not built yet:
 - The organiser only reads, judges and signs verdicts.
 
 **Not true yet:** today claims go out over messaging and cost nothing.
+- **What still works for a cheater:** all note texts are in the public `hunt.json`, and the source says what they mean. A
+  program can read them, work one item and win with one claim, without playing. Claim fees only stop blind guessing. So a
+  prize worth more than one fee rewards cheating. Options are listed in `docs/gen.md`.
 
 ## Presence and chat
 

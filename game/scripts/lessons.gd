@@ -19,7 +19,7 @@ const STORY := """Glassworks is a treasure hunt for several people in an abandon
 
 THE GOAL. One of the 217 things in the factory hides the treasure, the heart of the glassworks. Find out which one, inspect it, and be the first to claim it.
 
-THE CLUES. There are 30 notes, graffiti and scrawls on the walls. About six are true and describe the thing: the room it is in, what kind of thing it is, its colour, the chalk mark on it, and in which half of the room it stands. They are riddles. The rest are nonsense, left by workers. Several true clues together leave only one thing. The sun rises in the east; now, late in the afternoon, it stands in the south-west.
+THE CLUES. There are 30 notes, graffiti and scrawls on the walls. About six are true, begin with "Treasure:" and describe the thing: the room it is in, what kind of thing it is, its colour, the chalk mark on it, and in which half of the room it stands. They are riddles. The rest are nonsense, left by workers. Several true clues together leave only one thing. The sun rises in the east; now, late in the afternoon, it stands in the south-west.
 
 THE WORK. Before a thing can be claimed, the player's computer must work on it: a calculation on one processor core for about ten seconds or more, started by inspecting the thing. The work does not show whether the thing is the treasure. It only makes a claim possible.
 
