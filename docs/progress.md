@@ -10,8 +10,8 @@ Work is on `master`. `world` is the same commit.
   Basecamp build (`tools/basecamp.sh test`).
 - After report 2: a palette for every room, an eye that adapts to the light, a hand lamp, settings that are kept, quality
   levels, notes moved to clear wall, stuck games are closed, a test with real key presses and mouse moves.
-- One module for work, claims, chat and presence: `module/rust-lib/core`, with the relay rules.
-- Organiser relay from the claims topic to the channel and back as signed verdicts: `chain/`, `docs/logos.md`.
+- One module for work, claims, chat and presence: `module/rust-lib/core`, with the rules of the judge.
+- Organiser judge: claims read from the chain, signed verdicts over messaging: `chain/`, `docs/logos.md`.
 - Requests from the user during the evening: `reports/playtest.md`. Stones and breaking windows, an AI agent as a player and
   guide over MCP, an old forest with a creek and two camps. The user wants features first and polish later.
 
@@ -20,7 +20,8 @@ Work is on `master`. `world` is the same commit.
   in the game and the Rust core.
 - Decision of the user: every player posts and pays through `blockchain_module`. A claim was
   posted that way on a local chain from a script. The game does not do it yet. Design in `docs/design.md`.
-  The relay of k-op2 is no longer needed for posting; its reading and judging side is.
+  k-op2 turned its relay into the organiser judge (`chain/`, `docs/logos.md`), which reads claims from the chain;
+  a claim helper it wrote is kept on `k-op2/claim-helper`.
 - k-fb1: frame times with the forest on an Intel HD 4600.
 
 ## Next
