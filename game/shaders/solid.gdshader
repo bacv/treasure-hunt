@@ -87,6 +87,14 @@ void fragment() {
 		float moss = max(foot * 0.7 * upright, flat_moss * 0.8);
 		albedo = mix(albedo, vec3(0.085, 0.115, 0.035) * (0.6 + 0.8 * value_noise(world.xz * 9.0 + world.y * 7.0)), moss);
 	}
+	if (indoors < 0.5) {
+		albedo = bank(albedo, world, n.y);
+		float lawn = smoothstep(0.7, 0.9, n.y) * smoothstep(1.0, 1.12, albedo.g / max(albedo.r, 0.001));
+		float worn = value_noise(world.xz * 0.21 + 2.0) * 0.6 + value_noise(world.xz * 1.3) * 0.4;
+		float tuft = value_noise(world.xz * 5.5) * 0.5 + value_noise(world.xz * 17.0) * 0.5;
+		vec3 turf = mix(vec3(0.34, 0.42, 0.30), vec3(0.80, 0.74, 0.58), smoothstep(0.30, 0.72, worn)) * mix(0.60, 1.25, tuft);
+		albedo *= mix(vec3(1.0), turf, lawn);
+	}
 	float g = mix(gloss, 0.85, puddle * wet);
 	vec3 r = reflect(-view, n);
 	float fresnel = 0.03 + 0.30 * pow(1.0 - max(dot(n, view), 0.12), 5.0);

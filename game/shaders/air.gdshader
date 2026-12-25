@@ -5,7 +5,7 @@ render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, blen
 
 uniform sampler2D depth_map : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D blue_noise : repeat_enable, filter_nearest;
-uniform float density = 0.016;
+uniform float density = 0.013;
 uniform float veil = 0.5;
 uniform float reach = 42.0;
 uniform int steps = 28;
@@ -37,7 +37,7 @@ void fragment() {
 #endif
 	float c = dot(ray, -sun_direction);
 	float forward = 0.32 / pow(1.36 - 1.2 * c, 1.5);
-	float phase = 0.30 + 2.2 * (1.0 - exp(-1.05 * forward / 2.2));
+	float phase = 0.30 + 0.55 * (1.0 - exp(-1.05 * forward / 0.55));
 	vec3 light = vec3(0.0);
 	float through = 1.0;
 	vec4 ambient = vec4(0.0);

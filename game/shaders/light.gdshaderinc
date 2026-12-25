@@ -18,6 +18,25 @@ float forest_noise(vec2 p) {
 	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
 }
 
+float creek_side(vec3 p) {
+	float away = max(0.0, max(-44.0 - p.x, p.x - 114.0));
+	float y = -27.2 + 1.2 * sin(p.x * 0.12) + 0.6 * sin(p.x * 0.05 + 2.0) - 0.006 * away * away;
+	return abs(-p.z - y);
+}
+
+vec3 bank(vec3 albedo, vec3 p, float up) {
+	float d = creek_side(p);
+	if (d > 5.0) {
+		return albedo;
+	}
+	float ragged = (forest_noise(p.xz * 0.8) - 0.5) * 1.5 + (forest_noise(p.xz * 3.7) - 0.5) * 0.6;
+	float mud = (1.0 - smoothstep(2.3, 3.5, d + ragged)) * smoothstep(0.3, 0.7, up);
+	float damp = 1.0 - smoothstep(-0.42, -0.12, p.y + ragged * 0.10);
+	float clod = 0.65 + 0.7 * forest_noise(p.xz * 11.0);
+	albedo = mix(albedo, vec3(0.115, 0.082, 0.050) * clod, mud * 0.85);
+	return albedo * mix(1.0, 0.42, damp * step(d, 4.0));
+}
+
 float beyond_site(vec3 p) {
 	return max(max(site.x - p.x, p.x - site.z), max(site.y - p.z, p.z - site.w));
 }
