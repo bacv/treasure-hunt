@@ -496,6 +496,50 @@ def throwup(word, fill, dark, line, back):
     return bleed(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))).resize((1024, 512), Image.LANCZOS)
 
 
+def faded(im, keep, seed):
+    a = np.asarray(im).astype(float)
+    grey = a[..., :3].mean(2, keepdims=True)
+    a[..., :3] = a[..., :3] * .55 + grey * .25 + 20
+    pick = np.random.default_rng(seed)
+    grain = nd.zoom(pick.random((16, 32)), (a.shape[0] / 16, a.shape[1] / 32), order=1)
+    a[..., 3] *= keep * np.clip((grain - .25) * 4, 0, 1)
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+def layers(first, second, seed):
+    wall = Image.new("RGBA", (1000, 488), (0, 0, 0, 0))
+    pick = np.random.default_rng(90 + seed)
+    draw = ImageDraw.Draw(wall)
+    for _ in range(3):
+        x, y, w, h = pick.integers(20, 700), pick.integers(60, 260), pick.integers(160, 320), pick.integers(90, 190)
+        shade = int(pick.integers(105, 165))
+        draw.rectangle((x, y, x + w, y + h), fill=(shade, shade - 6, shade - 18, 215))
+    for spec, size, keep, at in ((first, (620, 300), .8, (int(pick.integers(0, 60)), int(pick.integers(0, 40)))), (second, (560, 270), .9, (int(pick.integers(380, 430)), int(pick.integers(170, 210))))):
+        old = throwup(*spec)
+        old = old.crop(old.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()).resize(size, Image.LANCZOS)
+        wall.alpha_composite(faded(old, keep, seed), at)
+    return wall
+
+
+def scrawl(wall, seed):
+    pick = np.random.default_rng(40 + seed)
+    words = ["KRO", "VEX", "no gods", "JUNE", "R4K", "oi oi", "TILT", "SAD", "x MIRA x", "13", "RIP K.", "UFO"]
+    inks = [(18, 18, 22, 235), (232, 230, 222, 235), (196, 32, 40, 235), (26, 84, 170, 235), (240, 200, 40, 235)]
+    for n in range(7):
+        im = Image.new("RGBA", (420, 180), (0, 0, 0, 0))
+        f = ImageFont.truetype(FONT, int(pick.integers(34, 82)))
+        ink = inks[int(pick.integers(len(inks)))]
+        ImageDraw.Draw(im).text((210, 80), words[(seed * 5 + n) % len(words)], font=f, fill=ink, anchor="mm")
+        shear = float(pick.uniform(.1, .5))
+        im = im.transform(im.size, Image.AFFINE, (1, shear, -80 * shear, 0, 1, 0), Image.BICUBIC).rotate(float(pick.uniform(-14, 14)), resample=Image.BICUBIC)
+        draw = ImageDraw.Draw(im)
+        box = im.getbbox()
+        if box:
+            draw.line([(box[0], box[3] + 6), ((box[0] + box[2]) // 2, box[3] + 14), (box[2], box[3])], fill=ink, width=5)
+        x, y = int(pick.integers(0, 580)), int(pick.integers(10, 300))
+        wall.alpha_composite(im.crop((0, 0, min(420, 1000 - x), min(180, 488 - y))), (x, y))
+
+
 def murals():
     specs = [
         ("HOME", (240, 110, 180, 255), (196, 34, 112, 255), (58, 12, 40, 255), (240, 236, 238, 255)),
@@ -509,7 +553,10 @@ def murals():
     for i, spec in enumerate(specs):
         art = throwup(*spec)
         art = art.crop(art.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()).resize((1000, 488), Image.LANCZOS)
-        sheet.paste(art, ((i % 2) * 1024 + 12, (i // 2) * 512 + 12))
+        wall = layers(specs[(i + 2) % 6], specs[(i + 4) % 6], i)
+        wall.alpha_composite(art.resize((800, 390), Image.LANCZOS), (100, 70))
+        scrawl(wall, i)
+        sheet.paste(wall, ((i % 2) * 1024 + 12, (i // 2) * 512 + 12))
     sheet.save(OUT / "murals.png")
 
 

@@ -6,7 +6,7 @@ render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, blen
 uniform sampler2D depth_map : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D blue_noise : repeat_enable, filter_nearest;
 uniform float density = 0.016;
-uniform float veil = 0.85;
+uniform float veil = 0.5;
 uniform float reach = 42.0;
 uniform int steps = 28;
 global uniform vec3 sun_color;

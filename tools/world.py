@@ -694,6 +694,8 @@ def decals():
     k.card(WILD, (X0 - .43, 0, .5), 6.4, 3.2, "murals", yaw=-math.pi / 2, uv=(0, 2 / 3, .5, 1), tint=1.0)
     k.card(WILD, (X0 - .435, -6.3, .4), 5.4, 2.7, "murals", yaw=-math.pi / 2, uv=(.5, 2 / 3, 1, 1), tint=1.0)
     k.card(WILD, (X0 - .435, 6.3, .4), 5.4, 2.7, "murals", yaw=-math.pi / 2, uv=(0, 1 / 3, .5, 2 / 3), tint=1.0)
+    for n, (x, z, w, i) in enumerate(((-19.6, 1.3, 2.6, 3), (-14.6, .9, 3.4, 5), (-9.4, 1.2, 3.0, 0), (6.6, .8, 3.2, 4), (12.9, 1.1, 2.8, 2), (17.4, 1.5, 2.6, 1))):
+        k.card(WILD, (x, Y0 - .47 - .004 * n, z), w, w / 2, "murals", uv=(i % 2 / 2, 1 - (i // 2 + 1) / 3, i % 2 / 2 + .5, 1 - (i // 2) / 3), tint=.9)
     k.card(F, (8.3, Y1 - .012, 1.1), 3.6, 1.7, "decals", uv=tag(1), tint=1.0)
     k.card(F, (-2.2, Y1 - .012, 1.6), 3.2, 1.3, "decals", uv=tag(2), tint=1.0)
     k.card(F, (X1 - .412, 8.4, 1.5), 2.4, 1.2, "decals", yaw=-math.pi / 2, uv=tag(3), tint=1.0)

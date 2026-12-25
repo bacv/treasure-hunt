@@ -56,6 +56,11 @@ void fragment() {
 		float grain = noise3(local * 260.0);
 		albedo *= mix(1.0, (0.62 + 0.62 * folds) * (0.86 + 0.28 * grain), cloth);
 	}
+	if (cloth > 0.0) {
+		float soil = noise3(local * 7.0) * 0.6 + noise3(local * 19.0) * 0.4;
+		albedo = mix(albedo, albedo * vec3(0.55, 0.47, 0.38), smoothstep(0.42, 0.68, soil));
+		albedo *= 0.62 * (0.72 + 0.28 * smoothstep(-0.5, 0.9, n.y));
+	}
 	sun = sun_at(world + n * 0.12) * leaf_light(world);
 	float rim = pow(1.0 - max(dot(n, view), 0.0), 3.0);
 	ALBEDO = albedo;

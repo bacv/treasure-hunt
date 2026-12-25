@@ -72,6 +72,21 @@ void fragment() {
 		float dirt = mix(smoothstep(0.22, 0.55, stain) * 0.45, clamp(smoothstep(0.20, 0.50, run) * 0.55 + foot * 0.45 + smoothstep(0.55, 0.85, blot) * 0.25, 0.0, 0.75), upright);
 		albedo *= mix(vec3(1.0), vec3(0.42, 0.36, 0.28), dirt);
 	}
+	if (indoors < 0.5) {
+		float side = world.x * n.z - world.z * n.x;
+		float upright = 1.0 - smoothstep(0.2, 0.5, abs(n.y));
+		float blot = value_noise(vec2(side, world.y) * 0.45 + 5.0) * 0.6 + value_noise(vec2(side, world.y) * 1.7) * 0.4;
+		float run = value_noise(vec2(side * 3.5, world.y * 0.25)) * value_noise(vec2(side * 0.9 + 4.0, world.y * 0.15 + 2.0));
+		float foot = 1.0 - smoothstep(0.1, 0.5 + blot * 1.8, world.y);
+		float soot = clamp(smoothstep(0.18, 0.50, run) * 0.6 + smoothstep(0.45, 0.75, blot) * 0.4, 0.0, 0.75);
+		albedo *= mix(vec3(1.0), vec3(0.24, 0.21, 0.20), min(soot * 1.35 + 0.12, 0.85) * upright);
+		float grey = dot(albedo, vec3(0.3, 0.6, 0.1));
+		float bleached = smoothstep(0.60, 0.85, value_noise(vec2(side, world.y) * 0.3 + 11.0)) * 0.35;
+		albedo = mix(albedo, vec3(grey) * vec3(1.15, 1.08, 0.98), bleached * upright);
+		float flat_moss = smoothstep(0.50, 0.72, value_noise(world.xz * 0.55) * 0.6 + value_noise(world.xz * 2.3) * 0.4) * step(0.001, wet) * step(0.7, n.y);
+		float moss = max(foot * 0.7 * upright, flat_moss * 0.8);
+		albedo = mix(albedo, vec3(0.085, 0.115, 0.035) * (0.6 + 0.8 * value_noise(world.xz * 9.0 + world.y * 7.0)), moss);
+	}
 	float g = mix(gloss, 0.85, puddle * wet);
 	vec3 r = reflect(-view, n);
 	float fresnel = 0.03 + 0.30 * pow(1.0 - max(dot(n, view), 0.12), 5.0);
